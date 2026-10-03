@@ -21,7 +21,7 @@
 export const STAFF_ROLES = ["최고관리자", "담당자"];
 
 export const STAFF = [
-  /* 구 시스템 이관 — 최근 1년 내 로그인 계정만(나머지 4계정은 폐기). */
+  /* 구 시스템 이관 — 최근 1년 내 로그인 계정만(나머지 4계정은 폐기). 연락처는 자리표시(2026-10-03 · 알림 체계 M61). */
   { id: "s1", name: "최고관리자", dept: "시스템",     phone: "010-0000-0201", notify: true,  accountId: "admin",     role: "최고관리자", system: true },
   { id: "s2", name: "개발",       dept: "시스템",     phone: "010-0000-0202", notify: false, accountId: "dev",       role: "최고관리자", system: true },
   { id: "s3", name: "메이플라워", dept: "운영",       phone: "",              notify: false, accountId: "mayflower", role: "담당자", system: true },
