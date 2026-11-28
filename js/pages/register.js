@@ -212,7 +212,7 @@ export function mount(root, { nav }) {
            글은 동의 창의 요약과 같은 data/terms.js TERMS_SUMMARY(약관 본문이 아님을 함께 밝힌다). -->
       <div class="rf-inv rf-sum" role="region" aria-label="이용약관 중요 내용 요약">
         <div class="rf-sum__hd"><b>이용약관 중요 내용 요약</b><span>${postedLabel(TERMS_VERSION)}</span></div>
-        <p class="rf-sum__note" role="note"><b>이 요약은 약관 본문이 아닙니다.</b> 정확한 내용은 괄호 안 조항의 본문을 확인하세요.</p>
+        <p class="rf-sum__note" role="note"><b>이 요약은 약관 본문이 아닙니다.</b> 정확한 내용은 괄호 안에 표시한 조항의 본문을 확인하시기 바랍니다.</p>
         <ol class="rf-sum__list">${TERMS_SUMMARY.map((x) => html`
           <li><b class="rf-sum__n">${x.n}</b><span><b>${x.title}</b> (${x.ref}) ${x.text}</span></li>`)}</ol>
       </div>

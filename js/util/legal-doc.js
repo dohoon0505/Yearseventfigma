@@ -10,12 +10,13 @@
    - 항 번호(①) · 목록 표시(1. • ·)는 글과 떼어 두 칸 격자로 그린다(<span .lgd-mk> + <span .lgd-tx> · .lgd-hang — 2026-11-28 A-2 ·
      예전엔 한 글줄에 넣고 text-indent 로 매달아 둘째 줄이 첫 줄 글보다 8~10px 오른쪽에서 시작했다). 글자는 한 글자도 바꾸지 않는다.
      딸린 줄(md 의 들여 쓴 '  · ' — 데이터 { k: "sub" })은 부모 글 자리보다 한 단계 깊게 선다(A-3).
-   - 표(처리방침 제5조 ② 처리 근거 · 제6조 ② 알림 · 제7조 ③ ④ 보유 기간 · 제10조 ② 위탁 — 데이터 p.table)는 첫 칸이 행 머리(th scope=row)이고
-     화면낭독기용 이름(caption '제5조 제2항 표: …')과 휴대폰 카드 모양용 칸 이름(data-th)을 단다. 표 앞 줄은 p.items, 뒤 줄은 p.after,
-     딸린 줄은 그 행 아래 보충 행(table.notes) · 칸 폭은 table.cols(없으면 제5조 ② 전용 .lgd-tbl__c1~c3).
+   - 표(처리방침 제4조 ② 처리 근거 · 제14조 ② 알림 · 제5조 ③ ④ 보유 기간 · 제8조 ② 위탁 — 2026-11-28 조 순서 재구성 뒤 번호 · 데이터 p.table)는
+     첫 칸이 행 머리(th scope=row)이고 화면낭독기용 이름(caption '제4조 제2항 표: …')과 휴대폰 카드 모양용 칸 이름(data-th)을 단다. 표 앞 줄은 p.items, 뒤 줄은 p.after,
+     딸린 줄은 그 행 아래 보충 행(table.notes) · 칸 폭은 table.cols(없으면 옛 dash 표 전용 .lgd-tbl__c1~c3 — 지금 표는 모두 cols 가 있다).
    - 화면에서만 모양을 바꾸는 항(데이터는 그대로 — 시험의 동의서 대조가 글을 이어 붙여 보므로 영향이 없다):
      처리방침 제18조 ①② '키: 값' 줄 → 연락처 상자(<dl class="lgd-kv"> · 전화는 tel: · 이메일은 채워졌을 때만 mailto:) ·
-     제19조 ① '기관: 전화, 누리집' 줄 → 표(전화 tel: · 누리집 새 창) · 제2조 ① · 제7조 ② · 제10조 ① 의 동의서 인용 '이름: 값' 줄 → 두 칸(.lgd-pair).
+     제19조 ① '기관: 전화, 누리집' 줄 → 표(전화 tel: · 누리집 새 창) · 제2조 ① · 제5조 ② · 제8조 ① 의 동의서 인용 '이름: 값' 줄 → 두 칸(.lgd-pair).
+     그 항의 '※ ' 줄(맨 글 줄 tx)은 두 칸으로 가르지 않는다 — 두 칸은 '- ' 줄(dash)에만 쓴다(itemHtml).
    - 크기는 둘이다 — 읽는 화면(기본 15.5px) · 동의 창(`.lgd--sm` 14.5px). CSS 는 components.css 'K-03 약관 본문' 블록(.lgd-*).
    - 문장 속 회사 정보 자리표시('[회사 정보 — 게시본에서 채움: 상호]' 등)는 사이트 정보 칸과 **같은 출처**(data/site-info.js — 명세 6.10)로
      채운다(화면은 `<span data-co>` 로 감싸 그리고, 값이 늦게 오면 `applyCompany` 가 그 글자만 바꾼다 — 본문을 다시 그리지 않는다).
@@ -26,7 +27,7 @@
    '이전 약관 보기' · 본문 맨 위 호박색 미리 알림 카드가 같은 값을 본다. 보이는 날짜는 모두 'YYYY년 M월 D일' 한 꼴이다(fmtLongDate — 2026-11-28 D7 ·
    판 값 TERMS_VERSION 은 'YYYY-MM-DD' 그대로). 판은 '판' 이라 부르지 않고 게시일 · 적용 기간으로 부른다(판마다 시행일(부칙 2026-10-31)이 같다).
    지금 약관은 이전 판이 둘이다(2026-11-15 · 2026-11-12 — data/terms-past.js · 가장 오래된 판이 '최초 약관') · 처리방침은 이전 판이 없다
-   ('최초 개인정보 처리방침이므로 이전 처리방침이 없습니다.' — 2026-11-28 사용자 지시 '… > 최초 약관' 을 글 이름에 맞춰 · D8) ·
+   ('최초 개인정보 처리방침이므로 이전의 개인정보 처리방침은 없습니다.' — 2026-11-28 사용자 지시 '… > 최초 약관' 을 글 이름에 맞춰 · D8) ·
    시행 예정 판은 둘 다 없다(미리 알림 카드가 서지 않는다 · 위쪽 바는 지난 판을 볼 때만).
    ============================================================ */
 import { html } from "../dom.js";
@@ -179,7 +180,7 @@ const WORD = {
   },
   privacy: {
     name: "개인정보 처리방침", short: "처리방침", first: "최초 개인정보 처리방침", pastIs: "이전 개인정보 처리방침입니다", nextIs: "시행 예정인 개인정보 처리방침입니다",
-    now: "현재 처리방침 보기", prev: "이전 처리방침 보기", go: "이 처리방침 보기", next: "변경된 처리방침 보기", noPast: "최초 개인정보 처리방침이므로 이전 처리방침이 없습니다.",
+    now: "현재 개인정보 처리방침 보기", prev: "이전 개인정보 처리방침 보기", go: "이 개인정보 처리방침 보기", next: "변경된 개인정보 처리방침 보기", noPast: "최초 개인정보 처리방침이므로 이전의 개인정보 처리방침은 없습니다.",
   },
 };
 export const legalWord = (kind) => WORD[kind] || WORD.terms;
@@ -230,8 +231,8 @@ export function legalNotice(kind, now = new Date()) {
     : first.items.slice();
   /* 약관이 개정되면 다시 동의해야 로그인한다(게이트) · 처리방침만이면 따로 동의하지 않는다(알리는 글) */
   const consent = t
-    ? `${fmtLongDate(t.effective)}부터는 개정 약관에 동의해야 로그인할 수 있습니다. 동의하기 전에는 고객센터(${CS_PHONE})에 문의하여 거래명세서를 확인할 수 있습니다.`
-    : `변경된 처리방침은 따로 동의하지 않아도 ${fmtLongDate(p.effective)}부터 적용됩니다.`;
+    ? `${fmtLongDate(t.effective)}부터는 개정 약관에 동의하여야 로그인할 수 있습니다. 동의하기 전에는 고객센터(${CS_PHONE})에 문의하여 거래명세서를 확인할 수 있습니다.`
+    : `변경된 개인정보 처리방침은 별도의 동의 없이 ${fmtLongDate(p.effective)}부터 적용됩니다.`;
   const links = [];
   const own = kind === "privacy" ? p : t;
   const other = kind === "privacy" ? t : p;
@@ -307,7 +308,7 @@ const MARK = { num: (it) => `${it.n}.`, dash: () => "•", dot: () => "·", sub:
 const KV_PARAS = [{ doc: "privacy", art: 18, para: "①" }, { doc: "privacy", art: 18, para: "②" }];   // C-6 연락처 상자
 const ORG_PARAS = [{ doc: "privacy", art: 19, para: "①" }];                                          // C-7 구제 기관 표
 const PAIR_PARAS = [                                                                                 // C-8 동의서 인용 두 칸
-  { doc: "privacy", art: 2, para: "①" }, { doc: "privacy", art: 7, para: "②" }, { doc: "privacy", art: 10, para: "①" },
+  { doc: "privacy", art: 2, para: "①" }, { doc: "privacy", art: 5, para: "②" }, { doc: "privacy", art: 8, para: "①" },
 ];
 const listed = (list, ctx, p) => list.some((x) => x.doc === ctx.kind && x.art === ctx.no && x.para === p.n);
 
@@ -335,7 +336,7 @@ const itemHtml = (it, imp, info, { pair = false } = {}) => {
     || html`<span class="lgd-tx">${wrap(rich(it.text, info))}</span>`}</p>`;
 };
 
-/** 표 이름(화면낭독기) — '제5조 제2항 표: 정보주체 · 처리 항목 · 법적 근거' */
+/** 표 이름(화면낭독기) — '제4조 제2항 표: 구분 · 처리 항목 · 법적 근거' */
 const captionOf = (no, n, head) => {
   const k = CIRC.indexOf(n);
   return `제${no}조${k >= 0 ? ` 제${k + 1}항` : ""} 표: ${head.join(" · ")}`;
@@ -358,7 +359,7 @@ function tableHtml(t, info, { no, n, cell } = {}) {
     <thead><tr>${head.map((h) => html`<th scope="col">${h}</th>`)}</tr></thead>
     <tbody>${(t.rows || []).map((r, ri) => html`
       <tr>${r.map((c, i) => {
-        /* 빈 칸(제7조 ③ 의 한 줄처럼 둘째 칸을 비운 행)은 칸 이름을 달지 않는다 — 휴대폰 카드에서 이름만 홀로 서지 않게 */
+        /* 빈 칸(' / ' 가 없는 줄 — 예전 제7조 ③ 의 한 줄처럼 둘째 칸을 비운 행)은 칸 이름을 달지 않는다 — 휴대폰 카드에서 이름만 홀로 서지 않게 */
         const th = c !== "" && head[i] ? html` data-th="${head[i]}"` : "";
         return i === 0
           ? html`<th scope="row"${th}>${body(c, r, i)}</th>`
