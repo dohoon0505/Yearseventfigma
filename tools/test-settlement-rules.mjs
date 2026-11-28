@@ -15,9 +15,10 @@ import {
   editLockDayOf, noticeState,
 } from "../js/data/settlement-rules.js";
 import * as RULES from "../js/data/settlement-rules.js";
-import { TERMS_DOC, TERMS_VERSION, TERMS_SUMMARY, TERMS_PAST, SETTLEMENT_ARTICLE_TITLE } from "../js/data/terms.js";
-import { PRIVACY_POLICY_DOC } from "../js/data/privacy-policy.js";
+import { TERMS_DOC, TERMS_VERSION, TERMS_SUMMARY, TERMS_PAST, TERMS_NOTE, SETTLEMENT_ARTICLE_TITLE } from "../js/data/terms.js";
+import { PRIVACY_POLICY_DOC, PRIVACY_LABELS } from "../js/data/privacy-policy.js";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { PRIVACY, PRIVACY_VERSION } from "../js/data/privacy.js";
 
@@ -335,7 +336,7 @@ eq("약관 ②: 마감 시각", clause2.includes(`13:00`) && DEADLINE_HOUR === 1
 eq("약관 ⑤: 무리 범위가 ②와 같다", (clause[4] || "").includes(`${early[0]}일~${early[early.length - 1]}일`) && (clause[4] || "").includes(`${late[0]}일~${late[late.length - 1]}일`), true);
 eq("약관 ⑥: '수정할 수 없다' 가 남아 있지 않다", /취소·수정할 수 없/.test(clause[5] || ""), false);
 /* 2026-10-23 운영자 결정 D4 — ①에 미발급 단서 · ②④에서 '이의' 절차를 빼고 오류 알림·고친 금액. ③⑤⑥항은 그대로 */
-eq("약관 전문: 판을 올렸다(게시한 날 — 2026-11-15 본문 글 손질 · 모든 거래처가 다음 로그인 때 다시 동의)", TERMS_VERSION, "2026-11-15");
+eq("약관 전문: 판을 올렸다(게시한 날 — 2026-11-28 조 제목 · 낱말 손질 · 뜻 같음 · 모든 거래처가 다음 로그인 때 다시 동의)", TERMS_VERSION, "2026-11-28");
 eq("약관 D4: 항 수·번호는 그대로(6항 — '④항(자동 동의)' 로 부른다)", settleArt ? settleArt.paras.map((p) => p.n).join("") : "", "①②③④⑤⑥");
 eq("약관 D4 ①: 거래 없는 달·0원 거래만 있는 달은 발급하지 않는다(결정 B 와 같은 말)",
   (clause[0] || "").endsWith("다만 전월에 거래가 없거나 금액이 0원인 거래만 있는 경우에는 거래명세서를 발급하지 않는다."), true);
@@ -382,47 +383,74 @@ const ppArt = (no) => PRIVACY_POLICY_DOC.articles.find((a) => a.no === no);
 const dashes = (no, n) => ((ppArt(no) || { paras: [] }).paras.find((p) => p.n === n) || { items: [] }).items.filter((it) => it.k === "dash").map((it) => it.text).join(" / ");
 const pvLines = (t) => (PRIVACY.items.find((x) => x.t === t) || { lines: [] }).lines.join(" / ");
 eq("처리방침: 조 20개 · 시행일(V1)", `${PRIVACY_POLICY_DOC.articles.length}·${PRIVACY_POLICY_DOC.effective}`, "20·2026-10-31");
-eq("처리방침 제2조 ① = 동의서 '모으는 항목'", dashes(2, "①"), pvLines("모으는 항목"));
-eq("처리방침 제4조 ① = 동의서 '쓰는 목적'", dashes(4, "①"), pvLines("쓰는 목적"));
-eq("처리방침 제7조 ② = 동의서 '보관 기간'", dashes(7, "②"), pvLines("보관 기간"));
-eq("처리방침 제10조 ① = 동의서 '맡기는 업체'", dashes(10, "①"), pvLines("맡기는 업체"));
-eq("처리방침 제5조 ②: 세 칸 표(누구의 정보 · 항목 · 근거)", (() => { const p = ppArt(5).paras.find((x) => x.n === "②"); return p && p.table ? `${p.table.head.join("·")}:${p.table.rows.length}` : null; })(), "누구의 정보·항목·근거:14");
+/* 2026-11-28 동의서 머리말을 표준 이름으로 바꿨다(계획 D11) — 처리방침은 머리말 이름이 아니라 번호('동의서 1번과 같습니다')로 부른다(D12) */
+eq("처리방침 제2조 ① = 동의서 1번 '수집 항목'", dashes(2, "①"), pvLines("수집 항목"));
+eq("처리방침 제4조 ① = 동의서 2번 '수집·이용 목적'", dashes(4, "①"), pvLines("수집·이용 목적"));
+eq("처리방침 제7조 ② = 동의서 3번 '보유·이용 기간'", dashes(7, "②"), pvLines("보유·이용 기간"));
+eq("처리방침 제10조 ① = 동의서 5번 '처리 위탁'", dashes(10, "①"), pvLines("처리 위탁"));
+eq("처리방침: 동의서 인용 네 곳이 비어 있지 않다(대조가 빈 글끼리 같다고 하지 않게 — 검사 자체 확인)",
+  [[2, "①"], [4, "①"], [7, "②"], [10, "①"]].every(([no, n]) => dashes(no, n).length > 0), true);
+eq("처리방침 제5조 ②: 세 칸 표(정보주체 · 처리 항목 · 법적 근거 — 2026-11-28 표준 낱말)", (() => { const p = ppArt(5).paras.find((x) => x.n === "②"); return p && p.table ? `${p.table.head.join("·")}:${p.table.rows.length}` : null; })(), "정보주체·처리 항목·법적 근거:14");
 eq("약관·처리방침: 실제 회사 값 없음 — 회사 정보는 자리표시 그대로(화면이 사이트 정보 칸 값으로 채운다)",
   JSON.stringify([TERMS_DOC, PRIVACY_POLICY_DOC]).includes("[회사 정보 — 게시본에서 채움: 상호]"), true);
 
 /* ── 개인정보 수집·이용 동의서(2026-10-23 운영자 결정 D6 — 약관과 따로 · 문안은 운영자 확정 낱말 그대로) ──
    2026-11-11 판(V8 — 새 동의서 문안 확정 · B3 협력 화원 · B4 동의서에 없던 정보 · P2 주문을 낸 사람 이름 5년 · P4 보관 기간). 기대 문장은
    처리방침 v0.3 제2조 ① · 제4조 ① · 제7조 ② · 제10조 ① 과 명세 8.5 인용문 그대로다(' / ' = 줄 나눔). 4번·6번은 예전 판 그대로.
-   2026-11-15 판(본문 글 손질 — 화면 글 규칙 · 뜻 같음): 비밀번호 '알아볼 수 없게 바꿔 저장' → '변환해 저장' 한 낱말. */
+   2026-11-15 판(본문 글 손질 — 화면 글 규칙 · 뜻 같음): 비밀번호 '알아볼 수 없게 바꿔 저장' → '변환해 저장' 한 낱말.
+   2026-11-28 판(사용자 지시 카피 전면 점검 — 계획 D11 · 뜻 같음): 머리말 여섯을 표준 이름으로(개인정보 보호법 제15조 제2항의 네 고지 이름과
+   맞는다) · 줄 글을 표준 업무 · 법률 낱말로. 항목 순서 · 숫자 · 기간 · 대상 · 업체는 한 글자도 그대로다(아래 '숫자 · 업체가 그대로' 가 지킨다).
+   2026-11-15 문안은 명세 8.5 '이전 판' 에 글자 그대로 있다. */
 const pv = (t) => (PRIVACY.items.find((x) => x.t === t) || { lines: [] }).lines;
-eq("개인정보: 판을 올렸다(2026-11-15 본문 글 손질 · 모든 거래처가 다음 로그인 때 다시 동의)", PRIVACY_VERSION, "2026-11-15");
+eq("개인정보: 판을 올렸다(2026-11-28 카피 전면 점검 · 뜻 같음 · 모든 거래처가 다음 로그인 때 다시 동의)", PRIVACY_VERSION, "2026-11-28");
 eq("개인정보 D6: 제목", PRIVACY.title, "개인정보 수집·이용 동의");
-eq("개인정보 D6: 여섯 항목 · 순서", PRIVACY.items.map((x) => x.t).join("|"), "모으는 항목|쓰는 목적|보관 기간|동의하지 않을 권리|맡기는 업체|다른 사람의 정보");
+eq("개인정보 D11: 여섯 항목 · 순서(표준 이름)", PRIVACY.items.map((x) => x.t).join("|"), "수집 항목|수집·이용 목적|보유·이용 기간|동의를 거부할 권리와 불이익|처리 위탁|다른 사람의 개인정보");
+eq("개인정보 D11: 머리말에 개인정보 보호법 제15조 제2항의 네 고지 이름(목적 · 항목 · 기간 · 거부)이 들어 있다",
+  ["목적", "항목", "기간", "거부"].every((w) => PRIVACY.items.slice(0, 4).some((x) => x.t.includes(w))), true);
 eq("개인정보 D6: 줄마다 글자가 있다", PRIVACY.items.every((x) => x.lines.length > 0 && x.lines.every((l) => typeof l === "string" && l.trim() === l && l.length > 0)), true);
-eq("개인정보 V8/B4: 모으는 항목 — 계정 · 사업자 정보 · 발송인 프로필 · 주문 내용 · 배송 확인 · 처리 기록까지 일곱 줄",
-  pv("모으는 항목").join(" / "),
-  "가입: 접속 아이디, 비밀번호(알아볼 수 없게 변환해 저장), 정산·회계 담당자 성함·부서·직위·연락처, 대표자명, 계산서 받을 이메일 / 사업자 정보: 회사명, 사업자등록번호, 사업장 주소, 계정 구분, 사업자등록증 사본 / 담당자 저장공간: 담당자 성함·연락처·부서 / 발송인 프로필: 성함, 직위, 고정문구, 배송완료 알림 받을 번호 / 주문: 받는 분·보내는 분·주문 요청자·배송완료 알림 추가 수신자의 이름·연락처, 주문을 낸 사람 이름, 배송지, 리본 문구, 요청사항 / 배송 확인: 인수자 이름, 현장 사진 / 서비스를 쓰는 동안 생기는 기록: 로그인·처리 기록과 IP 주소, 알림 발송 기록");
-eq("개인정보 V8/B3/B4: 쓰는 목적 — 가입 심사 · 협력 화원 · 배송 확인 · 보안과 처리 기록을 더한 여섯 줄",
-  pv("쓰는 목적").join(" / "),
-  "가입 심사와 계정 관리 / 주문 접수와 배송(협력 화원에 제작·배송을 맡기는 일 포함) / 배송 확인(현장 사진·인수자) / 주문·배송·정산 알림(알림톡·문자) / 거래명세서·계산서 발급, 문의 응대 / 보안과 처리 기록");
-eq("개인정보 D7/P2/P4: 보관 기간 — 주문 기록(주문을 낸 사람 이름 포함) 5년 · 알림 기록 5년 · 주문의 다른 이름 1년 · 저장공간·프로필 · 아이디·사업자 정보 · 반려 신청서 6개월 · 현장 사진 1년 · 처리 기록",
-  pv("보관 기간").join(" / "),
-  "주문 기록(받는 분·주문을 낸 사람 이름 포함): 주문이 끝난 날부터 5년 / 알림 발송 기록: 보낸 날부터 5년 / 주문에 남긴 보내는 분·담당자·직접 적은 요청자·추가 수신자: 주문이 끝난 날부터 1년 / 담당자 저장공간·발송인 프로필: 거래처가 지울 때까지, 탈퇴하면 탈퇴한 날부터 5년 / 접속 아이디·사업자 정보(사업자등록증 포함): 탈퇴한 날부터 5년(아이디는 다시 쓰지 못하게 계속 남김) / 반려되고 다시 신청하지 않은 가입 신청서(사업자등록증 포함): 반려한 날부터 6개월 / 현장 사진: 배송을 마친 날부터 1년 / 로그인·처리 기록: 금액이 걸린 처리는 5년, 그 밖은 1년");
-eq("개인정보 V8/B3: 맡기는 업체 — 바로빌 · 알리고 · 협력 화원", pv("맡기는 업체").join(" / "), "계산서 발급 대행: 바로빌 / 알림톡·문자 발송 대행: 알리고 / 상품 제작과 배송: 배송 지역별 협력 화원(꽃집)");
-eq("개인정보 D6: 동의하지 않을 권리(예전 판 그대로)", pv("동의하지 않을 권리").join(" / "), "동의하지 않을 수 있지만, 그러면 가입과 주문을 할 수 없습니다.");
-eq("개인정보 D6: 다른 사람의 정보(예전 판 그대로)", pv("다른 사람의 정보").join(" / "), "받는 분·추가 수신자처럼 다른 사람의 이름·연락처를 적을 때는, 그 사람에게 배송 알림이 간다는 사실을 미리 알려 주세요.");
+eq("개인정보 V8/B4/D11: 수집 항목 — 계정 · 사업자 정보 · 발송인 프로필 · 주문 내용 · 배송 확인 · 처리 기록까지 일곱 줄",
+  pv("수집 항목").join(" / "),
+  "가입: 접속 아이디, 비밀번호(알아볼 수 없게 변환해 저장), 정산·회계 담당자 성함·부서·직위·연락처, 대표자명, 계산서 받을 이메일 / 사업자 정보: 회사명, 사업자등록번호, 사업장 주소, 계정 구분, 사업자등록증 사본 / 담당자 저장공간: 담당자 성함·연락처·부서 / 발송인 프로필: 성함, 직위, 고정문구, 배송완료 알림을 받을 번호 / 주문: 받는 분·보내는 분·주문 요청자·배송완료 알림 추가 수신자의 이름·연락처, 주문을 신청한 사람 이름, 배송지, 리본 문구, 요청사항 / 배송 확인: 인수자 이름, 현장 사진 / 서비스 이용 중 생성되는 기록: 로그인·처리 기록과 IP 주소, 알림 발송 기록");
+eq("개인정보 V8/B3/B4/D11: 수집·이용 목적 — 가입 심사 · 협력 화원 · 배송 확인 · 보안과 처리 기록을 더한 여섯 줄",
+  pv("수집·이용 목적").join(" / "),
+  "가입 심사와 계정 관리 / 주문 접수와 배송(협력 화원에 제작·배송을 위탁하는 일 포함) / 배송 확인(현장 사진·인수자) / 주문·배송·정산 알림(알림톡·문자) / 거래명세서·계산서 발급, 문의 응대 / 보안과 처리 기록");
+eq("개인정보 D7/P2/P4/D11: 보유·이용 기간 — 주문 기록(주문을 신청한 사람 이름 포함) 5년 · 알림 기록 5년 · 주문의 다른 이름 1년 · 저장공간·프로필 · 아이디·사업자 정보 · 반려 신청서 6개월 · 현장 사진 1년 · 처리 기록",
+  pv("보유·이용 기간").join(" / "),
+  "주문 기록(받는 분·주문을 신청한 사람 이름 포함): 주문이 끝난 날부터 5년 / 알림 발송 기록: 발송한 날부터 5년 / 주문에 기록된 보내는 분·담당자·직접 입력한 요청자·추가 수신자: 주문이 끝난 날부터 1년 / 담당자 저장공간·발송인 프로필: 거래처가 삭제할 때까지, 탈퇴하면 탈퇴한 날부터 5년 / 접속 아이디·사업자 정보(사업자등록증 포함): 탈퇴한 날부터 5년(아이디는 다시 사용할 수 없도록 계속 보관) / 반려되고 다시 신청하지 않은 가입 신청서(사업자등록증 포함): 반려한 날부터 6개월 / 현장 사진: 배송을 마친 날부터 1년 / 로그인·처리 기록: 금액과 관련된 처리는 5년, 그 밖의 기록은 1년");
+eq("개인정보 V8/B3/D11: 처리 위탁 — 바로빌 · 알리고 · 협력 화원(줄 글 그대로)", pv("처리 위탁").join(" / "), "계산서 발급 대행: 바로빌 / 알림톡·문자 발송 대행: 알리고 / 상품 제작과 배송: 배송 지역별 협력 화원(꽃집)");
+eq("개인정보 D11: 동의를 거부할 권리와 불이익", pv("동의를 거부할 권리와 불이익").join(" / "), "동의를 거부할 수 있으나, 거부하면 가입과 주문을 할 수 없습니다.");
+eq("개인정보 D11: 다른 사람의 개인정보", pv("다른 사람의 개인정보").join(" / "), "받는 분·추가 수신자 등 다른 사람의 이름·연락처를 입력할 때는 그 사람에게 배송 알림이 발송된다는 사실을 미리 알려 주세요.");
+/* 2026-11-28 손질이 뜻을 바꾸지 않았는지 — 2026-11-15 판(명세 8.5 '이전 판' 그대로)과 항목마다 줄 수 · 숫자 · 기간 단위 · 업체 이름이 같다 */
+const PRIVACY_2026_11_15 = [
+  ["가입: 접속 아이디, 비밀번호(알아볼 수 없게 변환해 저장), 정산·회계 담당자 성함·부서·직위·연락처, 대표자명, 계산서 받을 이메일", "사업자 정보: 회사명, 사업자등록번호, 사업장 주소, 계정 구분, 사업자등록증 사본", "담당자 저장공간: 담당자 성함·연락처·부서", "발송인 프로필: 성함, 직위, 고정문구, 배송완료 알림 받을 번호", "주문: 받는 분·보내는 분·주문 요청자·배송완료 알림 추가 수신자의 이름·연락처, 주문을 낸 사람 이름, 배송지, 리본 문구, 요청사항", "배송 확인: 인수자 이름, 현장 사진", "서비스를 쓰는 동안 생기는 기록: 로그인·처리 기록과 IP 주소, 알림 발송 기록"],
+  ["가입 심사와 계정 관리", "주문 접수와 배송(협력 화원에 제작·배송을 맡기는 일 포함)", "배송 확인(현장 사진·인수자)", "주문·배송·정산 알림(알림톡·문자)", "거래명세서·계산서 발급, 문의 응대", "보안과 처리 기록"],
+  ["주문 기록(받는 분·주문을 낸 사람 이름 포함): 주문이 끝난 날부터 5년", "알림 발송 기록: 보낸 날부터 5년", "주문에 남긴 보내는 분·담당자·직접 적은 요청자·추가 수신자: 주문이 끝난 날부터 1년", "담당자 저장공간·발송인 프로필: 거래처가 지울 때까지, 탈퇴하면 탈퇴한 날부터 5년", "접속 아이디·사업자 정보(사업자등록증 포함): 탈퇴한 날부터 5년(아이디는 다시 쓰지 못하게 계속 남김)", "반려되고 다시 신청하지 않은 가입 신청서(사업자등록증 포함): 반려한 날부터 6개월", "현장 사진: 배송을 마친 날부터 1년", "로그인·처리 기록: 금액이 걸린 처리는 5년, 그 밖은 1년"],
+  ["동의하지 않을 수 있지만, 그러면 가입과 주문을 할 수 없습니다."],
+  ["계산서 발급 대행: 바로빌", "알림톡·문자 발송 대행: 알리고", "상품 제작과 배송: 배송 지역별 협력 화원(꽃집)"],
+  ["받는 분·추가 수신자처럼 다른 사람의 이름·연락처를 적을 때는, 그 사람에게 배송 알림이 간다는 사실을 미리 알려 주세요."],
+];
+const pvFacts = (line) => (line.match(/\d+(?:년|개월|일|시간|분|자|명)?|바로빌|알리고|협력 화원\(꽃집\)|IP 주소|사업자등록증/g) || []).join(",");
+eq("개인정보 D11: 2026-11-15 판과 항목 수 · 항목마다 줄 수가 같다",
+  PRIVACY.items.map((x) => x.lines.length).join(","), PRIVACY_2026_11_15.map((l) => l.length).join(","));
+eq("개인정보 D11: 2026-11-15 판과 줄마다 숫자 · 기간 단위 · 업체 이름이 같다(뜻 같음 — 낱말만 다듬었다)",
+  PRIVACY.items.map((x) => x.lines.map(pvFacts).join("|")).join(" / "), PRIVACY_2026_11_15.map((ls) => ls.map(pvFacts).join("|")).join(" / "));
+eq("개인정보 D11: 줄 글이 실제로 바뀌었다(위 대조가 같은 글끼리 맞다고 하지 않게 — 검사 자체 확인)",
+  PRIVACY.items.flatMap((x) => x.lines).join("/") !== PRIVACY_2026_11_15.flat().join("/"), true);
 
 /* ── 법률 글의 화면 글 규칙(2026-11-15 사용자 지시 '약관 본문도 같은 규칙으로' — CLAUDE.md '화면 글 규칙') ──
    화면에 보이는 글(약관 전문 · 처리방침 전문 · 개인정보 동의서 · 동의 창 요약)에 문장을 잇는 '—' 가 없고 '배송한 달' · '바뀌다' 꼴이 없다.
    예외: 대괄호 표지('[서버 계획 — 출시 때 확인]' · '[회사 정보 — 게시본에서 채움: 상호]' 등 — 게시 전에 지우거나 채우는 내부 표지이고
    legal-doc.js 가 회사 정보 표지 글자를 그대로 찾는다)는 걷어 내고 본다. 처리방침 제5조 ② 표의 칸 구분 '—' 는 build-legal 이 세 칸으로
-   나눠 글에 남지 않으므로 표 칸 글자도 그대로 본다. 지난 판(TERMS_PAST — 2026-11-12 판)은 그때 글을 얼린 사본이라 보지 않는다.
+   나눠 글에 남지 않으므로 표 칸 글자도 그대로 본다(2026-11-28 표로 옮긴 딸린 줄 · 표 뒤 줄도 본다). 지난 판(TERMS_PAST — 2026-11-15 · 2026-11-12 판)은
+   그때 글을 얼린 사본이라 보지 않는다.
    알림톡 템플릿 본문(명세 9.4)은 이 규칙 밖이다. */
 const legalTexts = (doc) => [
   ...(doc.chapters || []).map((c) => c.title),
   ...(doc.preface || []),
   ...doc.articles.flatMap((a) => [a.title, ...a.paras.flatMap((p) => [
     p.text, ...p.items.map((it) => it.text), ...(p.table ? [...p.table.head, ...p.table.rows.flat()] : []),
+    /* 2026-11-28 표로 옮긴 딸린 줄(table.notes)과 표 뒤 줄(after)도 화면에 보인다 */
+    ...(p.table && p.table.notes ? Object.values(p.table.notes).flat() : []), ...(p.after || []).map((it) => it.text),
   ])]),
   ...doc.buchik,
 ];
@@ -446,18 +474,90 @@ eq("화면 글 규칙: 표 칸 구분은 세 칸으로 옮겨져 글에 없다(�
 eq("화면 글 규칙: 정의된 낱말 '배송완료 기준 달' 이 제2조 9호와 제27조 ① 에 같은 꼴로 있다",
   [2, 27].map((no) => JSON.stringify(TERMS_DOC.articles.find((a) => a.no === no)).includes("'배송완료 기준 달'")).join(","), "true,true");
 
-/* ── 약관 지난 판(2026-11-15 — 본문 글 손질로 판이 오르며 2026-11-12 판을 js/data/terms-past.js 에 얼렸다) ──
-   거래처의 동의 기록(termsVersion)이 가리키는 글을 읽는 화면 '이전 판' 에서 그대로 볼 수 있어야 한다. */
+/* ── 약관 지난 판(js/data/terms-past.js — 판이 오를 때마다 그때 글을 얼렸다 · 최근 판이 앞) ──
+   2026-11-15 본문 글 손질로 2026-11-12 판을, 2026-11-28 조 제목 · 낱말 손질(카피 전면 점검 — 뜻 같음)로 2026-11-15 판을 얼렸다.
+   거래처의 동의 기록(termsVersion)이 가리키는 글을 읽는 화면 '이전 약관 보기' 에서 그대로 볼 수 있어야 한다. 가장 오래된 판이 '최초 약관' 이다. */
 const ymdNext = (iso) => { const [y, m, d] = iso.split("-").map(Number); const t = new Date(y, m - 1, d + 1); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
-const past0 = TERMS_PAST[0] || { doc: { articles: [], chapters: [], buchik: [] } };
-eq("약관 지난 판: 2026-11-12 판 하나 · 2026-11-12 ~ 2026-11-14 적용", TERMS_PAST.map((p) => `${p.ver}:${p.from}~${p.to}`).join(","), "2026-11-12:2026-11-12~2026-11-14");
-eq("약관 지난 판: 본문이 비어 있지 않다(조 40 · 장 7 · 부칙 2 · 시행일)",
-  `${past0.doc.articles.length}·${past0.doc.chapters.length}·${past0.doc.buchik.length}·${past0.doc.effective}`, "40·7·2·2026-10-31");
-eq("약관 지난 판: 지금 판의 전날까지 적용(빈 날이 없다)", ymdNext(past0.to || "2000-01-01"), TERMS_VERSION);
-eq("약관 지난 판: 지금 본문이 아니라 그때 글을 얼린 사본이다(손질 전 '배송한 달')",
-  past0.doc !== TERMS_DOC && JSON.stringify(past0.doc).includes("배송한 달") && !JSON.stringify(TERMS_DOC).includes("배송한 달"), true);
-eq("약관 지난 판: 2026-11-15 손질은 정산 조항(제28조)을 건드리지 않았다(두 판의 제28조가 같다)",
-  JSON.stringify(past0.doc.articles.find((a) => a.title === SETTLEMENT_ARTICLE_TITLE)) === JSON.stringify(settleArt), true);
+const EMPTY_PAST = { doc: { articles: [], chapters: [], buchik: [] } };
+const pastOf = (ver) => TERMS_PAST.find((p) => p.ver === ver) || EMPTY_PAST;
+const past1115 = pastOf("2026-11-15");
+const past1112 = pastOf("2026-11-12");
+eq("약관 지난 판: 2026-11-15 판 · 2026-11-12 판 둘(최근 판이 앞) · 적용 기간",
+  TERMS_PAST.map((p) => `${p.ver}:${p.from}~${p.to}`).join(","), "2026-11-15:2026-11-15~2026-11-27,2026-11-12:2026-11-12~2026-11-14");
+eq("약관 지난 판: 본문이 비어 있지 않다(판마다 조 40 · 장 7 · 부칙 2 · 시행일)",
+  TERMS_PAST.map((p) => `${p.doc.articles.length}·${p.doc.chapters.length}·${p.doc.buchik.length}·${p.doc.effective}`).join(","), "40·7·2·2026-10-31,40·7·2·2026-10-31");
+eq("약관 지난 판: 판마다 다음 판의 전날까지 적용(빈 날이 없다 — 맨 앞 판은 지금 판의 전날까지)",
+  TERMS_PAST.every((p, i) => p.from === p.ver && ymdNext(p.to || "2000-01-01") === (i === 0 ? TERMS_VERSION : TERMS_PAST[i - 1].ver)), true);
+eq("약관 지난 판: 가장 오래된 판(맨 끝 — 화면의 '최초 약관')이 2026-11-12 판이다", (TERMS_PAST[TERMS_PAST.length - 1] || {}).ver, "2026-11-12");
+eq("약관 지난 판: 2026-11-12 판은 그때 글을 얼린 사본이다(2026-11-15 손질 전 '배송한 달')",
+  past1112.doc !== TERMS_DOC && JSON.stringify(past1112.doc).includes("배송한 달") && !JSON.stringify(TERMS_DOC).includes("배송한 달"), true);
+eq("약관 지난 판: 2026-11-15 판은 지금 본문이 아니다(2026-11-28 손질 전 옛 제목 '이용계약이 맺어지는 때' · 지금 본문에는 '맺어' 가 없다)",
+  past1115.doc !== TERMS_DOC && JSON.stringify(past1115.doc).includes("이용계약이 맺어지는 때") && !JSON.stringify(TERMS_DOC).includes("맺어"), true);
+eq("약관 지난 판: 2026-11-15 판에는 '배송한 달' 이 없다(그 판의 손질 결과 그대로 얼렸다)", JSON.stringify(past1115.doc).includes("배송한 달"), false);
+eq("약관 지난 판: 손질은 정산 조항(제28조)을 건드리지 않았다(세 판의 제28조가 같다)",
+  [past1115, past1112].every((p) => JSON.stringify(p.doc.articles.find((a) => a.title === SETTLEMENT_ARTICLE_TITLE)) === JSON.stringify(settleArt)) && !!settleArt, true);
+eq("약관 지난 판: 판 목록의 '바뀐 점' 글이 있다(지금 판 TERMS_NOTE · 지난 판 note — 운영자 확인 전 초안)",
+  [TERMS_NOTE, ...TERMS_PAST.map((p) => p.note)].every((t) => typeof t === "string" && t.length > 0), true);
+
+/* ── 2026-11-28 카피 전면 점검(사용자 지시 '처음 만든 판 > 최초 약관 / 개인정보를 모으는 방법 > 개인정보 수집 방법') ──
+   조 제목은 표준 명사구(괄호 없음 — 화면이 '제N조(제목)' 꼴로 그린다) · 두 글이 서로 부르는 조 이름이 맞는다 · 처리방침의 목록 넷은 표로 그린다. */
+eq("처리방침 제3조 제목(사용자 지시)", (ppArt(3) || {}).title, "개인정보 수집 방법");
+eq("처리방침 부칙: '처음 만든 판' 이 없고 '최초 개인정보 처리방침' 이 있다(사용자 지시 — 처리방침은 약관이 아니다 · D8)",
+  [PRIVACY_POLICY_DOC.buchik.some((l) => l.includes("처음 만든 판")), PRIVACY_POLICY_DOC.buchik.some((l) => l.includes("최초 개인정보 처리방침"))].join(","), "false,true");
+eq("법률 글: 옛 판 낱말('처음 만든 판' · '처음 게시한 판' · '이 글을 게시한 날' · '모으는 방법')이 보이는 글에 없다",
+  offenders((t) => /처음 만든 판|처음 게시한 판|이 글을 게시한 날|모으는 방법/.test(t)), "");
+const cite37 = /개인정보 처리방침 제10조\(([^)]+)\)/.exec(JSON.stringify(TERMS_DOC.articles.find((a) => a.no === 37) || {}));
+eq("약관 제37조 ③ 이 부르는 '처리방침 제10조(…)' 이름 = 처리방침 제10조 실제 제목(D14 짝)", cite37 ? cite37[1] : null, (ppArt(10) || {}).title);
+eq("약관 제37조 ③ 이 부르는 처리방침 조 이름(검사 자체 확인 — 짝이 빈 값끼리 맞지 않게)", (ppArt(10) || {}).title, "개인정보 처리 위탁");
+eq("약관 제38조 제목 = 처리방침 제12조 제목(D15 짝)", (TERMS_DOC.articles.find((a) => a.no === 38) || {}).title, (ppArt(12) || {}).title);
+eq("약관 제38조 제목(D15)", (TERMS_DOC.articles.find((a) => a.no === 38) || {}).title, "로그인 없이 열람할 수 있는 링크");
+eq("처리방침 제19조 제목(D13 — 표준 이름)", (ppArt(19) || {}).title, "정보주체의 권익침해에 대한 구제 방법");
+eq("조 제목에 괄호가 없다(화면 '제N조(제목)' 꼴에서 겹치지 않게 — 지운 조 '(삭제)' 는 빼고 · D3)",
+  [...TERMS_DOC.articles, ...PRIVACY_POLICY_DOC.articles].filter((a) => !a.deleted && /[()]/.test(a.title)).map((a) => `${a.no}${a.title}`).join(" | "), "");
+eq("약관 장 이름(표준 명사구 · '(제' 를 넣지 않는다)", TERMS_DOC.chapters.map((c) => c.title).join("|"), "총칙|이용계약 및 계정|주문 및 배송|정산|책임|개인정보 보호 및 열람 링크|분쟁 해결");
+eq("처리방침 제1조 ①: '개인 고객' 을 정의한다 · 법률 글 어디에도 '개인 손님' 이 없다(D16)",
+  [JSON.stringify((ppArt(1) || { paras: [] }).paras.find((p) => p.n === "①") || {}).includes("(이하 '개인 고객')"), offenders((t) => t.includes("개인 손님"))].join(","), "true,");
+/* 딸린 줄(md 의 들여 쓴 '  · ' — 데이터 { k: "sub" }) — 약관 · 지난 판에는 없고, 처리방침의 딸린 줄은 모두 표의 보충 행(table.notes)으로 갔다 */
+const subCount = (doc) => doc.articles.reduce((n, a) => n + a.paras.reduce((m, p) => m + [...p.items, ...(p.after || [])].filter((it) => it.k === "sub").length, 0), 0);
+eq("딸린 줄: 약관 · 지난 판 둘의 목록에 sub 가 없다", [TERMS_DOC, ...TERMS_PAST.map((p) => p.doc)].map(subCount).join(","), "0,0,0");
+eq("딸린 줄: 처리방침의 목록에 남은 sub 가 없다(모두 표 notes)", subCount(PRIVACY_POLICY_DOC), 0);
+/* 표 넷(C-4 — 제6조 ② 알림 · 제7조 ③ ④ 보유 기간 · 제10조 ② 위탁)의 행 · 보충 행이 md(정본)의 '- ' 줄 · '  · ' 줄과 같은 수다(build-legal 을 따로 센다) */
+const PP_MD = readFileSync(fileURLToPath(new URL("../docs/legal/privacy-draft-v0.3.md", import.meta.url)), "utf8").split(/\r?\n/);
+const mdParaLines = (no, n) => {
+  const at = PP_MD.findIndex((l) => l.startsWith(`## 제${no}조 `));
+  if (at < 0) return [];
+  const end = PP_MD.findIndex((l, i) => i > at && l.startsWith("## "));
+  const sec = PP_MD.slice(at + 1, end < 0 ? undefined : end);
+  const s = sec.findIndex((l) => l.startsWith(`${n} `));
+  if (s < 0) return [];
+  const e = sec.findIndex((l, i) => i > s && l.trim() === "");
+  return sec.slice(s, e < 0 ? undefined : e);
+};
+const mdTableCount = (no, n) => {
+  const ls = mdParaLines(no, n);
+  const h = ls.findIndex((l) => l.startsWith("("));
+  const after = h < 0 ? [] : ls.slice(h + 1);
+  return `${after.filter((l) => l.startsWith("- ")).length}행·${after.filter((l) => l.startsWith("  · ")).length}줄`;
+};
+const dataTableCount = (no, n) => {
+  const p = (ppArt(no) || { paras: [] }).paras.find((x) => x.n === n);
+  return p && p.table ? `${p.table.rows.length}행·${Object.values(p.table.notes || {}).flat().length}줄` : "표 아님";
+};
+const TABLE4 = [[6, "②"], [7, "③"], [7, "④"], [10, "②"]];
+eq("표 넷: 행 수 · 보충 행 수 = md 의 '- ' 줄 · '  · ' 줄 수", TABLE4.map(([no, n]) => dataTableCount(no, n)).join(","), TABLE4.map(([no, n]) => mdTableCount(no, n)).join(","));
+eq("표 넷: 행 수 · 보충 행 수(지금 md — 검사 자체 확인)", TABLE4.map(([no, n]) => dataTableCount(no, n)).join(","), "7행·2줄,11행·3줄,6행·0줄,3행·1줄");
+eq("표 넷: 머리 칸(md 머리 줄 '(가: 나 / 다)')",
+  TABLE4.map(([no, n]) => ((ppArt(no) || { paras: [] }).paras.find((x) => x.n === n) || {}).table).map((t) => (t ? t.head.join("·") : "-")).join(","),
+  "알림·수신자·발송 내용,항목·이용 목적·보유 기간,항목·이용 목적·보유 기간,수탁자·위탁 업무·전달하는 정보");
+eq("표 넷: 행마다 세 칸 · 칸 폭 셋의 합 100",
+  TABLE4.every(([no, n]) => { const t = ppArt(no).paras.find((x) => x.n === n).table; return t.rows.every((r) => r.length === 3) && t.cols.length === 3 && t.cols.reduce((a, b) => a + b, 0) === 100; }), true);
+/* 처리방침 '주요 개인정보 처리 표시'(C-2 — 운영자 확인 전 초안) — 칸이 가리키는 조가 있고 · 위탁 업체는 제10조 ① 에 있는 이름이고 · '없음' 단정이 없다(G1) */
+eq("표시 칸: 여섯 칸 · 칸마다 가리키는 조가 처리방침에 있다", `${PRIVACY_LABELS.length}:${PRIVACY_LABELS.every((x) => !!ppArt(x.art))}`, "6:true");
+eq("표시 칸: 위탁 업체 이름이 제10조 ① 동의서 인용 줄에 있다",
+  (PRIVACY_LABELS.find((x) => x.key === "entrust") || { text: "" }).text.split(", ").every((v) => v && dashes(10, "①").includes(v)), true);
+eq("표시 칸: '없음' 단정이 없다(제3자 제공 · 국외 이전 칸을 두지 않는다 — G1)", PRIVACY_LABELS.filter((x) => /없음/.test(`${x.label}${x.text}`)).length, 0);
+eq("표시 칸: 민감정보 '처리하지 않음' 은 제17조 ① 문장에 있다",
+  /처리하지 않/.test(JSON.stringify((ppArt(17) || { paras: [] }).paras.find((p) => p.n === "①") || {})) && (PRIVACY_LABELS.find((x) => x.key === "sensitive") || {}).text === "처리하지 않음", true);
 
 console.log(`settlement-rules: ${pass} passed, ${fail} failed`);
 if (fail) { bad.forEach((b) => console.log("  x " + b)); process.exit(1); }

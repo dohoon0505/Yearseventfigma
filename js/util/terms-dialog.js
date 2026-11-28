@@ -8,22 +8,27 @@
      체크는 셋이다 — 요약 확인 `data-action="ack-summary"` · 약관 `data-action="ack"` · 개인정보 `data-action="ack-privacy"`
      (Playwright 로그인 스크립트가 이 셋을 누른다 · role="checkbox" aria-checked · 누른 뒤 초점은 그 자리 — 다시 그리지 않는다).
      '동의하고 시작' 은 보인 체크가 모두 켜져야 열리고, 푸터가 남은 것을 이름으로 말한다('요약 확인 · 약관 · 개인정보 동의가 남았습니다').
+     제목은 '이용약관 동의가 필요합니다' · '이용약관·개인정보 동의가 필요합니다' · '개인정보 동의가 필요합니다'(마지막 것은 2026-10-23 E2 그대로).
+     설명은 방향 낱말 없이('아래' · '위' — 960 창에서는 글이 왼쪽이다) '…에 동의해야 합니다. 동의는 한 번만 받으며, … 개정되면 다시 동의를 받습니다.'
+     (2026-11-28 D25 — 실제 동작이 다시 동의해야 로그인이다 · 약관 · 동의서를 고치는 일은 '개정' — D6).
      전문을 끝까지 내려야 체크되게 하지 않는다(시안 — 키보드·화면낭독기 사용자에게 막힘이 되고, 읽었다는 증거도 되지 않는다).
      요약 확인은 따로 저장하지 않는다 — 명세·계획에 정한 칸이 없다(약관 동의 기록 termsAgreedAt 이 같은 순간에 남는다 · 보고 2026-11-12).
    - **읽기**(`gate:false` — 가입 4단계 '약관 보기'(760px · 탭 둘: 요약 · 전문) · '동의서 보기'(560px · 탭 없음)). 체크가 없고 버튼은 '닫기' 하나다.
 
    처리방침은 동의받는 글이 아니라 체크가 없고, 동의서 탭 줄 오른쪽 '개인정보 처리방침'(새 창)으로 읽는 화면(#/legal/privacy)을 연다.
-   글은 data/terms.js(TERMS_DOC · TERMS_SUMMARY) · data/privacy.js(동의서) — 본문 조각은 util/legal-doc.js(읽는 화면과 같은 글 · 작은 크기).
+   글은 data/terms.js(TERMS_DOC · TERMS_SUMMARY) · data/privacy.js(동의서) — 본문 조각은 util/legal-doc.js(읽는 화면과 같은 글 · 작은 크기 ·
+   조 머리 '제1조(목적)' · 항 번호를 뗀 두 칸 매달기). 보이는 날짜는 'YYYY년 M월 D일 게시' 한 꼴이다(2026-11-28 D7 — 예전 '판 2026-11-15').
+   동의서 탭의 '이름: 값' 줄은 두 칸으로 그린다(legal-doc.js pairHtml — 데이터는 그대로).
    CSS 는 components.css 'K-03 동의 창' 블록(.tdlg-*)과 'K-03 약관 본문'(.lgd-*).
    ============================================================ */
 import { html, on, qs, qsa, setHTML } from "../dom.js";
 import { icon } from "../icons.js";
 import { openDialog } from "./dialog.js";
-import { TERMS_DOC, TERMS_VERSION, TERMS_SUMMARY } from "../data/terms.js";
+import { TERMS_DOC, TERMS_VERSION } from "../data/terms.js";
 import { PRIVACY, PRIVACY_VERSION } from "../data/privacy.js";
 import { fmtAt } from "../data/settlement-rules.js";
 import { peekSiteInfo, loadSiteInfo } from "../data/site-info.js";
-import { docBody, applyCompany } from "./legal-doc.js";
+import { docBody, applyCompany, artLabel, postedLabel, summaryItems, pairHtml } from "./legal-doc.js";
 
 /** 동의 시각 표기 — store 의 다른 기록(동의·이력)과 같은 "YYYY-MM-DD HH:mm" */
 export const termsStamp = () => fmtAt(new Date());
@@ -41,25 +46,19 @@ const PANE_LABEL = { summary: "중요 내용 요약", terms: "이용약관 전�
 /** 중요 내용 요약 — 약관 본문이 아님을 맨 위에 밝히고, 괄호 속 조를 누르면 전문 탭의 그 조로 간다(시안). 가입 4단계도 같은 글이다. */
 const summaryPane = () => html`
   <div class="tdlg-sum">
-    <div class="tdlg-sum__hd"><b>중요 내용 요약</b><span>이용약관 판 ${TERMS_VERSION}</span></div>
-    <p class="tdlg-note" role="note"><b>이 요약은 약관 본문이 아닙니다.</b> 정확한 내용은 괄호 안 조의 본문을 보세요.</p>
-    <ol class="tdlg-sum__list">${TERMS_SUMMARY.map((s) => html`
-      <li>
-        <span class="tdlg-sum__n" aria-hidden="true">${s.n}</span>
-        <div class="tdlg-sum__b">
-          <p class="tdlg-sum__t"><span class="sr-only">${s.n} </span>${s.title} <button type="button" class="tdlg-sum__ref" data-goto-art="${s.art}" aria-label="${`이용약관 전문 탭에서 ${s.ref} 본문 보기`}">(${s.ref})</button></p>
-          <p class="tdlg-sum__x">${s.text}</p>
-        </div>
-      </li>`)}</ol>
+    <div class="tdlg-sum__hd"><b>중요 내용 요약</b><span>이용약관 ${postedLabel(TERMS_VERSION)}</span></div>
+    <p class="tdlg-note" role="note"><b>이 요약은 약관 본문이 아닙니다.</b> 정확한 내용은 괄호 안 조항의 본문을 확인하세요.</p>
+    <ol class="tdlg-sum__list">${summaryItems((s) => `이용약관 전문 탭에서 ${s.ref} 본문 보기`)}</ol>
   </div>`;
 
-/** 이용약관 전문 — 위에 '조 바로 가기'(고르면 그 조로 굴리고 초점은 고르는 칸에 둔다) · 본문은 읽는 화면과 같은 조각(작은 크기). */
+/** 이용약관 전문 — 위에 '조 바로 가기'(고르면 그 조로 굴리고 초점은 고르는 칸에 둔다) · 본문은 읽는 화면과 같은 조각(작은 크기).
+ *  고르는 칸의 줄도 화면의 조 머리와 같은 '제1조(목적)' 꼴이다(legal-doc.js artLabel). */
 const jumpOptions = () => {
   const out = [];
   TERMS_DOC.chapters.forEach((c) => {
     out.push(html`<optgroup label="${`제${c.no}장 ${c.title}`}">${TERMS_DOC.articles
       .filter((a) => a.no >= c.from && a.no <= c.to)
-      .map((a) => html`<option value="${a.no}">제${a.no}조 ${a.title}</option>`)}</optgroup>`);
+      .map((a) => html`<option value="${a.no}">${artLabel(a)}</option>`)}</optgroup>`);
   });
   out.push(html`<option value="buchik">부칙</option>`);
   return out;
@@ -76,16 +75,17 @@ const termsPane = (info) => html`
     <div class="lgd lgd--sm">${docBody("terms", TERMS_DOC, { info })}</div>
   </div>`;
 
-/** 개인정보 수집·이용 동의서 — 운영자가 확정한 문안 그대로(data/privacy.js). */
+/** 개인정보 수집·이용 동의서 — 문안은 data/privacy.js 그대로. 줄 표시('· ')는 떼어 두 칸 매달기로(둘째 줄이 첫 줄 글과 같은 자리 ·
+ *  읽는 화면 본문과 같은 .lgd-hang), '이름: 값' 줄은 이름 칸 · 값 칸 두 칸으로(쌍점 글자는 이름 칸 끝에 남는다 — 2026-11-28 C-8). */
 const consentPane = () => html`
   <div class="tdlg-con">
-    <div class="tdlg-sum__hd"><b>${PRIVACY.title}</b><span>판 ${PRIVACY_VERSION}</span></div>
+    <div class="tdlg-sum__hd"><b>${PRIVACY.title}</b><span>${postedLabel(PRIVACY_VERSION)}</span></div>
     <ol class="tdlg-con__list">${PRIVACY.items.map(({ t, lines }, i) => html`
       <li>
         <span class="tdlg-con__no">${i + 1}</span>
         <div class="tdlg-con__b">
           <p class="tdlg-con__t">${t}</p>
-          ${lines.map((l) => html`<p class="tdlg-con__ln">· ${l}</p>`)}
+          ${lines.map((l) => html`<p class="tdlg-con__ln lgd-hang"><span class="lgd-mk">· </span>${pairHtml(l, null) || html`<span class="lgd-tx">${l}</span>`}</p>`)}
         </div>
       </li>`)}</ol>
   </div>`;
@@ -218,9 +218,9 @@ function openReader({ doc, onClose }) {
   const tabs = privacy ? ["consent"] : ["summary", "terms"];
   let off = () => {};
   const dlg = openDialog({
-    eyebrow: privacy ? `개인정보 · ${PRIVACY_VERSION}` : `이용약관 · ${TERMS_VERSION}`,
+    eyebrow: privacy ? `개인정보 · ${postedLabel(PRIVACY_VERSION)}` : `이용약관 · ${postedLabel(TERMS_VERSION)}`,
     /* 동의서 제목은 운영자가 확정한 낱말 그대로(PRIVACY.title — 2026-10-23 결정 D6). 아래 설명 문장은 문안 밖 화면 문구 — 동의서 쪽은
-       2026-10-23 운영자가 지금 그대로 확정했고(E2), 약관 쪽은 시안 K-03 의 글이다. */
+       2026-10-23 운영자가 지금 그대로 확정했고(E2 — 건드리지 않는다), 약관 쪽은 2026-11-28 손질(탭 이름을 그대로 가리킨다). */
     title: privacy ? PRIVACY.title : "이용약관",
     width: privacy ? 560 : 760,
     panelClass: `modal-panel--terms ${privacy ? "modal-panel--terms-pv" : "modal-panel--terms-rd"}`,
@@ -231,7 +231,7 @@ function openReader({ doc, onClose }) {
           tabs, id, policyLink: false,
           desc: privacy
             ? "가입과 주문에 필요한 개인정보를 무엇을 모아 어디에 쓰고 얼마나 두는지 적었습니다. 이용약관과 따로 동의를 받습니다."
-            : "올해의경조사 이용약관 전문입니다. 중요한 내용은 요약으로 따로 모았습니다.",
+            : "올해의경조사 이용약관 전문입니다. 중요한 내용은 '중요 내용 요약'에 별도로 정리했습니다.",
         })}
       </div>`,
     hint: "",
@@ -263,15 +263,21 @@ function openGate({ need, renew, onAgree, onClose }) {
     if (l.length === 1 && l[0] === "summary") return "요약 확인이 남았습니다";
     return `${l.map((k) => NAMES[k]).join(" · ")} 동의가 남았습니다`;
   };
-  /* 설명 — 처음 동의면 둘째 문장부터. 예전에 동의했는데 판이 올라 다시 받으면 첫 문장이 그 사실을 말한다.
-     약관만 받을 때 '아래 이용약관에'(전문이 들어와 예전 '조항' 이 맞지 않는다 — 시안 K-03). */
+  /* 설명 — 처음 동의면 둘째 문장부터. 예전에 동의했는데 판이 올라 다시 받으면 첫 문장이 그 사실을 말한다('개정되었습니다' — D6).
+     방향 낱말('아래')은 쓰지 않는다 — 960 창에서는 글이 이 설명의 왼쪽이고 좁은 창에서는 위다(2026-11-28 D25 · 예전 '아래 이용약관에'). */
   const what = both ? "이용약관과 개인정보 수집·이용" : want.terms ? "이용약관" : "개인정보 수집·이용";
   const rT = !!(renew && renew.terms && want.terms);
   const rP = !!(renew && renew.privacy && want.privacy);
-  const again = rT && rP ? "이용약관과 개인정보 동의서가 변경되었습니다. " : rT ? "이용약관이 변경되었습니다. " : rP ? "개인정보 동의서가 변경되었습니다. " : "";
+  const again = rT && rP ? "이용약관과 개인정보 동의서가 개정되었습니다. " : rT ? "이용약관이 개정되었습니다. " : rP ? "개인정보 동의서가 개정되었습니다. " : "";
+  /* 머리 — 게시일(날짜 꼴 D7). 둘을 함께 받는데 게시일이 같으면 한 번만 적는다. */
+  const tPosted = postedLabel(TERMS_VERSION);
+  const pPosted = postedLabel(PRIVACY_VERSION);
+  const eyebrow = both
+    ? (TERMS_VERSION === PRIVACY_VERSION ? `이용약관·개인정보 · ${tPosted}` : `이용약관 ${tPosted} · 개인정보 ${pPosted}`)
+    : want.terms ? `이용약관 · ${tPosted}` : `개인정보 · ${pPosted}`;
   const dlg = openDialog({
-    eyebrow: both ? `이용약관 ${TERMS_VERSION} · 개인정보 ${PRIVACY_VERSION}` : want.terms ? `이용약관 · ${TERMS_VERSION}` : `개인정보 · ${PRIVACY_VERSION}`,
-    title: both ? "약관·개인정보 동의가 필요합니다" : want.terms ? "약관 동의가 필요합니다" : "개인정보 동의가 필요합니다",
+    eyebrow,
+    title: both ? "이용약관·개인정보 동의가 필요합니다" : want.terms ? "이용약관 동의가 필요합니다" : "개인정보 동의가 필요합니다",
     width: 960,
     panelClass: "modal-panel--terms modal-panel--terms-gate",
     rawBody: true,
@@ -279,11 +285,11 @@ function openGate({ need, renew, onAgree, onClose }) {
       <div class="tdlg">
         ${leftColumn({ tabs, id, policyLink: want.privacy })}
         <div class="tdlg__r">
-          <p class="tdlg__lead">${again}서비스를 계속 이용하려면 아래 ${what}에 동의가 필요합니다. <b>한 번만</b> 받으며, ${want.terms && !want.privacy ? "약관" : "내용"}이 변경되면 다시 안내합니다.</p>
+          <p class="tdlg__lead">${again}서비스를 계속 이용하려면 ${what}에 동의해야 합니다. 동의는 <b>한 번만</b> 받으며, ${want.terms && !want.privacy ? "약관" : "내용"}이 개정되면 다시 동의를 받습니다.</p>
           <div class="tdlg-checks">
             ${want.terms ? check("ack-summary", "중요 내용 요약을 읽고 확인했습니다") : ""}
-            ${want.terms ? check("ack", "이용약관 전문을 읽었고 동의합니다") : ""}
-            ${want.privacy ? check("ack-privacy", "위 개인정보 수집·이용에 동의합니다") : ""}
+            ${want.terms ? check("ack", "이용약관 전문을 확인했으며 이에 동의합니다") : ""}
+            ${want.privacy ? check("ack-privacy", "개인정보 수집·이용에 동의합니다") : ""}
           </div>
         </div>
       </div>`,

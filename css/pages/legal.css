@@ -1,7 +1,11 @@
 /* ============================================================
    legal.css — 이용약관 · 개인정보 처리방침을 읽는 공개 화면 (#/legal/terms · #/legal/privacy · pages/legal.js)
-   시안 'K-03 약관 전문 · 동의 창' 의 '읽는 화면' 16장. 로그인 셸 밖이라 셸 규칙이 닿지 않는다(머리·차례·본문 카드 모두 여기).
+   시안 'K-03 약관 전문 · 동의 창' 의 '읽는 화면' 16장. 로그인 셸 밖이라 셸 규칙이 닿지 않는다(머리·목차·본문 카드 모두 여기).
    본문 글 조각(.lgd-*)은 동의 창과 같은 조각이라 components.css 에 있다. 색은 토큰만.
+   2026-11-28 손질(사용자 지시 '…디자인을 참고하여 … 디자인 수정' · 참고 다섯 곳의 관례): 제목 아래 문서 정보 줄(.lg-meta — 시행일 ·
+   게시일 · 이전 약관 보기 · 인쇄) · 처리방침 '주요 개인정보 처리 표시'(.lg-label) · 약관 '중요 내용 요약'(.lg-sum) · 휴대폰 떠 있는
+   '목차' 버튼(.lg-tocfab) · 이전 판 목록의 '바뀐 점' 칸과 '(현재)' 줄 · 낱말 가운데서 꺾이지 않는 목차 · 인쇄(@media print — 예전엔
+   글이 안쪽 굴림 칸에 있어 A4 한 쪽만 찍혔다) · 600px 이하에서 카드를 화면 폭에 붙이기. 새 그림 · 새 색 없음(토큰 · icons.js 선 아이콘).
    ============================================================ */
 .lg {
   --lg-hd-h: 64px; --lg-bar-h: 0px;
@@ -67,7 +71,8 @@
   display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: 32px; align-items: start;
 }
 
-/* 차례 — 늘 붙어 있고(sticky) 목록만 따로 굴러간다. 높이는 화면에서 머리 · 바 · 위아래 여백을 뺀 만큼(시안). */
+/* 목차 — 늘 붙어 있고(sticky) 목록만 따로 굴러간다. 높이는 화면에서 머리 · 바 · 위아래 여백을 뺀 만큼(시안).
+   (2026-11-28 낱말 '차례' → '목차' · 범례는 중요 내용이 있는 조가 하나라도 있는 글(약관)에만 선다 — legal.js renderToc) */
 .lg-toc {
   position: sticky; top: 24px; display: flex; flex-direction: column;
   max-height: calc(100vh - var(--lg-hd-h) - var(--lg-bar-h) - 52px);
@@ -81,14 +86,16 @@
 .lg-toc__ch {
   margin: 12px 0 2px; padding: 0 8px;
   font-size: var(--fs-12); font-weight: var(--fw-bold); line-height: 1.45; color: var(--c-text-muted);
+  word-break: keep-all; overflow-wrap: anywhere;
 }
+/* 줄은 띄어쓰기 자리에서만 꺾는다(예전 word-break: normal 은 '담 / 기는 내용' · '서 / 비스' 처럼 낱말 가운데서 꺾었다) */
 .lg-toc__a {
   display: block; padding: 5px 22px 5px 8px; border-radius: var(--r-md);
-  font-size: var(--fs-13); line-height: 1.45; color: var(--c-text-2);
+  font-size: var(--fs-13); line-height: 1.45; color: var(--c-text-2); word-break: keep-all; overflow-wrap: anywhere;
   background-repeat: no-repeat; background-position: right 8px center; background-size: 6px 6px;
 }
 .lg-toc__a:hover { background-color: var(--c-surface-2); color: var(--c-text-strong); }
-/* 굵게 보일 중요 내용이 있는 조 — 줄 끝 점(차례 머리의 견본과 같은 색) */
+/* 중요 내용이 있는 조 — 줄 끝 점(목차 머리의 견본과 같은 색) */
 .lg-toc__a.is-imp { background-image: radial-gradient(circle, var(--c-orange-ink-strong) 2.6px, transparent 3px); }
 .lg-toc__a.is-del { color: var(--c-text-faint); }
 .lg-toc__a.is-cur { background-color: var(--c-sidebar-active-bg); color: var(--c-orange-ink); font-weight: var(--fw-semibold); }
@@ -98,10 +105,82 @@
   min-width: 0; max-width: 780px; padding: 36px 48px 40px;
   background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--r-2xl);
 }
-.lg-doc__t { margin: 0; font-size: 30px; font-weight: var(--fw-bold); letter-spacing: -0.02em; line-height: 1.5; color: var(--c-text-strong); }
+.lg-doc__t { margin: 0; font-size: 30px; font-weight: var(--fw-bold); letter-spacing: -0.02em; line-height: 1.5; color: var(--c-text-strong); word-break: keep-all; overflow-wrap: anywhere; }
 .lg-doc__t:focus { outline: none; }
 .lg-doc__t:focus-visible { outline: 2px solid var(--c-indigo); outline-offset: 4px; border-radius: 4px; }
 .lg-doc__intro { margin: 8px 0 0; font-size: var(--fs-14); line-height: 1.6; color: var(--c-text-4); word-break: keep-all; }
+
+/* 문서 정보 줄 — 제목 바로 아래(jobkorea 머리 오른쪽 '시행일자' + 판 고르기 · high1 첫 줄 '시행일자' · kdca · tipa 인쇄 버튼).
+   왼쪽 날짜 둘(아이콘 · 이름 · 값) · 오른쪽 '이전 약관 보기' 펼침과 '인쇄'. 펼친 이전 판 목록은 이 줄 바로 아래(.lg-meta__panel).
+   처리방침은 이전 판이 없어 버튼 대신 글 한 줄(.lg-meta__none). 줄 아래 1px 선. */
+.lg-meta {
+  margin-top: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--c-divider);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap;
+}
+.lg-meta__info { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; min-width: 0; }
+.lg-meta__it {
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  font-size: var(--fs-14); line-height: 1.5; color: var(--c-text-2);
+}
+.lg-meta__it svg { flex: 0 0 auto; color: var(--c-text-muted); }
+.lg-meta__it b { font-weight: var(--fw-semibold); color: var(--c-text-strong); }
+.lg-meta__cur { color: var(--c-text-4); }
+.lg-meta__acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+/* 알약 버튼 둘 — '이전 약관 보기'(펼침 · .lg-foot__prev — 예전 맨 아래 '이전 판' 버튼의 이름 그대로) · '인쇄'(.lg-meta__btn) */
+.lg-meta__btn, .lg-foot__prev {
+  display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px; border-radius: var(--r-pill);
+  border: 1px solid var(--c-border-strong); background: var(--c-surface);
+  font-size: var(--fs-13); font-weight: var(--fw-semibold); color: var(--c-text-2); white-space: nowrap; cursor: pointer;
+}
+.lg-meta__btn:hover, .lg-foot__prev:hover { color: var(--c-text-strong); border-color: var(--c-text-faint); background: var(--c-surface-hover); }
+.lg-meta__btn svg { flex: 0 0 auto; }
+.lg-foot__chev { display: inline-flex; }
+.lg-meta__none { margin: 0; font-size: var(--fs-13); line-height: 1.5; color: var(--c-text-4); word-break: keep-all; }
+.lg-meta__panel { margin-top: 12px; padding: 4px 16px; background: var(--c-surface-2); border-radius: 12px; }
+.lg-meta__panel[hidden] { display: none; }
+.lg-meta__panel > .lg-foot__list { padding-top: 0; border-top: 0; }
+.lg-meta__panel .lg-foot__ver:last-child { border-bottom: 0; }
+
+/* 처리방침 '주요 개인정보 처리 표시'(개인정보보호위원회 작성지침의 라벨링 — kdca 카드 10장 · high1 6장 · tipa 3장) — 머리말 상자 다음 ·
+   본문 앞. 카드는 그 조로 가는 링크(누르면 목차와 같은 길 — 조 제목에 초점). 1440 · 1280 3열 · 899px 이하 2열 · 480px 이하 1열.
+   보호위원회 표준 그림은 레포에 없고 권리 관계가 있어 icons.js 선 아이콘으로 대신한다. 값은 운영자 확인 전 초안(data/privacy-policy.js). */
+.lg-label { margin-top: 24px; }
+.lg-label__t { margin: 0; font-size: var(--fs-16); font-weight: var(--fw-bold); line-height: 1.5; color: var(--c-text-strong); }
+.lg-label__grid { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.lg-label__grid > li { min-width: 0; display: flex; }
+.lg-label__card {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: flex-start; gap: 12px; padding: 16px;
+  background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--r-xl); color: var(--c-text);
+}
+.lg-label__card:hover { background: var(--c-surface-hover); }
+.lg-label__ic {
+  flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center; background: var(--c-blue-soft); color: var(--c-blue);
+}
+.lg-label__b { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lg-label__k { font-size: var(--fs-15); font-weight: var(--fw-semibold); line-height: 1.45; color: var(--c-text-strong); word-break: keep-all; }
+.lg-label__v { font-size: 13.5px; line-height: 1.55; color: var(--c-text-2); word-break: keep-all; overflow-wrap: anywhere; }
+.lg-label__note {
+  margin: 10px 0 0; padding: 10px 14px; background: var(--c-surface-2); border-radius: var(--r-xl);
+  font-size: 13.5px; line-height: 1.6; color: var(--c-text-2); word-break: keep-all;
+}
+
+/* 약관 '중요 내용 요약' — 도입 문장 아래 · 제1장 위. 접을 수 있는 상자(처음엔 펼침 · 머리 버튼 aria-expanded).
+   안의 목록은 동의 창 · 가입 4단계와 같은 부품(.tdlg-note · .tdlg-sum__list) · 같은 글(TERMS_SUMMARY). */
+.lg-sum { margin-top: 24px; border: 1px solid var(--c-border); border-radius: var(--r-xl); background: var(--c-surface); }
+.lg-sum__hd {
+  width: 100%; display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-radius: var(--r-xl);
+  text-align: left; cursor: pointer; color: var(--c-text-strong);
+}
+.lg-sum__hd:hover { background: var(--c-surface-hover); }
+.lg-sum__t { font-size: var(--fs-16); font-weight: var(--fw-bold); line-height: 1.5; }
+.lg-sum__sub { font-size: var(--fs-13); color: var(--c-text-4); white-space: nowrap; }
+.lg-sum__chev { margin-left: auto; display: inline-flex; color: var(--c-text-muted); }
+.lg-sum__hd[aria-expanded="true"] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.lg-sum__body { padding: 0 18px 6px; border-top: 1px solid var(--c-fill-1); }
+.lg-sum__body[hidden] { display: none; }
+.lg-sum__body > .tdlg-note:first-child { margin-top: 14px; }
+.lg-sum__body .tdlg-sum__list > li:last-child { border-bottom: 0; }
 
 /* 미리 알림 — 본문 맨 위 호박색 카드(포털 미리 알림 K-5 와 같은 문장) */
 .lg-note {
@@ -122,32 +201,46 @@
 .lg-note__a[aria-current="page"] { background: var(--c-surface); color: var(--c-text-2); border-color: var(--c-border-strong); }
 .lg-note__a[aria-current="page"]:hover { background: var(--c-surface-hover); color: var(--c-text-strong); }
 
-/* 맨 아래 — 판 · 시행일 + 이전 판 */
+/* 맨 아래 — 시행일 · 게시일 날짜 줄만(부칙이 '이 자리에 적는다' 고 말한다). 이전 판 펼침 · 목록은 2026-11-28 제목 아래 문서 정보 줄로
+   올라갔다(같은 목록을 두 곳에 두면 초점과 펼침 상태가 갈린다 — 계획 G2). 목록 줄 이름(.lg-foot__list · .lg-foot__ver …)은 예전 그대로 쓴다. */
 .lg-foot {
   margin-top: 36px; padding: 16px 18px; background: var(--c-surface-2); border-radius: 12px;
   display: flex; flex-direction: column; gap: 12px;
 }
 .lg-foot__row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.lg-foot__txt { margin: 0; font-size: var(--fs-14); line-height: 1.6; color: var(--c-text-2); }
-.lg-foot__txt b { font-weight: var(--fw-semibold); color: var(--c-text-strong); } /* 숫자 폭은 시안대로 기본(검증 1) */
-.lg-foot__prev {
-  display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 12px; border-radius: var(--r-pill);
-  border: 1px solid var(--c-border-strong); background: var(--c-surface);
-  font-size: var(--fs-13); font-weight: var(--fw-semibold); color: var(--c-text-2); cursor: pointer;
-}
-.lg-foot__prev:hover { color: var(--c-text-strong); border-color: var(--c-text-faint); }
-.lg-foot__chev { display: inline-flex; }
-.lg-foot__panel[hidden] { display: none; }
-.lg-foot__none { margin: 0; padding-top: 12px; border-top: 1px solid var(--c-divider-cool); font-size: var(--fs-14); color: var(--c-text-2); }
+.lg-foot__txt { margin: 0; font-size: var(--fs-14); line-height: 1.6; color: var(--c-text-2); word-break: keep-all; }
+/* 숫자 폭은 시안대로 기본(검증 1) · '시행일 2026년 10월 31일' · '게시일 2026년 11월 28일' 한 덩어리는 꺾지 않는다
+   (390 에서 '2026 / 년 11월 28일' 로 숫자와 단위가 갈렸다 — 2026-11-28 검토) */
+.lg-foot__txt b { font-weight: var(--fw-semibold); color: var(--c-text-strong); white-space: nowrap; }
 .lg-foot__list { padding-top: 4px; border-top: 1px solid var(--c-divider-cool); display: flex; flex-direction: column; }
+/* 이전 판 목록 줄 — 게시일(+ 가장 오래된 판이면 '최초 약관' 표) · 적용 기간 · '이 약관 보기 ›' 이 첫 줄, 바뀐 점(.lg-foot__note)은
+   둘째 줄(jobkorea '(현재)' · high1 '주요 개정사항' · kdca 개정 비교). 맨 위 지금 판 줄('(현재)')은 누를 수 없는 줄이다(a 가 아니다). */
 .lg-foot__ver {
-  display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--c-divider-cool);
-  font-size: var(--fs-14); color: var(--c-text);
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--c-divider-cool);
+  font-size: var(--fs-14); line-height: 1.5; color: var(--c-text);
 }
 .lg-foot__ver b { font-weight: var(--fw-semibold); }
+.lg-foot__ver:not(a) { cursor: default; }
+.lg-foot__ver.is-cur b, .lg-foot__ver[aria-current="true"] b { color: var(--c-text-strong); }
+.lg-foot__tag {
+  display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: var(--r-pill);
+  background: var(--c-fill-1); color: var(--c-text-2); font-size: var(--fs-12); font-weight: var(--fw-bold); white-space: nowrap;
+}
+.lg-foot__ver b .lg-foot__tag { margin-left: 6px; vertical-align: 1px; }
 .lg-foot__range { color: var(--c-text-4); }
-.lg-foot__go { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; font-size: var(--fs-13); font-weight: var(--fw-semibold); color: var(--c-blue); }
+.lg-foot__note { order: 9; flex: 1 0 100%; font-size: var(--fs-13); line-height: 1.5; color: var(--c-text-2); word-break: keep-all; }
+.lg-foot__go { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; font-size: var(--fs-13); font-weight: var(--fw-semibold); color: var(--c-blue); white-space: nowrap; }
 .lg-foot__ver:hover .lg-foot__go { text-decoration: underline; text-underline-offset: 2px; }
+
+/* 휴대폰 떠 있는 '목차' 버튼 — 899px 이하에서만(목차가 글 위에 한 번만 있어 글을 읽다가 돌아갈 길이 없었다 · kdca '목차이동' ·
+   tipa · miraeasset '맨 위로'). 목차 칸이 화면에 보이는 동안은 legal.js 가 hidden 으로 감춘다. */
+.lg-tocfab {
+  position: fixed; right: 16px; bottom: 16px; z-index: 20;
+  display: none; align-items: center; gap: 6px; height: 44px; padding: 0 18px; border-radius: var(--r-pill);
+  background: var(--c-dark); color: var(--c-surface); box-shadow: var(--sh-pop);
+  font-size: var(--fs-14); font-weight: var(--fw-semibold); white-space: nowrap;
+}
+.lg-tocfab:hover { background: var(--c-dark-hover); }
 
 /* ── 좁은 화면(시안 밖 — 데스크톱 기준이라 한 칸으로 쌓는다 · 새 모양 없음) ── */
 @media (max-width: 899px) {
@@ -155,7 +248,47 @@
   .lg-hd__sep { display: none; }
   .lg-hd__r { margin-left: 0; flex-wrap: wrap; }
   .lg-bar { height: auto; min-height: var(--lg-bar-h); flex-wrap: wrap; padding: 8px 16px; }
-  .lg-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px 16px 40px; }
+  .lg-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px 16px 76px; } /* 아래 76px = 떠 있는 '목차' 버튼(44 + 16)에 마지막 줄이 가리지 않게 */
   .lg-toc { position: static; max-height: 280px; }
   .lg-doc { max-width: none; padding: 24px 20px 28px; }
+  .lg-tocfab { display: inline-flex; }
+  .lg-tocfab[hidden] { display: none; }
+  .lg-label__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* 휴대폰(600px 이하) — 본문 · 목차 카드를 화면 폭에 붙인다(바깥 여백 16 + 테두리 1 + 안쪽 20 이 겹쳐 글 폭이 312px 였다 → 358px).
+   머리는 '로그인' 을 로고 줄 오른쪽으로 올리고 문서 전환을 둘째 줄 전체 폭 두 칸으로(누를 곳이 엄지 자리로 모인다).
+   로그인한 거래처(회사 배지 + '포털로 돌아가기')는 한 줄에 들지 않아 예전 순서 그대로 둔다. */
+@media (max-width: 600px) {
+  .lg-grid { padding-left: 0; padding-right: 0; }
+  .lg-toc, .lg-doc { border-left: 0; border-right: 0; border-radius: 0; }
+  .lg-doc { padding: 24px 16px 28px; }
+  .lg-hd:not(:has(.badge)) { row-gap: 10px; }
+  .lg-hd:not(:has(.badge)) .lg-hd__r { order: 1; margin-left: auto; }
+  .lg-hd:not(:has(.badge)) .lg-switch { order: 2; flex: 1 0 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lg-hd:not(:has(.badge)) .lg-switch__a { justify-content: center; padding: 0 8px; }
+  .lg-meta { align-items: flex-start; }
+  .lg-meta__acts { margin-left: 0; }
+}
+@media (max-width: 480px) {
+  .lg-label__grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── 인쇄 — 머리 · 목차 · 버튼을 감추고(지난 판 · 시행 예정 판의 바는 글만 찍는다) 본문만 종이 폭으로 흘린다(예전엔 글이 안쪽 굴림 칸에 있어 A4 한 쪽만 찍혔다 ·
+   이 규칙으로 처리방침 16쪽 · 약관 17쪽이 끝까지 나온다 — 2026-11-28 검토 뒤 실측 · A4 page.pdf). 조 제목 · 장 머리 바로 뒤에서는 쪽을 나누지 않고,
+   표의 줄 · 중요 항 · 연락처 상자 · 표시 카드는 가운데서 자르지 않는다. 앱 화면의 높이 규칙(html · body · #app)은 인쇄할 때만 푼다. ── */
+@media print {
+  html, body, #app { height: auto; overflow: visible; }
+  .lg { height: auto; display: block; background: none; }
+  .lg-hd, .lg-toc, .lg-tocfab, .lg-meta__btn, .lg-foot__prev, .lg-meta__panel, .lgd-art__back, .lg-sum__chev, .lg-bar__now { display: none; }
+  /* 지난 판 · 시행 예정 판을 볼 때의 바는 찍는다(버튼만 감춘다) — 감추면 종이 · PDF 로 돈 지난 판이 지금 약관처럼 읽혔다(2026-11-28 검토).
+     바가 없는 글은 .lg-barslot[hidden] 이 그대로 감춘다. 처리방침의 '최초 개인정보 처리방침이므로 …' 한 줄(.lg-meta__none)도 찍는다. */
+  .lg-bar { height: auto; padding: 0 0 12px; margin-bottom: 4px; background: none; border-bottom: 1px solid var(--c-divider); }
+  .lg-scroll { overflow: visible; }
+  .lg-grid { display: block; padding: 0; max-width: none; }
+  .lg-doc { border: 0; border-radius: 0; padding: 0; max-width: none; }
+  .lg-foot { break-inside: avoid; }
+  .lgd-art__hd, .lgd-ch, .lg-label__t { break-after: avoid; }
+  .lgd-tbl tr, .lgd-p.is-imp, .lgd-p:has(> .lgd-kv), .lg-label__grid > li, .tdlg-sum__list > li { break-inside: avoid; }
+  .lg-label__card, .lg-sum { background: none; }
+  .lgd-mark { padding: 0; } /* 면을 찍지 않는 종이에서는 옆 여백이 줄 끝을 794px 밖으로 3px 밀었다(2026-11-28 검토 실측) */
 }

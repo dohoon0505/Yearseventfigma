@@ -6,6 +6,7 @@ import { icon } from "../icons.js";
 import { store, MSG_RECEIVE, newContactId } from "../store.js";
 import { contactPhoneOk, contactPhoneNeed } from "../util/phone.js";
 import { openTermsDialog, openPrivacyDialog, termsStamp } from "../util/terms-dialog.js";
+import { postedLabel } from "../util/legal-doc.js"; // 요약 머리의 게시일 — 'YYYY년 M월 D일 게시'(동의 창 · 읽는 화면과 같은 꼴 · 2026-11-28 D7)
 import { TERMS_VERSION, TERMS_SUMMARY } from "../data/terms.js";
 import { PRIVACY_VERSION } from "../data/privacy.js";
 import { attachmentOf, fileSizeLabel } from "../util/image.js";
@@ -210,8 +211,8 @@ export function mount(root, { nav }) {
       <!-- 이용약관 중요 내용 요약 — 페이지 안에 펼쳐 둔다(시안 K-03 '가입 4단계 · 요약 확인을 받는 자리' · 발급 안내 상자와 같은 모양).
            글은 동의 창의 요약과 같은 data/terms.js TERMS_SUMMARY(약관 본문이 아님을 함께 밝힌다). -->
       <div class="rf-inv rf-sum" role="region" aria-label="이용약관 중요 내용 요약">
-        <div class="rf-sum__hd"><b>이용약관 중요 내용 요약</b><span>판 ${TERMS_VERSION}</span></div>
-        <p class="rf-sum__note" role="note"><b>이 요약은 약관 본문이 아닙니다.</b> 정확한 내용은 괄호 안 조의 본문을 보세요.</p>
+        <div class="rf-sum__hd"><b>이용약관 중요 내용 요약</b><span>${postedLabel(TERMS_VERSION)}</span></div>
+        <p class="rf-sum__note" role="note"><b>이 요약은 약관 본문이 아닙니다.</b> 정확한 내용은 괄호 안 조항의 본문을 확인하세요.</p>
         <ol class="rf-sum__list">${TERMS_SUMMARY.map((x) => html`
           <li><b class="rf-sum__n">${x.n}</b><span><b>${x.title}</b> (${x.ref}) ${x.text}</span></li>`)}</ol>
       </div>
@@ -227,7 +228,7 @@ export function mount(root, { nav }) {
       <div class="rf rf--agree" data-field="termsAgreed">
         <button type="button" class="dlg-check ${state.form.termsAgreed ? "is-on" : ""}" role="checkbox" data-action="terms-ack" aria-checked="${state.form.termsAgreed ? "true" : "false"}">
           <span class="dlg-check__box" aria-hidden="true"></span>
-          <span>위 발급 방식과 이용약관을 읽었고 동의합니다</span>
+          <span>위 발급 방식과 이용약관을 확인했으며 이에 동의합니다</span>
         </button>
         <div class="rf--agree__row">
           <button type="button" class="rf__link" data-action="terms-view">약관 보기</button>
