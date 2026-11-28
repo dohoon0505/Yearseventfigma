@@ -167,10 +167,14 @@
   font-weight: var(--fw-semibold);
   color: var(--c-text-strong);
 }
+/* 카드 머리 부제(로그인 · 가입 네 단계 공용) — 예전 11px · --c-text-dim(흰 면 1.9:1)이 작고 흐려 읽기 어려웠다
+   (2026-11-28 사용자 지적 '폰트 너무 작음'). 같은 화면 보조 글(.rf__hint · 포털 정산 절차 카드 보조줄)과 같은 결로 13px · --c-text-4 · 낱말 단위 줄바꿈. */
 .login-card__head p {
-  font-size: var(--fs-11);
-  color: var(--c-text-dim);
+  font-size: var(--fs-13);
+  line-height: 1.5;
+  color: var(--c-text-4);
   margin-top: 2px;
+  word-break: keep-all;
 }
 .login-card__body {
   padding: 24px 28px;
@@ -530,12 +534,18 @@
 .rf__eye:hover {
   color: var(--c-text-5);
 }
+/* 칸 아래 도움말 — 예전 11px · --c-text-faint(흰 면 2.3:1)였고 낱말 가운데서 꺾였다('발급분 / 부터' · 2026-11-28 사용자 지적).
+   12px(칸 이름 .rf__label 과 같은 크기) · --c-text-4 · 낱말 단위 줄바꿈. 오류 글도 같은 크기다. */
 .rf__hint {
-  font-size: var(--fs-11);
-  color: var(--c-text-faint);
+  font-size: var(--fs-12);
+  line-height: 1.5;
+  color: var(--c-text-4);
+  word-break: keep-all;
 }
 .rf__msg--error {
-  font-size: var(--fs-11);
+  font-size: var(--fs-12);
+  line-height: 1.5;
+  word-break: keep-all;
   color: var(--c-error-ink);
   display: flex;
   align-items: center;
@@ -582,13 +592,18 @@
   padding: 14px 16px;
 }
 .rf-note .icon {
+  flex: 0 0 auto;
   color: var(--c-text-faint);
-  margin-top: 2px;
+  margin-top: 4px; /* 13px 글 첫 줄(줄 높이 20.8px) 가운데 */
 }
+/* 가입 2단계 안내(2026-11-28 사용자 '폰트 너무 작음 · 줄바꿈 불편함'): 11px · --c-text-ghost(#fafafa 면 위 2.7:1)
+   → 같은 상자 무리 .rf-inv__lead 와 같은 13px + --c-text-3 · 낱말 가운데서 꺾지 않게 keep-all(.rf-sum__note 와 같다). */
 .rf-note p {
-  font-size: var(--fs-11);
-  color: var(--c-text-ghost);
+  margin: 0;
+  font-size: var(--fs-13);
+  color: var(--c-text-3);
   line-height: 1.6;
+  word-break: keep-all;
 }
 
 .rf-grid2 {
@@ -795,7 +810,18 @@
 /* ── 가입 4단계(정산 방식): 발급일 셀렉트 + 발급 안내 (2026-09-29) ──
    안내는 약관 동의 바로 위에 있다 — 자동 동의 조항이 기대는 일정이 여기서 처음 보인다.
    힌트(.rf__hint 11px)보다 크게 둔다: 읽고 동의하라는 내용이라 작은 회색 글씨면 건너뛴다. */
-.rf__select { cursor: pointer; }
+.rf__select { cursor: pointer; appearance: none; padding-right: 40px; }
+/* 발급일 셀렉트 화살표 — 브라우저 기본 화살표는 오른쪽 테두리에 붙어 보여(2026-11-28 사용자 지적) 기본을 끄고
+   칸 안쪽 여백(14px) 자리에 칸 글자와 어울리는 --c-text-4 로 그린다(비밀번호 눈 아이콘 .rf__eye 와 같은 수법). 누름은 select 가 받는다. */
+.rf__chev {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  color: var(--c-text-4);
+  pointer-events: none;
+}
 .rf__select:focus-visible { outline: 2px solid var(--c-indigo); outline-offset: 1px; }
 .rf-inv {
   margin-top: 4px;
