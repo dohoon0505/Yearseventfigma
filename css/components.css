@@ -3429,25 +3429,40 @@ label.ordnew-clisrch { cursor: text; }
    읽는 화면(pages/legal.js · legal.css)과 동의 창의 '이용약관 전문' 탭(util/terms-dialog.js)이 **같은 조각**(util/legal-doc.js docBody)을
    써서 공용 층에 둔다. 크기 둘 — 읽는 화면 기본(15.5px) · 동의 창 `.lgd--sm`(14.5px). 굵게 보일 중요 항(.is-imp)은 그 항 전체를
    한 치수 크고 굵게 + 옅은 주황 면 + 머리 '중요 ①' 표(.lgd-imp). '(삭제)' 조는 흐린 제목(.is-deleted).
+   2026-11-28 손질(약관 · 처리방침 카피 전면 점검과 디자인 수정 — 사용자 지시 '…디자인을 참고하여 … 디자인 수정' · 참고 다섯 곳
+   jobkorea · tipa · kdca · high1 · miraeasset 의 관례): 항 번호 · 목록 표시를 따로 떼어 두 칸 격자로(.lgd-hang · .lgd-mk · .lgd-tx —
+   둘째 줄이 첫 줄 글과 같은 자리에서 시작한다 · 예전 text-indent 매달기는 '① ' 의 실제 폭과 1.6em 이 달라 8~10px 어긋났다) ·
+   딸린 줄(.lgd-it--sub — 부모 글 자리보다 한 단계 깊게) · 조 사이 선과 '제N조' 색 · 장 머리 · 표(윗선만 진하게 · 옆 바깥선 없음) ·
+   대괄호 내부 표지(.lgd-mark) · 연락처 상자(.lgd-kv) · 동의서 인용 두 칸(.lgd-pair) · 휴대폰 카드 표. 색은 토큰만.
    ============================================================ */
 .lgd { --lgd-fs: 15.5px; --lgd-fs-imp: 16.5px; --lgd-fs-dot: 14.5px; }
 .lgd--sm { --lgd-fs: 14.5px; --lgd-fs-imp: 15.5px; --lgd-fs-dot: 13.5px; }
+/* 장 머리 — 읽는 화면은 본문에서 캡션처럼 보이지 않게 한 치수 크고 진하게(동의 창 .lgd--sm 은 아래에서 예전 모양 그대로) */
 .lgd-ch {
   margin: 36px 0 0; padding-top: 20px; border-top: 1px solid var(--c-divider);
-  font-size: var(--fs-13); font-weight: var(--fw-bold); letter-spacing: 0.02em; color: var(--c-text-muted);
+  font-size: var(--fs-15); font-weight: var(--fw-bold); letter-spacing: 0.02em; line-height: 1.5; color: var(--c-text-2);
+  word-break: keep-all; overflow-wrap: anywhere;
 }
+/* 본문 첫 덩어리가 장 머리면(지난 판 · 시행 예정 판 — 요약 상자가 없다) 위 선을 뺀다. 문서 정보 줄의 아래 선과 36px 사이로
+   선 두 줄이 겹쳐 서서 구획이 하나 더 있는 것처럼 읽혔다(2026-11-28 검토 · 동의 창 .lgd--sm 은 원래 선이 없다). */
+.lgd > .lgd-ch:first-child { padding-top: 0; border-top: 0; }
 .lgd-art { margin-top: 28px; }
+/* 조 사이 선 — 조가 길게 이어질 때 어디서 다음 조가 시작하는지 보이게. 장 머리 · 머리말 바로 뒤 첫 조에는 없다(앞 형제가 조일 때만). */
+.lgd-art + .lgd-art { padding-top: 28px; border-top: 1px solid var(--c-fill-1); }
 .lgd-art__hd { display: flex; align-items: baseline; gap: 12px; }
+/* 조 머리 '제N조(제목)' — 두 조각을 사이 없이 잇는다(<span .lgd-art__no>제N조</span><span .lgd-art__tt>(제목)</span>).
+   글 흐름(block)이라 긴 제목은 띄어쓰기 자리에서만 꺾여 다음 줄 왼쪽부터 이어진다(예전 flex + gap 8px 은 둘 사이를 띄웠다). */
 .lgd-art__h {
-  margin: 0; display: flex; align-items: baseline; gap: 8px;
-  font-size: var(--fs-18); font-weight: var(--fw-semibold); letter-spacing: -0.01em; line-height: 1.5; color: var(--c-text-strong);
-  border-radius: 4px;
+  margin: 0; display: block; min-width: 0;
+  font-size: var(--fs-18); font-weight: var(--fw-bold); letter-spacing: -0.01em; line-height: 1.5; color: var(--c-text-strong);
+  border-radius: 4px; word-break: keep-all; overflow-wrap: anywhere;
 }
-.lgd-art__no { flex: 0 0 auto; }
-.lgd-art.is-deleted .lgd-art__h { color: var(--c-text-faint); }
-/* 조 제목 · 부칙 머리 · 머리말은 차례·요약이 옮겨 주는 초점 자리다(조작 컨트롤이 아니다) — 키보드로 옮겨 왔을 때만 링(시안 offset 4px). */
+.lgd-art__no { color: var(--c-orange-ink-strong); white-space: nowrap; } /* 목차에서 읽는 조를 칠하는 색과 같은 계열 */
+.lgd-art.is-deleted .lgd-art__h, .lgd-art.is-deleted .lgd-art__no { color: var(--c-text-faint); }
+/* 조 제목 · 부칙 머리 · 머리말은 목차·요약이 옮겨 주는 초점 자리다(조작 컨트롤이 아니다) — 키보드로 옮겨 왔을 때만 링(시안 offset 4px). */
 .lgd-art__h:focus, .lgd-bu__h:focus, .lgd-pre:focus { outline: none; }
 .lgd-art__h:focus-visible, .lgd-bu__h:focus-visible, .lgd-pre:focus-visible { outline: 2px solid var(--c-indigo); outline-offset: 4px; border-radius: 4px; }
+.lgd-pre:focus-visible { outline-offset: 2px; border-radius: var(--r-xl); } /* 머리말은 2026-11-28 부터 면 상자라 초점이 와도 상자 모서리를 바꾸지 않는다 */
 .lgd-art__back { margin-left: auto; flex: 0 0 auto; }
 .lgd-art__back:empty { display: none; }
 .lgd-back {
@@ -3455,8 +3470,10 @@ label.ordnew-clisrch { cursor: text; }
   font-size: var(--fs-13); font-weight: var(--fw-semibold); color: var(--c-blue);
 }
 .lgd-back:hover { text-decoration: underline; text-underline-offset: 2px; }
-.lgd-p { margin-top: 10px; }
-.lgd-p.is-imp { padding: 10px 14px 12px; background: var(--c-orange-soft); border-radius: var(--r-xl); }
+.lgd-p { margin-top: 10px; --lgd-n-w: calc(var(--lgd-fs) * 1.5); --lgd-b-w: var(--lgd-fs); }
+/* 표시 칸 폭 — 항 번호(①) 칸 --lgd-n-w = 항 글 크기의 1.5배 · 목록 표시(• · ·) 칸 --lgd-b-w = 항 글 크기 1배 · 호(1.) 칸 = 1.6배.
+   항 글 크기(px)로 재서 목록 글이 작은 줄(· dot · sub)이어도 표시 칸 · 글 칸이 위아래 줄과 같은 세로줄에 선다. 중요 항은 글이 한 치수 커서 칸도 그만큼. */
+.lgd-p.is-imp { padding: 10px 14px 12px; background: var(--c-orange-soft); border-radius: var(--r-xl); --lgd-n-w: calc(var(--lgd-fs-imp) * 1.5); --lgd-b-w: var(--lgd-fs-imp); }
 .lgd-imp {
   display: block; margin-bottom: 4px;
   font-size: var(--fs-12); font-weight: var(--fw-bold); letter-spacing: 0.02em; color: var(--c-orange-ink-strong);
@@ -3464,49 +3481,117 @@ label.ordnew-clisrch { cursor: text; }
 .lgd-p__t {
   margin: 0; font-size: var(--lgd-fs); line-height: 1.8; color: var(--c-text); word-break: keep-all; overflow-wrap: anywhere;
 }
-.lgd-p--n > .lgd-p__t { padding-left: 1.6em; text-indent: -1.6em; }
 .lgd-p.is-imp > .lgd-p__t { font-size: var(--lgd-fs-imp); font-weight: var(--fw-semibold); color: var(--c-text-strong); }
 .lgd-p strong { font-weight: inherit; }
-/* 호(1.) · 목록(• ·) — 매달린 들여쓰기. 맨 글 줄(tx)은 항 글과 같은 자리에서 시작한다. */
+/* 매달기 — 표시(.lgd-mk)와 글(.lgd-tx)을 두 칸 격자로 둔다(kdca 의 번호 칸 방식). 표시 칸은 줄 종류마다 --lgd-mk-w.
+   표시 칸 글자 뒤 띄어쓰기('① ')는 화면낭독기가 '① 이 약관은…' 으로 띄어 읽게 남긴다(pre — 격자 칸 끝에서 접히지 않게). */
+.lgd-hang { display: grid; grid-template-columns: var(--lgd-mk-w, 1em) minmax(0, 1fr); align-items: start; text-indent: 0; }
+.lgd-mk { min-width: 0; white-space: pre; font-weight: var(--fw-semibold); color: var(--c-text-strong); }
+.lgd-tx { min-width: 0; }
+.lgd-p__t.lgd-hang { --lgd-mk-w: var(--lgd-n-w); }
+.lgd-p.is-imp .lgd-mk { color: var(--c-orange-ink-strong); }
+/* 호(1.) · 목록(• ·) · 딸린 줄(·). 번호 있는 항 안의 줄은 항 글 자리(--lgd-n-w)에서 시작하고, 맨 글 줄(tx)은 표시 없이 그 자리부터 쓴다.
+   딸린 줄(sub — 들여 쓴 '  · ')은 표시 칸 하나만큼 더 들인다: 부모가 • 줄이면 부모 글 자리, 맨 글 줄이면 한 단계 깊게(예전엔 부모 글보다 12px 왼쪽에 섰다). */
 .lgd-it {
-  margin: 3px 0 0; padding-left: 1.4em; text-indent: -1.4em;
+  margin: 3px 0 0;
   font-size: var(--lgd-fs); line-height: 1.75; color: var(--c-text); word-break: keep-all; overflow-wrap: anywhere;
 }
-.lgd-p--n > .lgd-it { padding-left: 3em; }
-.lgd-it--tx { padding-left: 0; text-indent: 0; }
-.lgd-p--n > .lgd-it--tx { padding-left: 1.6em; }
-.lgd-it--dot { font-size: var(--lgd-fs-dot); color: var(--c-text-3); }
+.lgd-it--num { --lgd-mk-w: calc(var(--lgd-b-w) * 1.6); }
+.lgd-it--dash, .lgd-it--dot, .lgd-it--sub { --lgd-mk-w: var(--lgd-b-w); }
+.lgd-p--n > .lgd-it { padding-left: var(--lgd-n-w); }
+.lgd-it--sub { padding-left: var(--lgd-b-w); }
+.lgd-p--n > .lgd-it--sub { padding-left: calc(var(--lgd-n-w) + var(--lgd-b-w)); }
+.lgd-it--dot, .lgd-it--sub { font-size: var(--lgd-fs-dot); color: var(--c-text-3); }
+.lgd-it--dot .lgd-mk, .lgd-it--sub .lgd-mk { font-weight: inherit; color: inherit; } /* 작은 회색 줄의 '·' 는 글과 같은 색 */
 .lgd-p.is-imp > .lgd-it { font-weight: var(--fw-semibold); color: var(--c-text-strong); }
-.lgd-p.is-imp > .lgd-it:not(.lgd-it--dot) { font-size: var(--lgd-fs-imp); }
-.lgd-p.is-imp > .lgd-it--dot { color: var(--c-text-3); }
-/* 세 칸 표(처리방침 제5조 ② — 누구의 정보 · 항목 · 근거) */
+.lgd-p.is-imp > .lgd-it:not(.lgd-it--dot):not(.lgd-it--sub) { font-size: var(--lgd-fs-imp); }
+.lgd-p.is-imp > .lgd-it--dot, .lgd-p.is-imp > .lgd-it--sub { color: var(--c-text-3); }
+.lgd-p.is-imp > .lgd-it--dot .lgd-mk, .lgd-p.is-imp > .lgd-it--sub .lgd-mk { color: inherit; }
+/* 대괄호 내부 표지('[서버 계획 — 출시 때 확인]' · '[게시 직전: …]' · '[확인 필요]' 등 — 게시 전에 지우거나 채우는 표지 · L3) —
+   글자는 그대로 두고 본문 문장과 다른 모양으로(법적 문장으로 읽히지 않게). 채울 키가 있는 회사 정보 자리표시는 여기 들지 않는다
+   (data-co · fillCompany) — 채울 키가 없는 것(대표자 직함)은 이 모양이다(legal-doc.js markParts).
+   글자색은 --c-text-4(면 --c-fill-1 위 5.0:1) — 예전 --c-text-muted 는 3.1:1 로 AA 미달이었다. 옆 여백 2px — 4px 이면 문장 끝 표지 뒤
+   마침표가 '확인] .' 처럼 떨어져 보였다(2026-11-28 검토). */
+.lgd-mark {
+  padding: 0 2px; border-radius: var(--r-sm); background: var(--c-fill-1);
+  font-size: 0.92em; font-weight: var(--fw-medium); color: var(--c-text-4);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+.lgd-p.is-imp .lgd-mark, .lgd-p strong .lgd-mark { font-weight: var(--fw-medium); }
+/* 표(처리방침 제5조 ② 처리 근거 · 제6조 ② 알림 · 제7조 ③ ④ 보유 기간 · 제10조 ② 위탁 · 제19조 구제 기관) — 참고 다섯 곳의 공통 관례:
+   윗선 하나만 진하게(1.5px · 다이얼로그 구역 선과 같은 두께) · 옅은 가로선 · 칸 사이 세로선 · 옆 바깥선 없음 · 머리 면 옅은 회색 ·
+   첫 칸은 행 머리(th scope=row — 굵게). 글이 긴 문장이라 머리도 왼쪽 정렬이다. 칸 폭은 데이터 cols(colgroup 인라인 폭)가 있으면 그것,
+   없으면 제5조 ② 전용 .lgd-tbl__c1~c3. (예전 K-03 둥근 상자 · 사방 테두리 모양을 바꿨다 — 2026-11-28) */
 .lgd-tbl {
   width: 100%; margin-top: 10px; table-layout: fixed; border-collapse: separate; border-spacing: 0;
-  border: 1px solid var(--c-divider); border-radius: var(--r-xl); overflow: hidden;
+  border-top: 1.5px solid var(--c-text-strong); border-bottom: 1px solid var(--c-divider);
   font-size: 13.5px; line-height: 1.6; color: var(--c-text); word-break: keep-all; overflow-wrap: anywhere;
 }
 .lgd-tbl__c1 { width: 31.4%; }
 .lgd-tbl__c2 { width: 28.6%; }
 .lgd-tbl__c3 { width: 40%; }
-.lgd-tbl th {
-  padding: 8px 12px; text-align: left; vertical-align: top;
-  background: var(--c-surface-2); font-weight: var(--fw-semibold); color: var(--c-text-2);
-}
-.lgd-tbl td { padding: 8px 12px; vertical-align: top; border-top: 1px solid var(--c-divider); }
-.lgd-tbl th + th, .lgd-tbl td + td { border-left: 1px solid var(--c-divider); }
+.lgd-tbl th, .lgd-tbl td { padding: 8px 12px; text-align: left; vertical-align: top; }
+.lgd-tbl thead th { background: var(--c-surface-3); font-weight: var(--fw-semibold); color: var(--c-text-2); }
+.lgd-tbl tbody th, .lgd-tbl tbody td { border-top: 1px solid var(--c-divider); }
+.lgd-tbl tbody th { font-weight: var(--fw-semibold); color: var(--c-text-strong); }
+.lgd-tbl th + th, .lgd-tbl th + td, .lgd-tbl td + td { border-left: 1px solid var(--c-divider); }
 .lgd-tbl td:last-child { color: var(--c-text-2); }
-/* 처리방침 머리말 */
-.lgd-pre { margin-top: 24px; display: flex; flex-direction: column; gap: 8px; font-size: var(--lgd-fs); line-height: 1.8; color: var(--c-text); word-break: keep-all; }
+.lgd-tbl a { color: var(--c-blue); text-decoration: underline; text-underline-offset: 2px; border-radius: 3px; overflow-wrap: anywhere; }
+.lgd-tbl a:hover { color: var(--c-blue-hover); }
+/* 딸린 줄(md 의 들여 쓴 '  · ')은 그 행 바로 아래 한 칸짜리 보충 행 — 위 행에 붙여(가로선 없음) 작은 회색 글로 둔다 */
+.lgd-tbl tr:has(+ .lgd-tbl__sub) > th, .lgd-tbl tr:has(+ .lgd-tbl__sub) > td { padding-bottom: 4px; }
+.lgd-tbl .lgd-tbl__sub > td {
+  padding: 0 12px 6px calc(12px + 1em); border-top: 0; border-left: 0;
+  font-size: var(--fs-13); line-height: 1.6; color: var(--c-text-3);
+}
+.lgd-tbl .lgd-tbl__sub:last-child > td, .lgd-tbl .lgd-tbl__sub:has(+ tr:not(.lgd-tbl__sub)) > td { padding-bottom: 8px; }
+/* 연락처 상자(처리방침 제18조 ① 개인정보 보호책임자 · ② 고충처리 부서 — '키: 값' 줄을 <dl class="lgd-kv"> 로). 상자는 그 항(.lgd-p) 전체이고,
+   한 조 안의 두 상자는 나란히 선다(.lgd-kvs 로 감쌌으면 그 안에서, 감싸지 않았으면 조가 두 칸 격자가 된다 — 899px 이하는 위아래). */
+.lgd-p--kv, .lgd-p:has(> .lgd-kv) {
+  padding: 14px 16px 16px; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--r-xl);
+}
+.lgd-p--kv > .lgd-p__t, .lgd-p:has(> .lgd-kv) > .lgd-p__t { font-weight: var(--fw-semibold); color: var(--c-text-strong); }
+.lgd-kvs { margin-top: 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+.lgd-kvs > .lgd-p { margin-top: 0; }
+.lgd-art:has(> .lgd-p > .lgd-kv) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; align-items: stretch; }
+.lgd-art:has(> .lgd-p > .lgd-kv) > :not(.lgd-p:has(> .lgd-kv)) { grid-column: 1 / -1; }
+/* 키-값 두 칸(.dlg-kv 와 같은 글자 위계 — 키 13px 회색 · 값 15px 진하게). 줄 묶음(.lgd-kv__i)은 격자에서 풀어 키 칸이 위아래 줄과 같은 폭이다. */
+.lgd-kv { margin: 10px 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; align-items: baseline; }
+.lgd-kv > div, .lgd-kv__i { display: contents; }
+.lgd-kv dt, .lgd-kv__k { font-size: var(--fs-13); line-height: 1.6; color: var(--c-text-4); white-space: nowrap; }
+.lgd-kv dd, .lgd-kv__v { margin: 0; min-width: 0; font-size: var(--fs-15); line-height: 1.6; color: var(--c-text-strong); word-break: keep-all; overflow-wrap: anywhere; }
+/* 본문 안 링크 — 전화(tel: · .lgd-tel) · 이메일(mailto: · .lgd-kv__a — 값이 채워지기 전에는 href 가 없어 글자 그대로) · 누리집(.lgd-site — 새 창) */
+.lgd-kv a[href], .lgd a.lgd-tel { color: var(--c-blue); text-decoration: underline; text-underline-offset: 2px; border-radius: 3px; }
+.lgd-kv a[href]:hover, .lgd a.lgd-tel:hover { color: var(--c-blue-hover); }
+.lgd-kv a:not([href]) { color: inherit; text-decoration: none; }
+.lgd-site { display: inline-flex; align-items: center; gap: 2px; }
+.lgd-site .site-ext { flex: 0 0 auto; }
+/* 동의서 인용 두 칸(처리방침 제2조 ① · 제7조 ② · 제10조 ① · 동의 창 '개인정보 동의서' 탭) — '이름: 값' 줄만 첫 ': ' 에서 갈라 이름 칸 · 값 칸.
+   쌍점 글자는 이름 칸 끝에 남는다(화면낭독기도 같은 글을 읽는다). 쌍점이 없는 줄은 예전 점 목록 그대로. */
+/* 이름 칸 = 줄 폭의 34%(최소 7em) — 줄마다 따로 된 격자라, 이름 길이에 맞추면(auto) 줄마다 값이 다른 자리에서 시작해 두 칸으로
+   읽히지 않았다(시험대 실측 — '가입:' 668px · '서비스 이용 중 생성되는 기록:' 740px). 한 목록 안의 줄은 폭이 같아 값이 한 세로줄에 서고,
+   긴 이름('주문에 기록된 보내는 분·담당자·…')은 이름 칸 안에서 꺾인다. */
+.lgd-pair { display: grid; grid-template-columns: max(7em, 34%) minmax(0, 1fr); column-gap: 12px; align-items: start; text-indent: 0; }
+.lgd-pair__k { min-width: 0; font-weight: var(--fw-semibold); color: var(--c-text-strong); }
+.lgd-pair__v { min-width: 0; color: var(--c-text); }
+/* 처리방침 머리말 — 옅은 면 상자(kdca · tipa · high1 의 머리말 상자) */
+.lgd-pre {
+  margin-top: 24px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px;
+  background: var(--c-surface-2); border-radius: var(--r-xl);
+  font-size: var(--lgd-fs); line-height: 1.8; color: var(--c-text-body); word-break: keep-all; overflow-wrap: anywhere;
+}
 .lgd-pre p { margin: 0; }
 /* 부칙 */
 .lgd-bu { margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--c-divider); }
 .lgd-bu__h { margin: 0; font-size: var(--fs-18); font-weight: var(--fw-semibold); color: var(--c-text-strong); }
 .lgd-bu p { margin: 10px 0 0; font-size: var(--lgd-fs); line-height: 1.8; color: var(--c-text); word-break: keep-all; }
 
-/* 동의 창 안(작은 크기) — 장은 선 없는 작은 회색 머리, 조 제목 16px, 항 사이 8px(시안) */
-.lgd--sm .lgd-ch { margin: 24px 0 0; padding-top: 0; border-top: 0; font-size: var(--fs-12); letter-spacing: 0; }
+/* 동의 창 안(작은 크기) — 장은 선 없는 작은 회색 머리, 조 제목 16px, 항 사이 8px(시안). 2026-11-28 손질 가운데 조 사이 선과
+   '제N조' 색만 받는다(제목 굵기 · 장 머리 크기는 예전 그대로). */
+.lgd--sm .lgd-ch { margin: 24px 0 0; padding-top: 0; border-top: 0; font-size: var(--fs-12); letter-spacing: 0; color: var(--c-text-muted); }
 .lgd--sm .lgd-art { margin-top: 18px; }
-.lgd--sm .lgd-art__h { display: block; font-size: var(--fs-16); letter-spacing: 0; }
+.lgd--sm .lgd-art + .lgd-art { padding-top: 18px; }
+.lgd--sm .lgd-art__h { display: block; font-size: var(--fs-16); font-weight: var(--fw-semibold); letter-spacing: 0; }
 .lgd--sm .lgd-p { margin-top: 8px; }
 .lgd--sm .lgd-imp { margin-bottom: 2px; letter-spacing: 0; }
 .lgd--sm .lgd-p__t { line-height: 1.75; }
@@ -3514,6 +3599,31 @@ label.ordnew-clisrch { cursor: text; }
 .lgd--sm .lgd-bu { margin-top: 24px; padding-top: 16px; }
 .lgd--sm .lgd-bu__h { font-size: var(--fs-16); }
 .lgd--sm .lgd-bu p { margin-top: 8px; line-height: 1.75; }
+.lgd--sm .lgd-pre { padding: 14px 16px; line-height: 1.75; }
+
+/* 좁은 화면 — 연락처 상자는 위아래로, 세 칸 표는 600px 이하에서 행마다 카드로 쌓는다(390 폭에서 세 칸이 98 · 89 · 125px 라
+   '가입 신청자 본인(…)' 이 다섯 줄로 꺾였다). 칸 이름은 칸의 data-th(데이터에서 온 머리 글)를 위에 작게 — CSS 에 글자를 적지 않는다. */
+@media (max-width: 899px) {
+  .lgd-kvs { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .lgd-art:has(> .lgd-p > .lgd-kv) { display: block; }
+}
+@media (max-width: 600px) {
+  .lgd-tbl, .lgd-tbl > tbody, .lgd-tbl > tbody > tr, .lgd-tbl > tbody > tr > th, .lgd-tbl > tbody > tr > td { display: block; width: auto; }
+  .lgd-tbl > colgroup { display: none; }
+  .lgd-tbl > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+  .lgd-tbl > tbody > tr { padding: 10px 0; border-top: 1px solid var(--c-divider); }
+  .lgd-tbl > tbody > tr:first-child { border-top: 0; }
+  .lgd-tbl > tbody > tr > th, .lgd-tbl > tbody > tr > td { padding: 2px 0; border: 0; }
+  .lgd-tbl > tbody > tr > th { font-size: var(--fs-14); }
+  .lgd-tbl > tbody > tr > td:empty { display: none; } /* 빈 칸(제7조 ③ '알림 발송 기록 전체 …' 의 이용 목적 — 딸린 줄이 말한다)은 칸 이름만 홀로 서지 않게 */
+  .lgd-tbl [data-th]::before { content: attr(data-th); display: block; margin-bottom: 1px; font-size: var(--fs-12); font-weight: var(--fw-medium); color: var(--c-text-4); }
+  .lgd-tbl > tbody > .lgd-tbl__sub { padding: 0 0 10px; border-top: 0; }
+  .lgd-tbl > tbody > tr:has(+ .lgd-tbl__sub) { padding-bottom: 4px; }
+  .lgd-tbl > tbody > tr:has(+ .lgd-tbl__sub) > th, .lgd-tbl > tbody > tr:has(+ .lgd-tbl__sub) > td { padding-bottom: 2px; }
+  .lgd-tbl > tbody > .lgd-tbl__sub > td { padding: 0 0 0 1em; }
+  .lgd-tbl > tbody > .lgd-tbl__sub > td::before { content: none; }
+  .lgd-pair { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* ============================================================
    K-03 동의 창 — 첫 로그인 게이트(960 두 칸) · 가입 4단계 읽기 창(약관 760 · 동의서 560) (.tdlg-* · util/terms-dialog.js)
@@ -3556,10 +3666,13 @@ label.ordnew-clisrch { cursor: text; }
 .tdlg__lead { margin: 0; font-size: var(--fs-14); line-height: 1.6; color: var(--c-text-2); word-break: keep-all; }
 .tdlg__lead b { font-weight: var(--fw-semibold); color: var(--c-text-strong); }
 .tdlg-checks { display: flex; flex-direction: column; gap: 8px; }
-.tdlg-checks .dlg-check { margin-top: 0; line-height: 1.5; }
-/* 요약 · 동의서 글 */
-.tdlg-sum__hd { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.tdlg-sum__hd b { font-size: var(--fs-17); font-weight: var(--fw-semibold); color: var(--c-text-strong); }
+/* 체크 글은 낱말 단위로만 꺾는다 — '이용약관 전문을 확인했으며 이에 동의합니다' 가 960 창 오른쪽 칸(약 279px)에서 '동의합|니다' 로
+   꺾였다(2026-11-28 검토 실측 · 공용 .dlg-check 는 다른 창도 쓰므로 이 칸에만). */
+.tdlg-checks .dlg-check { margin-top: 0; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+/* 요약 · 동의서 글 — 머리 오른쪽 게시일('이용약관 2026년 11월 28일 게시')이 좁은 창에서 제목을 밀어 '요|약' 으로 꺾던 것을
+   줄을 바꿔 받는다(제목은 낱말 단위로만 · 390x844 실측). */
+.tdlg-sum__hd { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.tdlg-sum__hd b { font-size: var(--fs-17); font-weight: var(--fw-semibold); color: var(--c-text-strong); word-break: keep-all; }
 .tdlg-sum__hd span { font-size: var(--fs-13); color: var(--c-text-4); white-space: nowrap; }
 .tdlg-note {
   margin: 10px 0 0; padding: 10px 14px; background: var(--c-surface-2); border-radius: var(--r-xl);
@@ -3570,7 +3683,7 @@ label.ordnew-clisrch { cursor: text; }
 .tdlg-sum__list > li {
   display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 0 6px; padding: 12px 0; border-bottom: 1px solid var(--c-fill-1);
 }
-.tdlg-sum__n { font-size: var(--fs-15); font-weight: var(--fw-bold); line-height: 1.5; color: var(--c-orange-ink-strong); }
+.tdlg-sum__n { font-size: var(--fs-16); font-weight: var(--fw-bold); line-height: 1.4; color: var(--c-orange-ink-strong); } /* 원문자는 원이 작아 흐려 한 치수 크게(2026-11-28) · 줄 높이는 제목 첫 줄(15px × 1.5)과 같은 높이 */
 .tdlg-sum__b, .tdlg-con__b { min-width: 0; }
 .tdlg-sum__t { margin: 0; font-size: var(--fs-15); font-weight: var(--fw-semibold); line-height: 1.5; color: var(--c-text-strong); word-break: keep-all; }
 .tdlg-sum__ref {
@@ -3585,6 +3698,9 @@ label.ordnew-clisrch { cursor: text; }
 .tdlg-con__no { font-size: var(--fs-14); font-weight: var(--fw-bold); line-height: 1.5; color: var(--c-text-strong); }
 .tdlg-con__t { margin: 0; font-size: var(--fs-15); font-weight: var(--fw-semibold); line-height: 1.5; color: var(--c-text-strong); }
 .tdlg-con__ln { margin: 3px 0 0; padding-left: 1em; text-indent: -1em; font-size: var(--fs-14); line-height: 1.6; color: var(--c-text-body); word-break: keep-all; }
+/* 표시('· ')를 떼어 두 칸 격자로 그린 줄(.lgd-hang — 읽는 화면 본문과 같은 매달기)은 예전 text-indent 매달기를 쓰지 않는다 */
+.tdlg-con__ln.lgd-hang { padding-left: 0; text-indent: 0; --lgd-mk-w: 1em; }
+.tdlg-con__ln .lgd-mk { font-weight: inherit; color: inherit; }
 /* 전문 탭의 '조 바로 가기' — 글 칸 맨 위에 붙어 있어(sticky) 어디를 읽든 고를 수 있다(시안의 '전문을 읽는 중 — 제28조' 프레임). 굴리면 지금 조를 따라간다. */
 .tdlg-jump {
   position: sticky; top: -18px; z-index: 1; /* 크롬은 굴림 칸의 안쪽 여백(18px) 아래를 sticky 0 으로 친다 — 칸 맨 위에 붙이려고 그만큼 올린다 */
