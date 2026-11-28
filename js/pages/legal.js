@@ -15,7 +15,7 @@
      '시행일 2026년 10월 31일' · (약관) '게시일 2026년 11월 28일 (현재)' + 오른쪽 '인쇄'(window.print — 인쇄 모양은 legal.css @media print) ·
      맨 끝 '이전 약관 보기'(펼침 — 판마다 게시일 · 적용 기간 · 바뀐 점 · 가장 오래된 판에 '최초 약관' 표 · 지금 보는 판은 누를 수 없다 ·
      펼친 목록이 버튼 바로 다음 Tab 정거장이 되게 버튼을 줄 맨 끝에 둔다 · 시행 예정 판이면 '(시행 예정)' 이 시행일 옆).
-     이전 판이 없는 글(처리방침)은 버튼 대신 '최초 개인정보 처리방침이므로 이전 처리방침이 없습니다.' 한 줄(A-7 — 예전엔 빈 패널을 여는 버튼이었다).
+     이전 판이 없는 글(처리방침)은 버튼 대신 '최초 개인정보 처리방침이므로 이전의 개인정보 처리방침은 없습니다.' 한 줄(A-7 — 예전엔 빈 패널을 여는 버튼이었다).
    - 처리방침은 머리말 상자 다음에 '주요 개인정보 처리 표시' 칸(C-2 — data/privacy-policy.js PRIVACY_LABELS · 누르면 그 조로 · 운영자 확인 전 초안),
      약관은 첫 장 앞에 접을 수 있는 '중요 내용 요약'(C-3 — 동의 창 · 가입 4단계와 같은 TERMS_SUMMARY · 처음엔 펼침).
    - 맨 아래: '시행일 … (부칙 제1조) · 게시일 …'(처리방침은 시행일만 · 예전 '판' 표기를 2026-11-28 게시일로 바꿨다 — D7).
@@ -38,19 +38,19 @@ const META = {
   terms: {
     title: "이용약관",
     hash: "#/legal/terms",
-    intro: "올해의경조사를 이용하는 기업·단체 거래처에 적용되는 약관입니다. 중요한 내용은 굵은 글씨와 '중요 ①~⑦' 표시로 구분했습니다.",
+    intro: "이 약관은 올해의경조사 서비스를 이용하는 기업·단체 거래처에 적용됩니다. 중요한 내용은 굵은 글씨와 '중요 ①~⑦' 표시로 구분하였습니다.",
   },
   privacy: {
     title: "개인정보 처리방침",
     hash: "#/legal/privacy",
-    intro: "회사가 어떤 개인정보를 어떤 목적으로 처리하고, 얼마나 보유하며, 어떻게 보호하는지 알려 드립니다.",
+    intro: "회사의 개인정보 처리 목적, 처리하는 개인정보의 항목, 보유 기간 및 안전성 확보조치 등을 안내합니다.",
   },
 };
 const SPY_LINE = 96; // 굴림 칸 위에서 이만큼 안으로 들어온 마지막 덩어리가 '읽는 조'
 const JUMP_GAP = 32; // 목차로 옮긴 조 상자가 서는 자리 — 굴림 칸 위에서 32px(시안 '중간' 프레임 넷이 모두 이 자리 · 검증 1)
 /** '주요 개인정보 처리 표시' 제목 · 아래 줄 — 데이터(PRIVACY_LABELS_TITLE · PRIVACY_LABELS_NOTE)가 없을 때의 글(운영자 확인 전 초안 · D26) */
-const LABELS_TITLE = "주요 개인정보 처리 표시";
-const LABELS_NOTE ="※ 위 표시는 요약입니다. 자세한 내용은 아래 본문을 확인해 주세요.";
+const LABELS_TITLE = "주요 개인정보 처리 표시(라벨링)";
+const LABELS_NOTE ="※ 위의 표시는 개인정보 처리에 관한 주요 내용을 요약한 것이며, 자세한 내용은 아래 개인정보 처리방침 본문을 확인하시기 바랍니다.";
 
 /** 머리의 문서 전환 링크 · 미리 알림의 다른 글 링크를 키보드로 눌러 다른 글을 열었을 때 — 새로 그린 화면에서 초점을 돌려줄 자리
  *  ("switch" | "title"). 라우터가 이 모듈을 다시 마운트해 누른 링크가 사라지며 초점이 body 로 빠졌다(검증 2). 모듈 변수라 다시
@@ -221,7 +221,7 @@ export function mount(root, { nav }) {
         <button type="button" class="lg-sum__hd" id="lg-sum-t" aria-expanded="${state.sumOpen ? "true" : "false"}" aria-controls="lg-sum-body" data-action="sum"><span class="lg-sum__t">중요 내용 요약</span><span class="lg-sum__sub">이용약관 ${postedLabel(ed.ver)}</span><span class="lg-sum__chev" data-slot="sumchev">${icon(state.sumOpen ? "chevron-up" : "chevron-down", { size: 14 })}</span></button>
       </div>
       <div class="lg-sum__body" id="lg-sum-body" ${state.sumOpen ? "" : "hidden"}>
-        <p class="tdlg-note" role="note"><b>이 요약은 약관 본문이 아닙니다.</b> 정확한 내용은 괄호 안 조항의 본문을 확인하세요.</p>
+        <p class="tdlg-note" role="note"><b>이 요약은 약관 본문이 아닙니다.</b> 정확한 내용은 괄호 안에 표시한 조항의 본문을 확인하시기 바랍니다.</p>
         <ol class="tdlg-sum__list">${summaryItems((s) => `${s.ref} 본문으로 이동`)}</ol>
       </div>
     </section>`;

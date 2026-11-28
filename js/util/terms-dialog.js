@@ -47,7 +47,7 @@ const PANE_LABEL = { summary: "중요 내용 요약", terms: "이용약관 전�
 const summaryPane = () => html`
   <div class="tdlg-sum">
     <div class="tdlg-sum__hd"><b>중요 내용 요약</b><span>이용약관 ${postedLabel(TERMS_VERSION)}</span></div>
-    <p class="tdlg-note" role="note"><b>이 요약은 약관 본문이 아닙니다.</b> 정확한 내용은 괄호 안 조항의 본문을 확인하세요.</p>
+    <p class="tdlg-note" role="note"><b>이 요약은 약관 본문이 아닙니다.</b> 정확한 내용은 괄호 안에 표시한 조항의 본문을 확인하시기 바랍니다.</p>
     <ol class="tdlg-sum__list">${summaryItems((s) => `이용약관 전문 탭에서 ${s.ref} 본문 보기`)}</ol>
   </div>`;
 
@@ -230,8 +230,8 @@ function openReader({ doc, onClose }) {
         ${leftColumn({
           tabs, id, policyLink: false,
           desc: privacy
-            ? "가입과 주문에 필요한 개인정보를 무엇을 모아 어디에 쓰고 얼마나 두는지 적었습니다. 이용약관과 따로 동의를 받습니다."
-            : "올해의경조사 이용약관 전문입니다. 중요한 내용은 '중요 내용 요약'에 별도로 정리했습니다.",
+            ? "서비스 가입 및 주문에 필요한 개인정보의 수집·이용 목적, 수집 항목, 보유·이용 기간 등을 안내합니다. 이 동의는 이용약관에 대한 동의와 별도로 받습니다."
+            : "올해의경조사 서비스 이용약관 전문입니다. 중요한 내용은 '중요 내용 요약' 탭에 별도로 정리하였습니다.",
         })}
       </div>`,
     hint: "",

@@ -18,13 +18,13 @@
    - 대괄호 표지('[서버 계획 — 출시 때 확인]' · '[회사 정보 — 게시본에서 채움: 상호]' 등)는 글자 그대로 둔다 — 회사 정보 자리는
      화면이 사이트 정보 칸과 같은 출처(data/site-info.js)로 채운다(util/legal-doc.js · fillCompany).
    - 세 칸 표는 TABLES 에 적은 항만이다. md 글은 그대로이고, 그 항의 머리 줄과 '- ' 줄을 표로 옮긴다. 줄 꼴은 둘이다.
-     · form "dash"(처리방침 제5조 ② 사람별 처리 근거 — 시안 K-03 이 표로 그린 곳): '(가 — 나 — 다)' 머리 줄 + '- 가 — 나 — 다' 줄
+     · form "dash"(옛 처리방침 제5조 ② 사람별 처리 근거 — 시안 K-03 이 표로 그린 곳 · 2026-11-28 재구성으로 지금 md 에는 이 꼴이 없다): '(가 — 나 — 다)' 머리 줄 + '- 가 — 나 — 다' 줄
        (md 의 ' — ' 는 칸 문법이라 화면에 남지 않는다 · 셋째 칸 안의 ' — ' 는 칸 글자로 화면에 보이니 정본에 쓰지 않는다 — 2026-11-15
        화면 글 규칙).
-     · form "colon"(처리방침 제6조 ② 알림 · 제7조 ③ · ④ 보유 기간 · 제10조 ② 위탁 — 2026-11-28 목록에서 표로 · 2026-11-16 L5 를 다시
+     · form "colon"(처리방침 제4조 ② 처리 근거 · 제14조 ② 알림 · 제5조 ③ · ④ 보유 기간 · 제8조 ② 위탁 — 2026-11-28 재구성 뒤 번호 · 같은 날 목록에서 표로 · 2026-11-16 L5 를 다시
        열었다 · 사용자 지시 '…디자인을 참고하여 … 디자인 수정' · 참고 사이트는 보유 기간 · 위탁을 표로 둔다): '(가: 나 / 다)' 머리 줄 +
        '- 가: 나 / 다' 줄을 첫 ': ' 와 그 뒤 첫 ' / ' 에서 세 칸으로 자른다(셋째 칸 안의 ' / ' · ': ' 는 칸 글자로 남는다). ' / ' 가 없는
-       줄('가: 다')은 둘째 칸을 비우고 셋째 칸에 둔다 — 지금 제7조 ③ '알림 발송 기록 전체 …: 발송한 날부터 5년' 한 줄이고, 둘째 칸(이용 목적)
+       줄('가: 다')은 둘째 칸을 비우고 셋째 칸에 둔다 — 예전 제7조 ③(지금 제5조 ③ — 재구성 뒤 글은 모든 줄에 ' / ' 가 있다) '알림 발송 기록 전체 …: 발송한 날부터 5년' 한 줄이고, 둘째 칸(이용 목적)
        에 해당하는 말은 그 줄의 딸린 줄('· 목적: …')이 한다. 머리 줄에는 ' / ' 가 꼭 있어야 한다(없으면 멈춘다).
      표 데이터: p.table = { head: [3], rows: [[3]], notes: { 행 번호(0부터): [딸린 줄 글] }, cols?: [%, %, %] }. 딸린 줄(들여 쓴 '  · ')은
      그 행의 notes 로 간다(화면은 그 행 바로 아래 한 칸짜리 보충 행). 머리 줄 **앞**의 줄은 p.items 에 남고, 표 줄이 끝난 **뒤**의 줄은
@@ -42,14 +42,16 @@ const BEGIN = "/* @generated:begin — tools/build-legal.mjs 가 쓴다. 손으�
 const END = "/* @generated:end */";
 
 /** 표로 옮기는 항 — { doc, art, para, form?: "dash"(기본) | "colon", cols?: [%, %, %] }
- *  cols(칸 폭 %, 합 100)는 칸 글 길이로 정했다 — 알림 이름은 길고 받는 사람은 짧다 · 보유 기간 두 표는 같은 폭(한 조 안에서 같은 모양) ·
+ *  2026-11-28 처리방침 조 순서 재구성(옛 제5조 ② → 제4조 ② · 옛 제6조 ② → 제14조 ② · 옛 제7조 ③ ④ → 제5조 ③ ④ · 옛 제10조 ② → 제8조 ②) ·
+ *  제4조 ② 처리 근거도 colon 꼴이 됐다(옛 dash 꼴 '(가 — 나 — 다)' 는 지금 md 에 없다 — form "dash" 는 코드만 남는다).
+ *  cols(칸 폭 %, 합 100)는 칸 글 길이로 정했다 — 처리 근거는 근거 칸이 길다 · 알림 이름은 길고 받는 사람은 짧다 · 보유 기간 두 표는 같은 폭(한 조 안에서 같은 모양) ·
  *  위탁 업체 이름은 짧고 전달하는 정보가 길다. */
 const TABLES = [
-  { doc: "privacy", art: 5, para: "②" },
-  { doc: "privacy", art: 6, para: "②", form: "colon", cols: [28, 26, 46] },
-  { doc: "privacy", art: 7, para: "③", form: "colon", cols: [36, 30, 34] },
-  { doc: "privacy", art: 7, para: "④", form: "colon", cols: [36, 30, 34] },
-  { doc: "privacy", art: 10, para: "②", form: "colon", cols: [16, 26, 58] },
+  { doc: "privacy", art: 4, para: "②", form: "colon", cols: [26, 24, 50] },
+  { doc: "privacy", art: 14, para: "②", form: "colon", cols: [28, 26, 46] },
+  { doc: "privacy", art: 5, para: "③", form: "colon", cols: [36, 30, 34] },
+  { doc: "privacy", art: 5, para: "④", form: "colon", cols: [36, 30, 34] },
+  { doc: "privacy", art: 8, para: "②", form: "colon", cols: [16, 26, 58] },
 ];
 
 const read = (rel) => readFileSync(join(ROOT, rel), "utf8").replace(/\r\n/g, "\n");
@@ -174,7 +176,7 @@ function parasOf(lines, where, doc, no) {
         fail(`${where} ${p.n}: 표로 옮길 항인데 ${form === "colon" ? "'(가: 나 / 다)' 머리 줄과 '- 가: 나 / 다'" : "'(가 — 나 — 다)' 머리 줄과 '- 가 — 나 — 다'"} 줄들을 읽지 못했다`);
       }
       if (spec.cols && (spec.cols.length !== 3 || spec.cols.reduce((s, c) => s + c, 0) !== 100)) fail(`${where} ${p.n}: 표 칸 폭(cols)은 셋이고 합이 100 이어야 한다`);
-      /* 제5조 ②(form dash · 딸린 줄 없음)는 예전 모양 그대로 { head, rows } — notes 는 딸린 줄이 있는 표에만 · cols 는 적은 표에만 */
+      /* form dash(딸린 줄 없음 — 옛 제5조 ②)는 예전 모양 그대로 { head, rows } — colon 표는 늘 notes 를 · cols 는 적은 표에만 */
       p.table = { head: t.table.head, rows: t.table.rows };
       if (form === "colon" || Object.keys(t.table.notes).length) p.table.notes = t.table.notes;
       if (spec.cols) p.table.cols = spec.cols.slice();
