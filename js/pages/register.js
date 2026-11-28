@@ -192,11 +192,16 @@ export function mount(root, { nav }) {
     return html`
       <div class="rf" data-field="invoiceDay">
         <label class="rf__label" for="rf-invoiceDay">거래명세서 발급일<span class="rf__req">*</span></label>
-        <select class="rf__input rf__select ${err ? "is-error" : ""}" id="rf-invoiceDay" name="invoiceDay">
-          <option value="" ${v ? "" : "selected"} disabled>발급일을 선택해주세요</option>
-          <optgroup label="${`매월 ${span(EARLY)} (계산서 작성일자: 이용한 달의 말일)`}">${EARLY.map(opt)}</optgroup>
-          <optgroup label="${`매월 ${span(LATE)} (계산서 작성일자: 동의한 날)`}">${LATE.map(opt)}</optgroup>
-        </select>
+        ${/* 화살표는 브라우저 기본 대신 칸 안쪽 오른쪽 14px(비밀번호 눈 아이콘과 같은 자리)에 그린다 — 기본 화살표가 오른쪽
+             테두리에 붙어 보였다(2026-11-28 사용자 지적) · 눌러도 select 가 받게 pointer-events 없음 */ ""}
+        <div class="rf__wrap">
+          <select class="rf__input rf__select ${err ? "is-error" : ""}" id="rf-invoiceDay" name="invoiceDay">
+            <option value="" ${v ? "" : "selected"} disabled>발급일을 선택해주세요</option>
+            <optgroup label="${`매월 ${span(EARLY)} (계산서 작성일자: 이용한 달의 말일)`}">${EARLY.map(opt)}</optgroup>
+            <optgroup label="${`매월 ${span(LATE)} (계산서 작성일자: 동의한 날)`}">${LATE.map(opt)}</optgroup>
+          </select>
+          <span class="rf__chev" aria-hidden="true">${icon("chevron-down", { size: 16 })}</span>
+        </div>
         ${err
           ? html`<p class="rf__msg rf__msg--error">${icon("alert-circle", { size: 11 })} ${err}</p>`
           : html`<p class="rf__hint">가입 후에도 정산회계 조회 › 회사정보 수정에서 변경할 수 있습니다. 변경하면 다음 달 발급분부터 적용됩니다.</p>`}

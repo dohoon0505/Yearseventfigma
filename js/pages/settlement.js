@@ -5,14 +5,13 @@
        → 같은 파일 2차 시안 (2026-10-16 오후 — 금액이 바뀐 달 '바뀜' 칩 · 수정 마감 · 발급 뒤 고쳐서 0원이 된 달)
 
    구조: 머리글(pageHead + '회사정보 수정') · 회사정보 카드(한 줄 4칸 + 둘째 줄 주소·발급일 칩) ·
-   정산 절차 4단계 + 아래 한 줄(정산 달 = 배송한 달 · 수정 마감 · 자동 동의 · 약관 동의 전에 마감이 지난 달은 직접 동의 · 기한 초과 ·
-   발급일 변경 · 내역이 다르면 카카오톡 채널·고객센터) · 정산 내역 표.
+   정산 절차 4단계 · 정산 내역 표(4단계 아래의 한 줄 안내 문단은 2026-11-28 사용자 지시 '제거' 로 지웠다).
    표 상태 칸은 관리자 정산회계(S-01)와 같은 한 줄 부품 `settleMark` 이고, 같은 정산 행(settlementOf)을 본다 —
    두 화면이 같은 달에 다른 상태를 말하면 안 된다.
    ⚠️ 날짜·마감·그룹은 전부 `data/settlement-rules.js` 가 계산한다. 이 파일에 날짜 산술을 두지 말 것
       (기한 초과 경과일·마감 24시간 비교는 settlementOf 가 준 시각끼리의 뺄셈뿐이다).
-   2차 시안(②·①): 금액이 바뀐 달은 정산금액 옆 '바뀜' 칩(관리자 S-01 과 같은 `.settle-chip--chg`)과 한 줄
-   `amountChangeLine(s)`('발급 때 X원 → 지금 Y원 (M월 D일 수정)' — 세 화면이 같은 말). 동의 전이고 수정 마감 전인 달은
+   2차 시안(②·①): 금액이 바뀐 달은 안내 칸이 한 줄 `amountChangeLine(s)`('발급 때 X원 → 지금 Y원 (M월 D일 수정)' — 세 화면이
+   같은 말)을 말한다(정산금액 옆 '변경' 칩은 2026-11-28 사용자 지시 '노출금지' 로 지웠다). 동의 전이고 수정 마감 전인 달은
    안내 칸이 '… 수정 마감 MM-DD 10:00까지 금액 바뀔 수 있음' 이라고 말한다(settlementOf 의 editable·editLockAt 그대로).
    ⚠️ 변경 기록(누가·사유 — `amountChangesOf`)은 관리자 전용이라 이 화면은 부르지 않는다. settlementOf 칸만 쓴다.
 
@@ -48,7 +47,6 @@ import { sharedBizKeys, displayName, onBizInput } from "../util/biz.js";
 /* 로그인 거래처 결정은 셸 배지·거래명세서와 반드시 같아야 한다 → util/client.js 단일 소스. */
 import { currentClient } from "../util/client.js";
 import { attachmentOf, fileSizeLabel } from "../util/image.js";
-import { CS_PHONE, CS_KAKAO, CS_KAKAO_URL } from "../data/contact.js";
 import { setFocusSection } from "../session.js";
 import { refreshClientBadge } from "../shell.js";
 import { makeToast } from "../toast.js";
@@ -241,18 +239,12 @@ const COLUMNS = [
   {
     label: "정산금액", width: "var(--st-amt, 140px)", align: "right",
     /* 거래가 없는 달은 '-'(거래명세서 조회의 월 목록과 같은 말) — 0원 주문만 있는 달도 내역서가 없어 같다(2026-10-22 결정 B).
-       단 발급 뒤 주문을 고치거나 다 취소·삭제해 0원이 된 달(zeroEdited)은 거래 없는 달이 아니다 — 0원 + '바뀜'.
-       금액은 늘 **지금** 금액이다. 바뀐 달(②)은 옆에 '바뀜' 칩(동의·발급·입금 뒤에도 남는다 · 관리자 S-01 과 같은 칩).
-       칩은 aria-hidden 이고 문장은 마우스 올림 + .sr-only — 단 안내 칸이 이미 그 문장을 말하는 동의 전 줄은 .sr-only 를
-       빼서 두 번 읽히지 않게 한다. 마우스 올림 순서(시안): 바뀐 달 문장 → '지금 금액'. */
+       단 발급 뒤 주문을 고치거나 다 취소·삭제해 0원이 된 달(zeroEdited)은 거래 없는 달이 아니다 — 0원. */
+    /* 2026-11-28 사용자 지시 '리스트에 변경뱃지 제거. 노출금지' — 정산금액 옆 '변경' 칩과 그 칩에 딸린 마우스 올림 · .sr-only 문장을
+       지웠다(되살리지 말 것 · 관리자 정산회계의 '변경' 칩은 그대로). 금액은 늘 지금 금액이다. */
     render: (r) => {
       if (r.empty && !r.zeroEdited) return html`<span class="st-amt is-none">-</span>`;
-      const chg = amountChangeLine(r);
-      const tip = chg || "지금 금액";
-      const said = r.$st.cur && r.$st.cur.chg;
-      return html`<span class="st-amtw" title="${tip}"><span class="st-amt">${won(r.amount)}</span>${chg
-        ? html`<span class="settle-chip settle-chip--chg" aria-hidden="true">변경</span>${said ? "" : html`<span class="sr-only"> · ${chg}</span>`}`
-        : ""}</span>`;
+      return html`<span class="st-amtw" title="지금 금액"><span class="st-amt">${won(r.amount)}</span></span>`;
     },
   },
   { label: "계산서 발급", width: "var(--st-inv, 104px)", render: (r) => markOf(r.$st.cells[0], r.$st.cur) },
@@ -367,24 +359,8 @@ export function mount(root, { nav }) {
                     <span class="st-step__b"><b>${t}</b><span>${d}</span></span>
                   </li>`)}
               </ol>
-              <p class="st-steps__note">
-                ${/* 2차 시안 문안 — 정산 달 = 배송한 달(2026-10-15 결정 · 취소 수수료는 취소한 달 — 규칙이 바뀌면 이 문장도
-                     같이 고친다) · 수정 마감 = 동의 마감 전날 10:00(editLockAt). */ ""}
-                정산 달은 배송완료 기준입니다(예약 주문은 배송완료된 달에, 취소 수수료는 취소한 달에 포함됩니다).
-                동의 전에는 수정 마감(동의 마감 전날 ${hm(ISSUE_HOUR)})까지 금액이 변경될 수 있고,
-                마감까지 동의가 없으면 그 시각에 자동 동의됩니다.
-                ${/* 마감에 자동 동의되지 않는 달은 약관 동의 전에 마감이 지난 달 하나다(2026-10-23 운영자 결정 D1 — '보류'(고지 미도달)는
-                     없어졌다 · 낱말은 거래명세서 동의 카드 HOLD_TITLE '약관 동의 전에 마감이 지났습니다' 와 같은 말). */ ""}
-                <b>단, 약관 동의 전에 마감이 지난 달은 직접 동의해야 계산서가 발급됩니다.</b>
-                정산기한 다음 날 ${hm(ISSUE_HOUR)}부터는 기한 초과로 표시됩니다.
-                ${/* '시안 + 기존'(운영자 결정 4) — 시안 문안으로 바뀌며 빠졌던 기존 문장(2차 시안에서도 빠졌다). 발급일을 어디서
-                     바꾸고 언제부터 적용되는지 말하는 곳이 이 화면에 있어야 한다(1번 카드의 '매월 N일' 이 앞으로의 값이라서). */ ""}
-                발급일은 회사정보 수정에서 변경할 수 있고, 변경하면 다음 달 발급분부터 적용됩니다.
-                ${/* 카카오톡 채널을 앞에, 고객센터 번호를 함께(2026-10-23 운영자 결정 D5 — 채널 이름은 contact.js CS_KAKAO 한 곳이고
-                     그 낱말 뒤에는 조사를 붙이지 않는다 · '이의' 라는 낱말은 쓰지 않는다). 연락처 두 덩어리만 .st-nw 로 묶는다.
-                     채널 낱말은 채널 1:1 채팅을 새 창으로 여는 링크다(CS_KAKAO_URL · 2026-10-28 — 마우스를 올리면 밑줄 · '명세서 보기' 와 같은 수법). */ ""}
-                <span class="st-steps__cs">내역이 다르면 <a class="st-nw" href="${CS_KAKAO_URL}" target="_blank" rel="noopener" title="카카오톡 채널 채팅 열기 · 새 창">${CS_KAKAO}</a> 또는 <span class="st-nw">고객센터 ${CS_PHONE}에</span> 알려 주세요. 수정 마감 전이면 바로 수정해 드립니다.</span>
-              </p>
+              ${/* 아래 한 줄 안내 문단(정산 달 · 수정 마감 · 자동 동의 · 약관 동의 전 직접 동의 · 기한 초과 · 발급일 변경 · 연락처)은
+                   2026-11-28 사용자 지시 '제거' 로 지웠다 — 되살리지 말 것. 단계 카드 넷과 거래명세서 화면(동의 카드 · 연락 줄)이 말한다. */ ""}
             </div>
 
             <section class="st-card st-tbl" aria-labelledby="st-tbl-t">
