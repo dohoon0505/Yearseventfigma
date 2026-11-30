@@ -13,7 +13,8 @@
      ⓪ 약관 동의 전 · 명세서 마감 임박(우 맨 위, 건이 있을 때만 — 시안 'S-05 대쉬보드 약관 경고' 2차) — 거래처 한 항목 +
         경고할 달 줄 여러 개(마감 지난 달 위 · 곧 나갈 달 아래).
      ④ 가입 승인 대기(우, 대기 건이 있을 때만)
-     ⑤ 상품별 이용 비중(우) — 도넛 + 순위 막대. 전체/채널 전환.
+     ⑤ 상품별 이용 비중(우) — 도넛 + 순위 막대. 전체 · B2B · B2C · 채널(고이) 전환 — 전체 = 셋의 합,
+        네 탭 모두 배송완료 주문 · 배송일의 달(B2B + 채널 = 그 달 정산 금액 · 2026-12-01).
      ⑥ 거래처 계약 통계(우) — joinDate 누적. 월별/년별 전환.
      ⑦ 정산 진행(우) — 지난 달 귀속 4단계 + 칩 줄 넷: '연락 필요'(지난달) · '기한 초과'(최근 6개월 · 누르면 가장 오래된 달 —
         needsAction) · '금액 바뀜'·'0원'(지난달 · 누를 수 없는 표시 — 조치 필요가 아니다 · '0원' 은 발급 뒤 고쳐서 0원이 된 곳뿐 —
@@ -49,6 +50,8 @@ import { periodLabel, periodOf, fmtKoShortTime } from "../data/settlement-rules.
 import { setFocusClient, setFocusSection } from "../session.js";
 import { b2cList } from "../data/b2c-mock.js";
 import { b2bList } from "../data/b2b-mock.js";
+/* 주문 한 건이 몇 월에 얼마를 보태는지의 단일 규칙(import 0) — 상품별 이용 비중의 B2C 몫을 B2B 정산과 같은 규칙으로 센다. */
+import { entriesOfOrder } from "../data/billing-entries.js";
 
 const won = (n) => Number(n || 0).toLocaleString("ko-KR") + "원";
 const num = (n) => Number(n || 0).toLocaleString("ko-KR");
@@ -120,7 +123,7 @@ const MIX_COLORS = [
 ];
 
 export function mount(root, { nav }) {
-  const state = { tab: "pending", mix: "전체", contract: "month" };
+  const state = { tab: "pending", mix: "all", contract: "month" }; // mix = 상품별 이용 비중 탭 키(all · b2b · b2c · ch:채널 — 아래 ⑤)
 
   const clients = () => store.get().clients;
   const clientById = (id) => clients().find((c) => c.id === id) || null;
@@ -420,20 +423,61 @@ export function mount(root, { nav }) {
   }
 
   /* ── ⑤ 상품별 이용 비중 ──────────────────────────────── */
+  /* 탭은 KPI 카드 줄과 같은 나눔이다(2026-12-01 사용자 지시 '전체 | B2B | B2C | 고이' — 예전엔 '전체 | 고이' 였고 전체 = B2B 정산뿐이었다):
+       전체 = B2B + B2C + 채널들(건수·금액 모두 — 세 탭을 더하면 전체다)
+       B2B  = 매출 채널이 '일반' 인 거래처(KPI 'B2B 통합매출' 과 같은 거래처 — 채널 거래처는 빠진다)
+       B2C  = B2C 주문
+       채널 = '일반' 외 채널 하나씩(지금 '고이' — activeChannels)
+     네 탭 모두 **같은 규칙**으로 센다 — 배송완료 주문은 배송일시의 달에 주문금액, 수수료가 붙은 취소는 취소한 달에 '취소 수수료'
+     (data/billing-entries `entriesOfOrder` 하나). B2B·채널 탭은 그 규칙의 정산 집계 usageFor 를 그대로 쓰므로 **B2B + 채널 = 그 달 정산 금액**
+     이다(정산회계·추이와 같은 숫자). B2C 는 정산이 없지만(외부 채널 정산서가 원본) 한 카드 안에서 기준이 갈리면 전체가 합이 되지 않아
+     같은 규칙을 쓴다 — 그래서 위 KPI 매출 카드(주문 접수 기준 · 취소 수수료 없음)와는 숫자가 다를 수 있다. */
+  const MIX_ALL = "all", MIX_B2B = "b2b", MIX_B2C = "b2c";
+  const mixTabs = () => [
+    { key: MIX_ALL, label: "전체" },
+    { key: MIX_B2B, label: "B2B" },
+    { key: MIX_B2C, label: "B2C" },
+    ...activeChannels().map((ch) => ({ key: `ch:${ch}`, label: ch })),
+  ];
+  const mixTab = () => mixTabs().find((t) => t.key === state.mix) || mixTabs()[0];
+  /** 그 탭이 세는 거래처 — B2C 탭은 거래처가 없다. */
+  const mixClients = (key) => {
+    if (key === MIX_ALL) return clients();
+    if (key === MIX_B2C) return [];
+    const ch = key === MIX_B2B ? "일반" : key.slice(3);
+    return clients().filter((c) => channelOf(c) === ch);
+  };
+  /** B2C 주문의 그 달("YYYY-MM") 이용 — { items: { 품목: 금액 }, orders }. 규칙 함수가 거래처 id 를 요구해 그 자리에 표지만 넣는다. */
+  function b2cUsage(ym) {
+    const items = {};
+    let orders = 0;
+    b2cList().forEach((o) => entriesOfOrder({ ...o, clientId: MIX_B2C }).forEach((e) => {
+      if (e.ym !== ym) return;
+      items[e.product] = (items[e.product] || 0) + e.amount;
+      if (e.kind === "order") orders += 1; // 수수료 줄은 건수에 세지 않는다(usageFor 와 같다)
+    }));
+    return { items, orders };
+  }
   function mixData() {
     const label = ymLabel(DATA_NOW);
-    const target = state.mix === "전체" ? clients() : clients().filter((c) => channelOf(c) === state.mix);
+    const tab = mixTab();
     /* 9종 고정 순회가 아니라 **실제 집계된 품목 키**를 훑는다(월간 리포트와 같은 방식, 2026-09-17 결정).
        카탈로그에 뒤늦게 추가된 품목('특대 꽃바구니')이 도넛에서만 빠져 항목 합계가 총계와 어긋났다.
        기본 9종을 먼저 심어 순서·색이 흔들리지 않게 하고, 그 밖의 품목은 뒤에 붙는다(색은 순환). */
     const sums = new Map(USAGE_CATEGORIES.map((cat) => [cat.key, 0]));
     let orders = 0;
-    target.forEach((c) => {
+    const add = (k, amt) => sums.set(k, (sums.get(k) || 0) + (amt || 0));
+    mixClients(tab.key).forEach((c) => {
       const u = usageFor(c)[label];
       if (!u) return;
       orders += u.orders;
-      Object.entries(u.items).forEach(([k, v]) => sums.set(k, (sums.get(k) || 0) + (v.amount || 0)));
+      Object.entries(u.items).forEach(([k, v]) => add(k, v.amount));
     });
+    if (tab.key === MIX_ALL || tab.key === MIX_B2C) {
+      const u = b2cUsage(periodOf(DATA_NOW));
+      orders += u.orders;
+      Object.entries(u.items).forEach(([k, amt]) => add(k, amt));
+    }
     const keys = [...sums.keys()];
     const amounts = keys.map((k) => sums.get(k));
     const sum = amounts.reduce((a, b) => a + b, 0) || 1;
@@ -451,7 +495,7 @@ export function mount(root, { nav }) {
     const top = ranked[0]?.v / sum || 1;
     return {
       donut, orders, sum,
-      caption: `${state.mix} · ${pad2(DATA_NOW.getMonth() + 1)}월`,
+      caption: `${tab.label} · ${pad2(DATA_NOW.getMonth() + 1)}월`,
       legendTop: ranked.slice(0, 4).map((l) => ({ ...l, pct: ((l.v / sum) * 100).toFixed(1), w: ((l.v / sum) / top * 100).toFixed(1) })),
       legendRest: ranked.slice(4).map((l) => ({ ...l, pct: ((l.v / sum) * 100).toFixed(1) })),
     };
@@ -485,8 +529,8 @@ export function mount(root, { nav }) {
         ${m.legendRest.map((l) => html`<span class="dsh-lg2"><span class="dsh-lg2__d" style="background:${l.color}"></span>${l.name}<b>${l.pct}%</b></span>`)}
       </div>`;
   }
-  const mixChips = () => ["전체", ...activeChannels()].map((v) =>
-    html`<button class="dsh-chip ${state.mix === v ? "is-on" : ""}" data-mix="${v}">${v}</button>`);
+  const mixChips = () => mixTabs().map((t) =>
+    html`<button type="button" class="dsh-chip ${state.mix === t.key ? "is-on" : ""}" data-mix="${t.key}" aria-pressed="${state.mix === t.key ? "true" : "false"}">${t.label}</button>`);
 
   /* ── ⑥ 거래처 계약 통계 (joinDate 누적) ───────────────── */
   function contractData() {
@@ -709,9 +753,16 @@ export function mount(root, { nav }) {
 
   const offs = [
     on(root, "click", "[data-tab]", (e, t) => { state.tab = t.dataset.tab; refreshQueue(); }),
+    /* 칩은 다시 그리지 않는다 — 다시 그리면 누른 칩이 DOM 에서 떨어져 키보드 초점이 body 로 빠진다(탭이 넷이라 Tab 으로 옮겨 다닌다).
+       고른 표시(is-on · aria-pressed)만 제자리에서 바꾸고 도넛만 다시 그린다(아래 계약 통계 칩과 같은 수법). */
     on(root, "click", "[data-mix]", (e, t) => {
       state.mix = t.dataset.mix;
-      setHTML(qs(root, "[data-slot='mixchips']"), mixChips());
+      const h = t.closest(".dsh-chips");
+      if (h) [...h.children].forEach((b) => {
+        const sel = b.dataset.mix === state.mix;
+        b.classList.toggle("is-on", sel);
+        b.setAttribute("aria-pressed", sel ? "true" : "false");
+      });
       setHTML(qs(root, "[data-slot='mix']"), mixBody());
     }),
     on(root, "click", "[data-contract]", (e, t) => {
