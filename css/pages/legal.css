@@ -164,6 +164,10 @@
   margin: 10px 0 0; padding: 10px 14px; background: var(--c-surface-2); border-radius: var(--r-xl);
   font-size: 13.5px; line-height: 1.6; color: var(--c-text-2); word-break: keep-all;
 }
+/* '※ ' 로 시작하면 두 칸 격자(.lgd-hang — components.css)로 — 꺾여도 둘째 줄이 글 첫 자리에 선다(본문 '※' 줄 .lgd-it--note 와 같은 수법 ·
+   2026-11-30 운영자 답 3). 표시 칸은 이 줄 글 크기 1배 · '※' 는 예전 한 글줄일 때처럼 글과 같은 굵기 · 색(새 모양 없음). */
+.lg-label__note.lgd-hang { --lgd-mk-w: 1em; }
+.lg-label__note .lgd-mk { font-weight: inherit; color: inherit; }
 
 /* 약관 '중요 내용 요약' — 도입 문장 아래 · 제1장 위. 접을 수 있는 상자(처음엔 펼침 · 머리 버튼 aria-expanded).
    안의 목록은 동의 창 · 가입 4단계와 같은 부품(.tdlg-note · .tdlg-sum__list) · 같은 글(TERMS_SUMMARY). */
