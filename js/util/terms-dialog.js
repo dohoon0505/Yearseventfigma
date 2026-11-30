@@ -273,7 +273,7 @@ function openGate({ need, renew, onAgree, onClose }) {
   const tPosted = postedLabel(TERMS_VERSION);
   const pPosted = postedLabel(PRIVACY_VERSION);
   const eyebrow = both
-    ? (TERMS_VERSION === PRIVACY_VERSION ? `이용약관·개인정보 · ${tPosted}` : `이용약관 ${tPosted} · 개인정보 ${pPosted}`)
+    ? (TERMS_VERSION === PRIVACY_VERSION ? `이용약관·개인정보 · ${tPosted}` : html`<span class="tdlg-nw">이용약관 ${tPosted}</span> · <span class="tdlg-nw">개인정보 ${pPosted}</span>`)
     : want.terms ? `이용약관 · ${tPosted}` : `개인정보 · ${pPosted}`;
   const dlg = openDialog({
     eyebrow,

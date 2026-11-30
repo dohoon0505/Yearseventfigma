@@ -72,7 +72,7 @@ docs/legal/             # 이용약관 전문·개인정보 처리방침 v0.3 md
 fonts/pretendard/       # 글꼴 Pretendard woff 넷(400·500·600·700) + pretendard.css + LICENSE.txt(SIL OFL 1.1) — 세 페이지와 인쇄 창이 부른다
 tools/build-docs.py     # 명세서 → Word 생성 (외부 라이브러리 없음)
 tools/build-legal.mjs   # docs/legal md → js/data/terms.js · privacy-policy.js 의 '@generated' 칸 (--check 는 비교만)
-tools/test-*.mjs        # node 회귀 테스트 — 주문 문자 파서 39케이스 · 정산 규칙 275케이스 · 정산 금액 변경 기록 413케이스
+tools/test-*.mjs        # node 회귀 테스트 — 주문 문자 파서 39케이스 · 정산 규칙 334케이스 · 정산 금액 변경 기록 413케이스
 serve.mjs               # 개발용 정적 서버
 ```
 
@@ -95,7 +95,7 @@ serve.mjs               # 개발용 정적 서버
 | `order-settle-dialog.js` | 명세서가 나간 달의 주문 금액을 바꿀 때 '저장 전 금액 변경 확인' 창(사유 선택) |
 | `actor.js` | 지금 처리하는 사람(`currentActor`) — 정산 금액 변경·계산서·입금 기록의 '누가' |
 | `terms-dialog.js` | 이용약관 · 개인정보 동의서 — 동의 게이트(960 두 칸 · 요약 확인 · 약관 · 개인정보 체크 셋)와 읽기 창 (`openTermsDialog` · 시안 K-03) |
-| `legal-doc.js` | 약관·처리방침 본문 조각(`docBody` — 읽는 화면과 동의 창 공용) · 차례 · 판 · 미리 알림 · 회사 정보 자리표시 채우기 |
+| `legal-doc.js` | 약관·처리방침 본문 조각(`docBody` — 읽는 화면과 동의 창 공용) · 목차 · 판 · 미리 알림 · 회사 정보 자리표시 채우기 |
 | `site-info-ui.js` | '사이트 정보' 칸(시안 K-01) — 로그인·가입 화면 아래 칸(`siteFooter`·`bindSiteFooter`) · 포털 왼쪽 메뉴 아래 운영사 버튼과 사업자 정보 판(`mountSiteSection`) |
 | `biz.js` | 사업자번호 정규화 · 공유 사업자번호 판정 · 표시명 |
 | `date.js` | 날짜 파서·범위 · 주문 행 색(`orderRowTone`)·정렬 랭크 |

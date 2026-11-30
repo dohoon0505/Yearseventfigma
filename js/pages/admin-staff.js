@@ -2,8 +2,11 @@
    admin-staff.js — 시스템 관리 > 담당자 계정·권한
    내부 처리 담당자 디렉터리(이름·부서·연락처·알림수신 + 계정·권한)를 관리.
    구 시스템 '사용자 리스트(101)'를 흡수했다 — 한 사람 = 한 레코드.
-   accountId 가 비면 로그인 없이 배정·알림만 받는 현장 담당이다.
+   accountId 가 비면 로그인하지 않는 현장 담당이다 — 주문 담당자로 지정되기만 하고 알림톡은 받지 않는다.
    - 알림수신은 리스트 인라인 토글로 즉시 반영(카카오 알림톡 수신 허용 여부).
+     직원이 받는 알림톡은 **T15 운영 실패 알림 하나**이고, 받는 사람은 최고관리자 계정 가운데 알림 수신이 켜지고
+     번호가 있는 사람 전원이다(명세 4.5 · 9.4). 그 밖의 계정·현장 담당은 켜 두어도 받는 알림톡이 없다
+     (2026-11-30 운영자 결정 — T13 주문 배정 · T14 담당 주문 배송완료 폐기). 화면 글은 이 사실만 말한다(`opsReceiver`).
    - 신규 등록·정보 수정·삭제는 모달. 데이터 소스는 data/staff-mock.js.
    - 여기서 추가/삭제한 담당자는 B2C 담당자 지정 피커(staffNames 파생)에도 반영된다.
    페이지 규약: mount(root, { nav }) → cleanup.
@@ -24,6 +27,15 @@ const TABS = [
   { v: "on", label: "알림 수신" },
   { v: "off", label: "알림 거부" },
 ];
+
+/** T15 운영 실패 알림을 받을 수 있는 계정인가 — 최고관리자 권한 + 접속 아이디(로그인 계정). 알림 수신 · 번호는 따로 본다.
+ *  직원이 받는 알림톡은 이것 하나라(머리 주석) 아니면 '알림 수신' 을 켜 두어도 받는 알림톡이 없다. */
+const opsReceiver = (s) => (s.role || "담당자") === "최고관리자" && !!String(s.accountId || "").trim();
+/** opsReceiver 가 아닐 때 '받는 알림톡이 없는' 까닭 한 마디 — 권한은 최고관리자인데 아이디가 없으면 아이디를 말한다
+ *  (권한을 방금 최고관리자로 고른 사람에게 '최고관리자 계정이 아니라' 고 하면 고른 값과 부딪힌다). */
+const noOpsWhy = (s) => ((s.role || "담당자") === "최고관리자"
+  ? "접속 아이디가 없어 받는 알림톡이 없습니다"
+  : "최고관리자 계정이 아니라 받는 알림톡이 없습니다");
 
 export function mount(root, { nav }) {
   const state = { tab: "all", search: "" };
@@ -162,19 +174,25 @@ export function mount(root, { nav }) {
       : { id: staffNewId(), name: "", dept: "", phone: "", notify: true, accountId: "", role: "담당자" };
     const isValid = () => !!form.name.trim() && !!form.phone.trim();
     const hasAcct = () => !!form.accountId.trim();
-    /* 섹션 캡션은 장식이 아니라 "아이디를 비우면 어떻게 되는가"의 답이다 */
-    const acctCap = () => (hasAcct() ? "로그인으로 콘솔에 접속합니다" : "아이디가 없으면 알림만 받습니다");
+    /* 섹션 캡션은 장식이 아니라 "아이디를 비우면 어떻게 되는가"의 답이다.
+       아이디가 없는 현장 담당은 주문 담당자로 지정되기만 한다 — 알림톡은 받지 않는다(2026-11-30 T13·T14 폐기). */
+    const acctCap = () => (hasAcct() ? "로그인으로 콘솔에 접속합니다" : "아이디가 없으면 주문 담당자로만 지정됩니다");
     /* 푸터 힌트는 막는 이유를 그 자리에서 말한다 — 버튼만 흐려 두지 않는다 */
     const hintText = () =>
       !isValid() ? "이름과 연락처는 필수입니다"
       : hasAcct() ? "로그인 계정과 함께 저장됩니다"
-      : "로그인 없이 알림만 받는 담당자입니다";
-    const ntSub = () => (form.notify ? "카카오 알림톡으로 배정·주문 알림을 받습니다" : "알림톡을 받지 않습니다");
+      : "로그인 없이 주문 담당자로만 지정됩니다";
+    /* '알림 수신' 이 실제로 무엇을 받는지 — 직원 알림톡은 T15 운영 실패 알림 하나이고 최고관리자 계정만 받는다(머리 주석).
+       권한·아이디를 바꾸면 이 글자만 갈아 끼운다(창을 다시 그리지 않는다 — 입력 중 커서·드롭다운 초점을 지킨다). */
+    const ntSub = () =>
+      !form.notify ? "알림톡을 받지 않습니다"
+      : opsReceiver(form) ? "운영 실패 알림을 카카오 알림톡으로 받습니다"
+      : noOpsWhy(form);
     const onoff = (b) => (b ? "true" : "false");
 
     const body = html`
       <div data-sec="basic">
-        ${dlgRule({ t: "기본 정보", cap: "주문 배정과 알림에 쓰입니다" })}
+        ${dlgRule({ t: "기본 정보", cap: "주문 담당자 지정과 운영 실패 알림에 쓰입니다" })}
         <div class="dlg-rows">
           ${dlgRow({ k: "이름", req: true, v: html`<input class="ord-in" data-f="name" value="${form.name}" placeholder="예) 김총무" aria-label="이름" />` })}
           ${dlgRow({ k: "연락처", req: true, v: html`<input class="ord-in ord-in--num" data-f="phone" value="${form.phone}" inputmode="numeric" placeholder="010-0000-0000" aria-label="연락처" />` })}
@@ -184,7 +202,7 @@ export function mount(root, { nav }) {
       <div data-sec="acct">
         ${dlgRule({ t: "계정 · 권한", cap: acctCap() })}
         <div class="dlg-rows">
-          ${dlgRow({ k: "접속 아이디", v: html`<input class="ord-in ord-in--plain" data-f="accountId" value="${form.accountId}" placeholder="비우면 로그인 없이 알림만 받습니다" aria-label="접속 아이디" />` })}
+          ${dlgRow({ k: "접속 아이디", v: html`<input class="ord-in ord-in--plain" data-f="accountId" value="${form.accountId}" placeholder="비우면 로그인 없이 주문 담당자로만 지정됩니다" aria-label="접속 아이디" />` })}
           ${dlgRow({ k: "권한", v: html`<div class="dd" data-dd-role>
             <button type="button" class="dd-trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="권한"></button>
             <div class="dd-panel" role="listbox"></div>
@@ -222,7 +240,7 @@ export function mount(root, { nav }) {
       roleDd = makeDropdown(roleEl, {
         options: () => STAFF_ROLES,
         get: () => form.role,
-        set: (v) => { form.role = v; },
+        set: (v) => { form.role = v; syncNtSub(); }, // 권한이 '알림 수신' 이 받는 것을 정한다 — 그 글자만
       });
     }
     /* 임시비밀번호 — 화면에 1회만 표시하고 저장 시 적용(admin-clients 와 같은 규약).
@@ -245,10 +263,16 @@ export function mount(root, { nav }) {
       const cap = qs(panel, "[data-sec='acct'] .dlg-rule__cap");
       if (cap) cap.textContent = acctCap();
     };
+    /* 토글 보조 문구는 알림 수신 · 권한 · 아이디 셋이 정한다 — 바뀔 때만 글자를 쓴다(같은 글로 다시 쓰지 않는다) */
+    function syncNtSub() {
+      const sub = qs(panel, "[data-slot='ntsub']");
+      const t = ntSub();
+      if (sub && sub.textContent !== t) sub.textContent = t;
+    }
     on(panel, "input", "[data-f]", (e, t) => {
       const k = t.dataset.f;
       form[k] = k === "phone" ? onPhoneInput(t) : t.value;
-      if (k === "accountId") syncAcctCap();
+      if (k === "accountId") { syncAcctCap(); syncNtSub(); }
       syncFoot();
     });
     on(panel, "click", "[data-action='modal-notify']", (e, t) => {
@@ -256,8 +280,7 @@ export function mount(root, { nav }) {
       t.setAttribute("aria-checked", onoff(form.notify));
       const sw = qs(t, ".toggle");
       if (sw) sw.setAttribute("aria-checked", onoff(form.notify));
-      const sub = qs(t, "[data-slot='ntsub']");
-      if (sub) sub.textContent = ntSub();
+      syncNtSub();
     });
     on(panel, "click", "[data-action='ok']", () => {
       if (!isValid()) return;
@@ -322,7 +345,10 @@ export function mount(root, { nav }) {
         t.setAttribute("aria-label", `${s.name} 알림 수신 ${s.notify ? "켜짐" : "꺼짐"}`);
         syncTabs();
       }
-      toast(`${s.name} 알림 수신을 ${s.notify ? "켰습니다" : "껐습니다"}`);
+      /* 켜도 받는 알림톡이 없는 계정이면 그 사실을 함께 말한다(T13·T14 폐기 뒤 — 토글만 보면 현장 담당도 받는 것처럼 읽힌다) */
+      toast(s.notify && !opsReceiver(s)
+        ? `${s.name} 알림 수신을 켰습니다. ${noOpsWhy(s)}`
+        : `${s.name} 알림 수신을 ${s.notify ? "켰습니다" : "껐습니다"}`);
       return;
     }
     const s = findStaff(t.dataset.id);

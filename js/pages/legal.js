@@ -12,7 +12,7 @@
      조를 누르면 그 조로 굴리고 조 제목(h3 · tabindex=-1)에 초점을 옮기며, 제목 옆 '목차로' 가 목차의 그 줄로 돌려보낸다.
    - 본문 맨 위: 미리 알릴 변경이 있을 때만 호박색 미리 알림 카드(util/legal-doc.js legalNotice — 지금은 없다).
    - 제목 아래 문서 정보 줄(2026-11-28 C-1 — jobkorea · high1 · miraeasset 은 제목 가까이 시행일과 판 고르기를, kdca · tipa 는 인쇄 버튼을 둔다):
-     '시행일 2026년 10월 31일' · (약관) '게시일 2026년 11월 28일 (현재)' + 오른쪽 '인쇄'(window.print — 인쇄 모양은 legal.css @media print) ·
+     '시행일 2026년 10월 31일' · (약관) '게시일 2026년 11월 30일 (현재)' + 오른쪽 '인쇄'(window.print — 인쇄 모양은 legal.css @media print) ·
      맨 끝 '이전 약관 보기'(펼침 — 판마다 게시일 · 적용 기간 · 바뀐 점 · 가장 오래된 판에 '최초 약관' 표 · 지금 보는 판은 누를 수 없다 ·
      펼친 목록이 버튼 바로 다음 Tab 정거장이 되게 버튼을 줄 맨 끝에 둔다 · 시행 예정 판이면 '(시행 예정)' 이 시행일 옆).
      이전 판이 없는 글(처리방침)은 버튼 대신 '최초 개인정보 처리방침이므로 이전의 개인정보 처리방침은 없습니다.' 한 줄(A-7 — 예전엔 빈 패널을 여는 버튼이었다).
@@ -211,9 +211,14 @@ export function mount(root, { nav }) {
               <span class="sr-only"> (제${x.art}조 본문으로 이동)</span>
             </a>
           </li>`)}</ul>
-        <p class="lg-label__note" role="note">${labelText(PP.PRIVACY_LABELS_NOTE || LABELS_NOTE)}</p>
+        ${labelNote(labelText(PP.PRIVACY_LABELS_NOTE || LABELS_NOTE))}
       </section>`;
   };
+  /* 아래 줄이 '※ ' 로 시작하면 본문 '※' 줄(legal-doc.js .lgd-it--note)과 같은 두 칸 격자로 — 꺾여도 둘째 줄이 '※' 아래가 아니라
+     글 첫 자리에 선다(2026-11-30 운영자 답 3 · 기존 부품 .lgd-hang · .lgd-mk · .lgd-tx · 모양은 legal.css .lg-label__note) */
+  const labelNote = (t) => (t.startsWith("※ ") && t.slice(2).trim()
+    ? html`<p class="lg-label__note lgd-hang" role="note"><span class="lgd-mk">※ </span><span class="lgd-tx">${t.slice(2)}</span></p>`
+    : html`<p class="lg-label__note" role="note">${t}</p>`);
   /* 머리는 그 버튼 자체(aria-expanded) — 머리 단계는 role=heading 으로 준다(h2 를 쓰면 UA 글꼴 크기 · 굵기가 버튼 안 글자로 흘러든다) */
   const summaryHtml = (ed) => html`
     <section class="lg-sum" aria-labelledby="lg-sum-t" data-open="${state.sumOpen ? "true" : "false"}">

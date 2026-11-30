@@ -10,13 +10,16 @@
    - 항 번호(①) · 목록 표시(1. • ·)는 글과 떼어 두 칸 격자로 그린다(<span .lgd-mk> + <span .lgd-tx> · .lgd-hang — 2026-11-28 A-2 ·
      예전엔 한 글줄에 넣고 text-indent 로 매달아 둘째 줄이 첫 줄 글보다 8~10px 오른쪽에서 시작했다). 글자는 한 글자도 바꾸지 않는다.
      딸린 줄(md 의 들여 쓴 '  · ' — 데이터 { k: "sub" })은 부모 글 자리보다 한 단계 깊게 선다(A-3).
+     '※ ' 로 시작하는 맨 글 줄(tx — 처리방침 제2조 ① ② · 제8조 ③ 의 덧붙임 줄)도 '※' 를 표시 칸에 떼어 같은 두 칸 격자로 그린다(.lgd-it--note ·
+     2026-11-30 운영자 답 '※ 줄 들여쓰기 — 추천대로' · 예전엔 한 글줄이라 꺾인 둘째 줄이 '※' 아래(글 첫 자리보다 13px 왼쪽)에서 시작했다).
+     표시 칸 폭은 '•' 줄과 같은 --lgd-b-w 라 '※' 뒤 글이 위 '•' 줄의 글과 한 세로줄에 선다. 글자는 그대로('※ ' + 나머지 — 화면낭독기도 같은 글).
    - 표(처리방침 제4조 ② 처리 근거 · 제14조 ② 알림 · 제5조 ③ ④ 보유 기간 · 제8조 ② 위탁 — 2026-11-28 조 순서 재구성 뒤 번호 · 데이터 p.table)는
      첫 칸이 행 머리(th scope=row)이고 화면낭독기용 이름(caption '제4조 제2항 표: …')과 휴대폰 카드 모양용 칸 이름(data-th)을 단다. 표 앞 줄은 p.items, 뒤 줄은 p.after,
      딸린 줄은 그 행 아래 보충 행(table.notes) · 칸 폭은 table.cols(없으면 옛 dash 표 전용 .lgd-tbl__c1~c3 — 지금 표는 모두 cols 가 있다).
    - 화면에서만 모양을 바꾸는 항(데이터는 그대로 — 시험의 동의서 대조가 글을 이어 붙여 보므로 영향이 없다):
      처리방침 제18조 ①② '키: 값' 줄 → 연락처 상자(<dl class="lgd-kv"> · 전화는 tel: · 이메일은 채워졌을 때만 mailto:) ·
      제19조 ① '기관: 전화, 누리집' 줄 → 표(전화 tel: · 누리집 새 창) · 제2조 ① · 제5조 ② · 제8조 ① 의 동의서 인용 '이름: 값' 줄 → 두 칸(.lgd-pair).
-     그 항의 '※ ' 줄(맨 글 줄 tx)은 두 칸으로 가르지 않는다 — 두 칸은 '- ' 줄(dash)에만 쓴다(itemHtml).
+     그 항의 '※ ' 줄(맨 글 줄 tx)은 이름 · 값 두 칸으로 가르지 않는다 — 그 두 칸은 '- ' 줄(dash)에만 쓴다(itemHtml · '※' 표시 칸은 위 줄).
    - 크기는 둘이다 — 읽는 화면(기본 15.5px) · 동의 창(`.lgd--sm` 14.5px). CSS 는 components.css 'K-03 약관 본문' 블록(.lgd-*).
    - 문장 속 회사 정보 자리표시('[회사 정보 — 게시본에서 채움: 상호]' 등)는 사이트 정보 칸과 **같은 출처**(data/site-info.js — 명세 6.10)로
      채운다(화면은 `<span data-co>` 로 감싸 그리고, 값이 늦게 오면 `applyCompany` 가 그 글자만 바꾼다 — 본문을 다시 그리지 않는다).
@@ -26,7 +29,7 @@
    판(이전 판 · 시행 예정 판)과 미리 알림도 여기서 고른다(`legalEditions` · `legalNotice` · `editionBar`) — 읽는 화면 위쪽 바 · 제목 아래 문서 정보 줄의
    '이전 약관 보기' · 본문 맨 위 호박색 미리 알림 카드가 같은 값을 본다. 보이는 날짜는 모두 'YYYY년 M월 D일' 한 꼴이다(fmtLongDate — 2026-11-28 D7 ·
    판 값 TERMS_VERSION 은 'YYYY-MM-DD' 그대로). 판은 '판' 이라 부르지 않고 게시일 · 적용 기간으로 부른다(판마다 시행일(부칙 2026-10-31)이 같다).
-   지금 약관은 이전 판이 둘이다(2026-11-15 · 2026-11-12 — data/terms-past.js · 가장 오래된 판이 '최초 약관') · 처리방침은 이전 판이 없다
+   지금 약관은 이전 판이 셋이다(2026-11-28 · 2026-11-15 · 2026-11-12 — data/terms-past.js · 가장 오래된 판이 '최초 약관') · 처리방침은 이전 판이 없다
    ('최초 개인정보 처리방침이므로 이전의 개인정보 처리방침은 없습니다.' — 2026-11-28 사용자 지시 '… > 최초 약관' 을 글 이름에 맞춰 · D8) ·
    시행 예정 판은 둘 다 없다(미리 알림 카드가 서지 않는다 · 위쪽 바는 지난 판을 볼 때만).
    ============================================================ */
@@ -301,8 +304,12 @@ export const summaryItems = (refLabel) => (TERMS_SUMMARY || []).map((s) => html`
 
 /* ── 본문 ───────────────────────────────────────────────────── */
 const CIRC = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳";
-/** 목록 표시 — 표시 칸(.lgd-mk)에 띄어쓰기를 함께 둔다(화면낭독기가 '• 가입' 처럼 띄어 읽는다). 맨 글 줄(tx)은 표시가 없다. */
+/** 목록 표시 — 표시 칸(.lgd-mk)에 띄어쓰기를 함께 둔다(화면낭독기가 '• 가입' 처럼 띄어 읽는다). 맨 글 줄(tx)은 표시가 없다(아래 '※' 줄 빼고). */
 const MARK = { num: (it) => `${it.n}.`, dash: () => "•", dot: () => "·", sub: () => "·" };
+/** '※ ' 로 시작하는 맨 글 줄 — '※' 를 표시 칸에, 나머지를 글 칸에(데이터 글은 그대로 · 띄어쓰기 한 칸을 표시 칸에 함께 둔다 — 2026-11-30).
+ *  '※' 바로 뒤가 띄어쓰기 한 칸이 아니면 예전처럼 한 글줄로 둔다(글자를 하나도 바꾸지 않으려고). */
+const NOTE_MARK = "※ ";
+const isNote = (it) => it.k === "tx" && typeof it.text === "string" && it.text.startsWith(NOTE_MARK) && /^\S/.test(it.text.slice(NOTE_MARK.length));
 
 /* 화면에서만 모양을 바꾸는 항(명시 목록 — 데이터는 그대로) */
 const KV_PARAS = [{ doc: "privacy", art: 18, para: "①" }, { doc: "privacy", art: 18, para: "②" }];   // C-6 연락처 상자
@@ -326,10 +333,14 @@ export function pairHtml(text, info) {
   return html`<span class="lgd-tx lgd-pair"><span class="lgd-pair__k">${rich(kv[0], info)}: </span><span class="lgd-pair__v">${rich(kv[1], info)}</span></span>`;
 }
 
-/** 목록 한 줄 — 표시가 있으면 <p .lgd-hang><span .lgd-mk>• </span><span .lgd-tx>…</span></p> · 맨 글 줄(tx)은 표시 없이 한 칸.
+/** 목록 한 줄 — 표시가 있으면 <p .lgd-hang><span .lgd-mk>• </span><span .lgd-tx>…</span></p> · 맨 글 줄(tx)은 표시 없이 한 칸
+ *  ('※ ' 줄만 <p .lgd-it--tx .lgd-it--note .lgd-hang><span .lgd-mk>※ </span><span .lgd-tx>…</span></p>).
  *  중요 항이면 <strong> 이 글 칸 안을 감싼다(표시 칸 굵기 · 색은 CSS). pair 는 동의서 인용 항의 dash 줄(두 칸 — 중요 항이 없는 처리방침에만 쓴다). */
 const itemHtml = (it, imp, info, { pair = false } = {}) => {
   const wrap = (body) => (imp ? html`<strong>${body}</strong>` : body);
+  if (isNote(it)) {
+    return html`<p class="lgd-it lgd-it--tx lgd-it--note lgd-hang"><span class="lgd-mk">${NOTE_MARK}</span><span class="lgd-tx">${wrap(rich(it.text.slice(NOTE_MARK.length), info))}</span></p>`;
+  }
   if (!MARK[it.k]) return html`<p class="lgd-it lgd-it--${it.k}">${wrap(rich(it.text, info))}</p>`;
   const two = pair && !imp && it.k === "dash" ? pairHtml(it.text, info) : null;
   return html`<p class="lgd-it lgd-it--${it.k} lgd-hang"><span class="lgd-mk">${MARK[it.k](it)} </span>${two
