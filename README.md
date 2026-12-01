@@ -117,13 +117,17 @@ serve.mjs               # 개발용 정적 서버
 | `#/app/profile` | 발송 프로필 · 담당자 저장공간 |
 | `#/app/products` | 상품 규격 안내 |
 | **관리자 콘솔** (`requiresRole: "admin"`) | |
-| `#/admin/dashboard` | 대쉬보드 (KPI·액션 큐·추이·정산 진행) |
-| `#/admin/b2c` | 통합주문관리 (B2C) |
+| `#/admin/dashboard` | 대시보드 (KPI·액션 큐·추이·정산 진행) |
+| `#/admin/b2c` | B2C 주문관리 |
 | `#/admin/orders` | 거래처 주문관리 (B2B) |
-| `#/admin` | 거래처 정보관리 |
 | `#/admin/settlement` | 거래처 정산회계 |
-| `#/admin/pricing` | 기업별 상품단가 |
-| `#/admin/staff` | 담당자 계정·권한 |
+| `#/admin` | 거래처 정보관리 |
+| `#/admin/pricing` | 거래처 상품단가 |
+| `#/admin/staff` | 관리자 담당설정 |
+
+관리자 사이드패널에는 화면이 아직 없는 메뉴가 넷 있습니다(B2C 유입설정 · 커스텀 제휴기업 둘 · 지역별 반입설정) — 누르면
+'준비 중' 안내만 뜹니다(`js/shell.js` `ADMIN_MENU` 의 `soon`). 문서·주석에 남은 옛 이름(대쉬보드 · 통합주문관리 ·
+기업별 상품단가 · 담당자 계정·권한)은 같은 화면입니다.
 
 공개 페이지는 라우터를 타지 않습니다 — `delivery/`(배송 조회)와 `invoice/`(거래명세서
 공개 링크)는 각자 단독 `index.html` 입니다.

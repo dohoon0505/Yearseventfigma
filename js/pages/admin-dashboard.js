@@ -694,7 +694,7 @@ export function mount(root, { nav }) {
         <div class="admin-inner">
           ${pageTitle({
             imgSrc: "./assets/nav-accounting.png",
-            title: "대쉬보드",
+            title: "대시보드", // 메뉴 이름과 같은 글자(2026-12-01 — 예전 '대쉬보드' · 주석·문서의 '대쉬보드' 는 같은 화면이다)
             action: html`<span class="dsh-scope">${ymLabel(DATA_NOW)} · 주문 접수 기준</span>`,
           })}
           <div class="dsh-kpis" data-slot="kpi">${kpiBody()}</div>

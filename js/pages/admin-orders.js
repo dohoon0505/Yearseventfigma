@@ -64,7 +64,7 @@ import { staffOptions } from "../data/staff-mock.js";
 import {
   won, pad2, dash, fmtFull, parseFlexDate, statusBadge, tabDefs,
   tabBtn, filterCard, detailBlock, syncFilterCard, makeDateRange,
-  dateCell, photoFlag, notiFlag, amtCell, editBtn, onRowOpen,
+  dateCell, addrCell, photoFlag, notiFlag, amtCell, editBtn, onRowOpen,
   makeImageBox, openStaffPicker, openDeleteConfirm, editIndexOf, focusAfterDelete, focusAfterClose, focusAfterSave, focusAfterStep,
   ordHeader, bindOrdMenu, card, renderFields, autosize, railV2, summaryBodyV2, historyBody, histScrollEnd, footerV2,
 } from "../util/order-screen.js";
@@ -201,7 +201,7 @@ export function mount(root, { nav }) {
     detail: () => detailBlock({ photo: state.photo, noti: state.noti, searches: searches() }),
   });
 
-  /* ══ 표 — 통합주문관리와 같은 11열 ═══════════════════════ */
+  /* ══ 표 — 통합주문관리와 같은 11열(배송지 칸은 2줄 — 배송지 / 보내는분(리본문구) · order-screen addrCell) ═══════════════════════ */
   const columns = [
     /* 거래 조건(clientNote)은 목록에 표시하지 않는다 — 상세 모달의 '거래 조건'
        카드가 전문을 띄우므로 목록 배지는 중복이다. */
@@ -210,7 +210,8 @@ export function mount(root, { nav }) {
       render: (r) => html`<div class="ellipsis" title="${clientName(r)}">${clientName(r)}</div>`,
     },
     { label: "주문 / 배송일시", width: "168px", render: (r) => dateCell(r.date, r.deliverAt, "주문") },
-    { label: "배송지", width: "1.3fr", render: (r) => html`<div class="ellipsis ord-dim" title="${r.address}">${r.address || "-"}</div>` },
+    /* 머리글은 '배송지' 그대로 둔다 — '배송지 / 보내는분' 으로 늘리면 1280 폭(이 칸 67px)에서 세 줄로 꺾여 머리 줄이 38 → 80px 가 된다(실측). */
+    { label: "배송지", width: "1.3fr", render: (r) => addrCell(r.address, r.ribbonSender, r.ribbonPhrase) },
     { label: "받는분", width: "88px", align: "center", render: (r) => html`<div class="ellipsis">${r.recipientName || "-"}</div>` },
     { label: "상품", width: "122px", render: (r) => html`<div class="ellipsis">${r.product || "-"}</div>` },
     { label: "금액", width: "96px", align: "right", render: (r) => amtCell(r.amount) },

@@ -7,6 +7,7 @@ import { nav } from "./router.js";
 import { clearRole } from "./session.js";
 import { currentClientName } from "./util/client.js";
 import { mountSiteSection } from "./util/site-info-ui.js";
+import { makeToast } from "./toast.js";
 
 const MENU = [
   {
@@ -33,30 +34,48 @@ const MENU = [
 ];
 
 // Admin console menu — reuses existing nav PNG icons.
+/* 구성은 2026-12-01 사용자 지시 '사이드패널 조정' 그대로다(묶음 이름 · 순서 · 메뉴 이름) — 예전 묶음은 B2C 관리 · B2B 관리 · 시스템 관리,
+   이름은 대쉬보드 · 통합주문관리 · 기업별 상품단가 · 담당자 관련설정이었다. 주소(hash)는 그대로이고, 이름이 바뀐 네 화면은 **화면 제목도 메뉴와
+   같은 글자**로 맞췄다(같은 날 사용자 답 '네 화면 모두 맞추기' — 대시보드 · B2C 주문관리 · 거래처 상품단가 · 관리자 담당설정). 메뉴 이름을 바꾸면
+   그 화면의 pageTitle 도 함께 바꿀 것.
+   '커스텀 제휴기업' 의 두 이름은 **실제 거래처 이름**이다 — '실제 회사를 데모에 넣지 않는다' 규칙(2026-09-29)의 예외로 사용자가 같은 날 확인하고
+   정했다('적어 주신 이름 그대로'). 이름 말고 사업자번호·연락처·사람 이름 같은 실제 정보는 여전히 넣지 않는다.
+   `hash` 가 없는 항목(`soon`)은 **아직 화면이 없는 메뉴**다 — 화면은 디자인 요청서 → 시안을 받아 만든다(Claude 가 화면을 지어내지 않는다).
+   그때까지는 같은 모양의 버튼으로 두고, 누르면 '준비 중' 토스트만 띄운다(눌러도 아무 일 없는 메뉴를 두지 않는다 — 예전 사이트 정보 칸의
+   약관 링크가 화면이 생기기 전에 쓰던 방식). 화면이 생기면 `soon` 을 지우고 `hash` 와 router.js 의 줄을 더한다. */
 const ADMIN_MENU = [
-  /* 대쉬보드는 그룹 없이 최상단 단독 — 진입 기본 화면이라 분류 아래 묻히면 안 된다. */
+  /* 대시보드는 그룹 없이 최상단 단독 — 진입 기본 화면이라 분류 아래 묻히면 안 된다. */
   {
-    items: [{ label: "대쉬보드", hash: "#/admin/dashboard", icon: "nav-accounting.png" }],
+    items: [{ label: "대시보드", hash: "#/admin/dashboard", icon: "nav-accounting.png" }],
   },
   {
-    group: "B2C 관리",
+    group: "B2C 영역",
     items: [
-      { label: "통합주문관리", hash: "#/admin/b2c", icon: "nav-realtime.png" },
+      { label: "B2C 주문관리", hash: "#/admin/b2c", icon: "nav-realtime.png" },
+      { label: "B2C 유입설정", soon: true, icon: "nav-order.png" },
     ],
   },
   {
-    group: "B2B 관리",
+    group: "B2B 영역",
     items: [
       { label: "거래처 주문관리", hash: "#/admin/orders", icon: "nav-realtime.png" },
-      { label: "거래처 정보관리", hash: "#/admin", icon: "nav-profile.png" },
       { label: "거래처 정산회계", hash: "#/admin/settlement", icon: "nav-accounting.png" },
-      { label: "기업별 상품단가", hash: "#/admin/pricing", icon: "nav-product.png" },
+      { label: "거래처 정보관리", hash: "#/admin", icon: "nav-profile.png" },
+      { label: "거래처 상품단가", hash: "#/admin/pricing", icon: "nav-product.png" },
+    ],
+  },
+  {
+    group: "커스텀 제휴기업",
+    items: [
+      { label: "대구가톨릭대학교", soon: true, icon: "company.png" },
+      { label: "(주)늘푸른바다", soon: true, icon: "company.png" },
     ],
   },
   {
     group: "시스템 관리",
     items: [
-      { label: "담당자 관련설정", hash: "#/admin/staff", icon: "nav-profile.png" },
+      { label: "관리자 담당설정", hash: "#/admin/staff", icon: "nav-profile.png" },
+      { label: "지역별 반입설정", soon: true, icon: "nav-invoice.png" },
     ],
   },
 ];
@@ -64,6 +83,8 @@ const ADMIN_MENU = [
 let shellEl = null; // <div class="shell">
 let offClick = null;
 let offSite = null; // 포털 사이드바 맨 아래 '사이트 정보' 칸(K-1) — 관리자 셸에는 없다
+let soonToast = null; // '준비 중' 메뉴의 토스트 — 처음 누를 때 만들고 셸을 걷을 때 치운다(makeToast 수명주기)
+const dropSoonToast = () => { if (soonToast) { soonToast.destroy(); soonToast = null; } };
 let currentVariant = null;
 let deadlineTimer = null;
 
@@ -131,7 +152,14 @@ function buildShell(variant = "enterprise") {
                   ${g.group ? html`<p class="shell__group-title">${g.group}</p>` : ""}
                   <div class="shell__group-items">
                     ${g.items.map(
-                      (it) => html`
+                      (it) => it.soon
+                        ? html`
+                        <button type="button" class="shell__link" data-soon="${it.label}">
+                          <img src="./assets/${it.icon}" alt="" />
+                          <span>${it.label}</span>
+                        </button>
+                      `
+                        : html`
                         <a
                           class="shell__link"
                           href="${it.hash}"
@@ -160,10 +188,18 @@ function buildShell(variant = "enterprise") {
     `
   );
 
-  offClick = on(wrap, "click", "[data-action='logout']", () => {
+  const offLogout = on(wrap, "click", "[data-action='logout']", () => {
     clearRole();
     nav("#/login");
   });
+  /* 아직 화면이 없는 메뉴(ADMIN_MENU 의 soon) — 누르면 그 사실을 말한다. 조사는 정해진 낱말 '화면' 에 붙인다(메뉴 이름 뒤에 붙이면 받침에 따라 틀린다). */
+  const offSoon = on(wrap, "click", "[data-soon]", (e, t) => {
+    if (!soonToast) soonToast = makeToast();
+    soonToast(`${t.dataset.soon} 화면은 준비 중입니다.`, "warn");
+  });
+  /* 다른 메뉴로 옮기면 '준비 중' 안내를 바로 걷는다 — 안 그러면 새 화면 위에 남의 메뉴 이름이 2.6초 떠 있다. */
+  const offNav = on(wrap, "click", "[data-nav]", () => { if (soonToast) soonToast.dismiss(); });
+  offClick = () => { offLogout(); offSoon(); offNav(); };
   /* 사이트 정보 칸 — 로그아웃 아래(시안 'K-01 사이트 아래 사업자 정보' 2026-11-11). 관리자 콘솔은 같은 셸이지만 두지 않는다(요청서 K-1). */
   if (variant !== "admin") offSite = mountSiteSection(qs(wrap, ".shell__sidebar"));
   return wrap;
@@ -175,6 +211,7 @@ export function mountShell(appRoot, variant = "enterprise") {
   if (!shellEl || !appRoot.contains(shellEl) || currentVariant !== variant) {
     if (offClick) { offClick(); offClick = null; }
     if (offSite) { offSite(); offSite = null; }
+    dropSoonToast();
     stopDeadlineTimer();
     appRoot.innerHTML = "";
     shellEl = buildShell(variant);
@@ -203,6 +240,7 @@ export function unmountShell() {
     offClick = null;
   }
   if (offSite) { offSite(); offSite = null; }
+  dropSoonToast();
   stopDeadlineTimer();
   shellEl = null;
   currentVariant = null;

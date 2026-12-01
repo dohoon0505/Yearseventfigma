@@ -1014,6 +1014,12 @@
 }
 .ord-dt2__lbl--dv { color: var(--c-orange-ink); background: var(--c-orange-soft); } /* 배송 강조 */
 .ord-dt2 .ord-mono { font-size: 12.5px; }
+/* 배송지 / 보내는분 — 일시 칸과 같은 2줄 스택(order-screen addrCell · 2026-12-01). 윗줄 배송지(.ord-dim 그대로) · 아랫줄 보내는분(리본문구).
+   두 줄 모두 한 줄 말줄임이라 칸이 줄어야 한다(min-width:0 — 칸은 flex 라 없으면 긴 주소가 칸을 밀어낸다). 줄 간격은 일시 칸과 같은 4px. */
+.ord-ad2 { display: flex; flex-direction: column; gap: 4px; min-width: 0; width: 100%; }
+/* 줄 높이를 일시 칸의 한 줄(12.5px 글자 × 1.5 = 18.75px)에 맞춘다 — 글자는 14px 그대로. 안 맞추면 이 칸이 일시 칸보다 4.5px 높아
+   모든 줄이 그만큼 길어지고(58.5 → 63px · 1280 실측) 두 칸의 윗줄·아랫줄이 1.1px 씩 어긋났다. */
+.ord-ad2 > .ellipsis { line-height: 18.75px; }
 .ord-amt { font-weight: var(--fw-bold); color: var(--c-text-strong); }
 /* 사진·알림 존재여부 플래그 (아이콘 온/오프) */
 .ord-flag { display: inline-flex; color: var(--c-text-faint); }

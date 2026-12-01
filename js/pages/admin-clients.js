@@ -64,7 +64,7 @@ const CARD_BILL = [
   { k: "email", label: "계산서 이메일", req: true, ph: "계산서를 수신할 이메일 주소" },
   { type: "static", label: "정산 일정" },
   { k: "channel", label: "매출 채널", type: "seg", options: CLIENT_CHANNELS,
-    help: "'일반' 외 채널은 대쉬보드에서 B2B 합계와 분리해 자기 매출 카드를 갖습니다." },
+    help: "'일반' 외 채널은 대시보드에서 B2B 합계와 분리해 자기 매출 카드를 갖습니다." },
 ];
 const CARD_SALES = [
   { k: "bizLicense", label: "사업자등록증", type: "attach" },

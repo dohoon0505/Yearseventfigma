@@ -132,7 +132,7 @@ export function mount(root, { nav }) {
         <div class="admin-inner">
           ${pageTitle({
             imgSrc: "./assets/nav-profile.png",
-            title: "담당자 계정·권한",
+            title: "관리자 담당설정", // 메뉴 이름과 같은 글자(2026-12-01 — 예전 '담당자 계정·권한' · 메뉴는 '담당자 관련설정' 이었다)
             action: html`<button class="btn btn-secondary" data-action="new">${icon("user-plus", { size: 14 })} 담당자 등록</button>`,
           })}
           <div class="bf-card">
