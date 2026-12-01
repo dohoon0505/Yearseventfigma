@@ -548,12 +548,12 @@ eq("약관 지난 판: 2026-11-15 판은 지금 본문이 아니다(2026-11-28 �
 eq("약관 지난 판: 2026-11-15 판에는 '배송한 달' 이 없다(그 판의 손질 결과 그대로 얼렸다)", JSON.stringify(past1115.doc).includes("배송한 달"), false);
 eq("약관 지난 판: 손질 · 개정은 정산 조항(제28조)을 건드리지 않았다(다섯 판 — 지금 판과 지난 판 넷 — 의 제28조가 같다)",
   TERMS_PAST.length === 4 && TERMS_PAST.every((p) => JSON.stringify(p.doc.articles.find((a) => a.title === SETTLEMENT_ARTICLE_TITLE)) === JSON.stringify(settleArt)) && !!settleArt, true);
-/* 2026-11-28 판은 커밋 aff0d462 의, 2026-11-30 판은 커밋 71b0c36e 의 js/data/terms.js '@generated' 칸(TERMS_DOC)을 한 글자도 고치지 않고 얼린 것이다 —
+/* 2026-11-28 판은 커밋 5f5dd895 의, 2026-11-30 판은 커밋 adb722cf 의 js/data/terms.js '@generated' 칸(TERMS_DOC)을 한 글자도 고치지 않고 얼린 것이다 —
    그 칸을 JSON 으로 만든 sha256 을 적어 둔다(얼린 뒤 손으로 고치면 이 값이 달라진다). 2026-11-28 판과 2026-11-30 판은 2026-11-30 에 고친 두 항
    (제29조 ④ · 제38조 ②)만, 2026-11-30 판과 지금 판은 2026-12-01 에 고친 세 곳(제12조 ④ · 제17조 ④ · 제24조 ① 제3호)만 다르다. */
 const sha = (o) => createHash("sha256").update(JSON.stringify(o)).digest("hex");
-eq("약관 지난 판: 2026-11-28 판 본문 = 커밋 aff0d462 의 TERMS_DOC 그대로(sha256)", sha(past1128.doc), "a145bfc1b90db0c1f82a3b5ab7a4c79ea28deda2e72fde3c14c35007d0c4aea2");
-eq("약관 지난 판: 2026-11-30 판 본문 = 커밋 71b0c36e 의 TERMS_DOC 그대로(sha256)", sha(past1130.doc), "5cd7f1372371c4bd1b3c84fbe8d166f826120270717cef083dd90b462537e5eb");
+eq("약관 지난 판: 2026-11-28 판 본문 = 커밋 5f5dd895 의 TERMS_DOC 그대로(sha256)", sha(past1128.doc), "a145bfc1b90db0c1f82a3b5ab7a4c79ea28deda2e72fde3c14c35007d0c4aea2");
+eq("약관 지난 판: 2026-11-30 판 본문 = 커밋 adb722cf 의 TERMS_DOC 그대로(sha256)", sha(past1130.doc), "5cd7f1372371c4bd1b3c84fbe8d166f826120270717cef083dd90b462537e5eb");
 eq("약관 지난 판: 얼린 판은 지금 본문과 다른 사본이다(sha256 이 다르다 — 위 대조가 지금 본문끼리 맞다고 하지 않게 · 검사 자체 확인)",
   [sha(past1130.doc) !== sha(TERMS_DOC), past1130.doc !== TERMS_DOC, sha(past1128.doc) !== sha(past1130.doc)].join(","), "true,true,true");
 const paraDiff = (a, b) => a.articles.flatMap((x) => { const y = b.articles.find((z) => z.no === x.no) || { paras: [] };
