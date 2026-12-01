@@ -96,6 +96,12 @@
   cursor: pointer;
   transition: background-color 0.15s;
 }
+/* 아직 화면이 없는 메뉴는 링크가 아니라 버튼이다(shell.js ADMIN_MENU 의 soon — 누르면 '준비 중' 토스트). 모양은 링크와 같게 — 버튼 기본값
+   (가운데 정렬 · 내용만큼의 폭)만 지운다. */
+button.shell__link {
+  width: 100%;
+  text-align: left;
+}
 .shell__link img {
   width: 22px;
   height: 22px;

@@ -30,7 +30,7 @@ import { pushHistory } from "../data/order-history.js";
 import {
   won, pad2, dash, fmtFull, parseFlexDate, statusBadge, tabDefs,
   tabBtn, filterCard, detailBlock, syncFilterCard, makeDateRange,
-  dateCell, photoFlag, notiFlag, amtCell, editBtn, onRowOpen,
+  dateCell, addrCell, photoFlag, notiFlag, amtCell, editBtn, onRowOpen,
   makeImageBox, openStaffPicker, openDeleteConfirm, editIndexOf, focusAfterDelete, focusAfterClose, focusAfterSave, focusAfterStep,
   ordHeader, bindOrdMenu, card, renderFields, autosize, railV2, summaryBodyV2, historyBody, histScrollEnd, footerV2,
 } from "../util/order-screen.js";
@@ -157,11 +157,11 @@ export function mount(root, { nav }) {
     detailOpen: state.detailOpen, photo: state.photo, noti: state.noti,
     detail: () => detailBlock({ photo: state.photo, noti: state.noti, searches: searches() }),
   });
-  /* 컬럼: 주문경로 | 주문접수/배송일시 | 배송지 | 받는분 | 상품 | 금액 | 메모 | 현황(배지) | 사진 | 알림 (+관리) */
+  /* 컬럼: 주문경로 | 주문접수/배송일시 | 배송지/보내는분(2줄 — order-screen addrCell) | 받는분 | 상품 | 금액 | 메모 | 현황(배지) | 사진 | 알림 (+관리) */
   const columns = [
     { label: "주문경로", width: "108px", align: "center", render: (r) => html`<div class="ellipsis ord-dim">${r.channel}</div>` },
     { label: "주문접수 / 배송일시", width: "168px", render: (r) => dateCell(r.receivedAt, r.deliverAt, "접수") },
-    { label: "배송지", width: "1.3fr", render: (r) => html`<div class="ellipsis ord-dim" title="${r.address}">${r.address || "-"}</div>` },
+    { label: "배송지", width: "1.3fr", render: (r) => addrCell(r.address, r.ribbonSender, r.ribbonPhrase) }, // 머리글은 그대로 — 늘리면 1280 에서 꺾인다(admin-orders 같은 줄)
     { label: "받는분", width: "88px", align: "center", render: (r) => html`<div class="ellipsis">${r.recipientName || "-"}</div>` },
     { label: "상품", width: "122px", render: (r) => html`<div class="ellipsis">${r.product || "-"}</div>` },
     { label: "금액", width: "96px", align: "right", render: (r) => amtCell(r.amount) },
@@ -185,7 +185,7 @@ export function mount(root, { nav }) {
         <div class="admin-inner">
           ${pageTitle({
             imgSrc: "./assets/nav-realtime.png",
-            title: "B2C 통합주문관리",
+            title: "B2C 주문관리", // 메뉴 이름과 같은 글자(2026-12-01 — 예전 'B2C 통합주문관리' · 주석의 '통합주문관리' 는 이 화면이다)
             action: html`<button class="btn btn-secondary" data-action="new">${icon("plus", { size: 14 })} 신규 주문 등록</button>`,
           })}
           <div class="bf-card" data-slot="filters">${filterBody()}</div>

@@ -211,6 +211,23 @@ export const dateCell = (received, deliver, lbl = "접수") => html`
     <span class="ord-dt2__row"><span class="ord-dt2__lbl">${lbl}</span><span class="ord-mono">${fmtFull(received)}</span></span>
     <span class="ord-dt2__row"><span class="ord-dt2__lbl ord-dt2__lbl--dv">배송</span><span class="ord-mono">${fmtFull(deliver)}</span></span>
   </div>`;
+/* 배송지 / 보내는분 2행 스택 — 일시 칸과 같은 2줄(2026-12-01 사용자 지시 '배송지 하단에 보내는분(리본문구) · 배송일시와 동일하게 2줄').
+   윗줄 = 배송지(예전 그대로), 아랫줄 = 보내는분 + 괄호 안 리본문구('한빛과학(주) 임직원 일동 (삼가 고인의 명복을 빕니다)').
+   둘 다 한 줄 말줄임이고 전문은 title — 보내는분을 앞에 둬 칸이 좁아도 누가 보내는지는 남는다. B2B·B2C 목록 공용. */
+export const ribbonLine = (sender, phrase) => {
+  const s = String(sender || "").trim();
+  const p = String(phrase || "").trim();
+  if (s && p) return `${s} (${p})`;
+  return s || (p ? `(${p})` : "");
+};
+export const addrCell = (address, sender, phrase) => {
+  const rb = ribbonLine(sender, phrase);
+  return html`
+  <div class="ord-ad2">
+    <div class="ellipsis ord-dim" title="${address || ""}">${address || "-"}</div>
+    <div class="ellipsis" title="${rb}">${rb || "-"}</div>
+  </div>`;
+};
 export const photoFlag = (image) =>
   html`<span class="ord-flag ord-flag--photo ${image ? "on" : ""}" title="${image ? "사진 있음" : "사진 없음"}">${icon("camera", { size: 15 })}</span>`;
 export const notiFlag = (notified) =>

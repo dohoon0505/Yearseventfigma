@@ -232,7 +232,7 @@ export function mount(root, { nav }) {
     setHTML(root, html`
       <div class="page-admin">
         <div class="admin-inner">
-          ${pageTitle({ imgSrc: "./assets/nav-product.png", title: "기업별 상품단가", action: html`<span class="prc-cov" data-slot="cov">${covBody()}</span>` })}
+          ${pageTitle({ imgSrc: "./assets/nav-product.png", title: "거래처 상품단가" /* 메뉴 이름과 같은 글자(2026-12-01 — 예전 '기업별 상품단가') */, action: html`<span class="prc-cov" data-slot="cov">${covBody()}</span>` })}
           <div class="prc-shell">
             <aside class="prc-side">
               <div class="prc-side__srch">
