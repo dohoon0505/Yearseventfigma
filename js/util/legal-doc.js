@@ -162,11 +162,13 @@ export const fmtLongDate = (iso) => {
   const d = ymd(iso);
   return d ? `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일` : "";
 };
-/** 적용 기간 — 같은 해면 뒤 연도를 뺀다('2026년 11월 12일 ~ 11월 14일' — G7 · 한 줄에 든다) */
+/** 적용 기간 — 같은 해면 뒤 연도를 뺀다('2026년 11월 12일 ~ 11월 14일' — G7 · 한 줄에 든다). 하루만 적용된 판(시작 = 끝 —
+ *  2026-11-30 판)은 범위 대신 그날 하나만('2026년 11월 30일') — '11월 30일 ~ 11월 30일' 은 어색했다(2026-12-01). */
 export function fmtRange(from, to) {
   const a = ymd(from);
   const b = ymd(to);
   if (!a || !b) return [fmtLongDate(from), fmtLongDate(to)].filter(Boolean).join(" ~ ");
+  if (a.getTime() === b.getTime()) return fmtLongDate(from);
   const tail = a.getFullYear() === b.getFullYear() ? `${b.getMonth() + 1}월 ${b.getDate()}일` : fmtLongDate(to);
   return `${fmtLongDate(from)} ~ ${tail}`;
 }

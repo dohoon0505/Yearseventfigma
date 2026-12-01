@@ -72,7 +72,7 @@ docs/legal/             # 이용약관 전문·개인정보 처리방침 v0.3 md
 fonts/pretendard/       # 글꼴 Pretendard woff 넷(400·500·600·700) + pretendard.css + LICENSE.txt(SIL OFL 1.1) — 세 페이지와 인쇄 창이 부른다
 tools/build-docs.py     # 명세서 → Word 생성 (외부 라이브러리 없음)
 tools/build-legal.mjs   # docs/legal md → js/data/terms.js · privacy-policy.js 의 '@generated' 칸 (--check 는 비교만)
-tools/test-*.mjs        # node 회귀 테스트 — 주문 문자 파서 39케이스 · 정산 규칙 334케이스 · 정산 금액 변경 기록 413케이스
+tools/test-*.mjs        # node 회귀 테스트 — 주문 문자 파서 39케이스 · 정산 규칙 357케이스 · 정산 금액 변경 기록 413케이스
 serve.mjs               # 개발용 정적 서버
 ```
 
