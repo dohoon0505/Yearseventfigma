@@ -80,7 +80,7 @@ export const receivingContacts = (contacts) => contacts.filter((c) => c.message 
 const INITIAL_CONTACTS = [
   { id: "ct1", name: "할다운", role: "비서",   phone: "010-0000-1101", message: MSG_RECEIVE, isBilling: false },
   { id: "ct2", name: "오임찬", role: "재경부", phone: "010-0000-0101", message: MSG_NONE,    isBilling: true },
-  { id: "ct3", name: "김현수", role: "경리",   phone: "010-0000-1103", message: MSG_RECEIVE, isBilling: false },
+  { id: "ct3", name: "김현서", role: "경리",   phone: "010-0000-1103", message: MSG_RECEIVE, isBilling: false },
 ];
 
 /* 담당자는 **거래처별**이다(백엔드 명세서 5.1 Client 1:N Contact).

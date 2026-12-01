@@ -31,7 +31,7 @@ export const STAFF = [
   { id: "s2", name: "개발",       dept: "시스템",     phone: "010-0000-0202", notify: false, accountId: "dev",       role: "최고관리자", system: true },
   { id: "s3", name: "메이플라워", dept: "운영",       phone: "",              notify: false, accountId: "mayflower", role: "담당자", system: true },
   /* 주문 처리 담당자 — 로그인 계정 없이 주문 담당자로 지정된다(notify 가 켜져 있으면 T15 를 받는다 · 구 시스템에 대응 없음). */
-  { id: "s4", name: "김총무", dept: "총무팀",     phone: "010-1234-5678", notify: true,  accountId: "", role: "담당자" },
+  { id: "s4", name: "김총무", dept: "총무팀",     phone: "010-0000-0203", notify: true,  accountId: "", role: "담당자" },
   { id: "s5", name: "박사원", dept: "영업1팀",    phone: "010-0000-0204", notify: true,  accountId: "", role: "담당자" },
   { id: "s6", name: "이대리", dept: "물류팀",     phone: "010-0000-0205", notify: false, accountId: "", role: "담당자" },
   { id: "s7", name: "최과장", dept: "고객지원팀", phone: "010-0000-0206", notify: true,  accountId: "", role: "담당자" },
