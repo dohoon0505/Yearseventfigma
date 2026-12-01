@@ -337,7 +337,7 @@ eq("약관 ②: 마감 시각", clause2.includes(`13:00`) && DEADLINE_HOUR === 1
 eq("약관 ⑤: 무리 범위가 ②와 같다", (clause[4] || "").includes(`${early[0]}일~${early[early.length - 1]}일`) && (clause[4] || "").includes(`${late[0]}일~${late[late.length - 1]}일`), true);
 eq("약관 ⑥: '수정할 수 없다' 가 남아 있지 않다", /취소·수정할 수 없/.test(clause[5] || ""), false);
 /* 2026-10-23 운영자 결정 D4 — ①에 미발급 단서 · ②④에서 '이의' 절차를 빼고 오류 알림·고친 금액. ③⑤⑥항은 그대로 */
-eq("약관 전문: 판을 올렸다(게시한 날 — 2026-11-30 운영자 답 · 제29조 ④ · 제38조 ② 뜻이 바뀌는 개정 · 모든 거래처가 다음 로그인 때 다시 동의)", TERMS_VERSION, "2026-11-30");
+eq("약관 전문: 판을 올렸다(게시한 날 — 2026-12-01 운영자 답 · 제17조 ④ 주문 접수 불가 안내를 전화로 · 제12조 ④ · 제24조 ① 제3호 · 뜻이 바뀌는 개정 · 모든 거래처가 다음 로그인 때 다시 동의)", TERMS_VERSION, "2026-12-01");
 eq("약관 D4: 항 수·번호는 그대로(6항 — '④항(자동 동의)' 로 부른다)", settleArt ? settleArt.paras.map((p) => p.n).join("") : "", "①②③④⑤⑥");
 eq("약관 D4 ①: 거래 없는 달·0원 거래만 있는 달은 발급하지 않는다(결정 B 와 같은 말)",
   (clause[0] || "").endsWith("다만 전월에 거래가 없거나 금액이 0원인 거래만 있는 경우에는 거래명세서를 발급하지 않는다."), true);
@@ -487,7 +487,7 @@ eq("개인정보 D11: 줄 글이 실제로 바뀌었다(위 대조가 같은 글
    화면에 보이는 글(약관 전문 · 처리방침 전문 · 개인정보 동의서 · 동의 창 요약)에 문장을 잇는 '—' 가 없고 '배송한 달' · '바뀌다' 꼴이 없다.
    예외: 대괄호 표지('[서버 계획 — 출시 때 확인]' · '[회사 정보 — 게시본에서 채움: 상호]' 등 — 게시 전에 지우거나 채우는 내부 표지이고
    legal-doc.js 가 회사 정보 표지 글자를 그대로 찾는다)는 걷어 내고 본다. 처리방침 표(예전 제5조 ② dash 꼴 — 2026-11-28 재구성 뒤 제4조 ② 는 colon 꼴)의 칸 구분은 build-legal 이 세 칸으로
-   나눠 글에 남지 않으므로 표 칸 글자도 그대로 본다(2026-11-28 표로 옮긴 딸린 줄 · 표 뒤 줄도 본다). 지난 판(TERMS_PAST — 2026-11-28 · 2026-11-15 · 2026-11-12 판)은
+   나눠 글에 남지 않으므로 표 칸 글자도 그대로 본다(2026-11-28 표로 옮긴 딸린 줄 · 표 뒤 줄도 본다). 지난 판(TERMS_PAST — 2026-11-30 · 2026-11-28 · 2026-11-15 · 2026-11-12 판)은
    그때 글을 얼린 사본이라 보지 않는다.
    알림톡 템플릿 본문(명세 9.4)은 이 규칙 밖이다. */
 const legalTexts = (doc) => [
@@ -522,18 +522,22 @@ eq("화면 글 규칙: 정의된 낱말 '배송완료 기준 달' 이 제2조 9�
 
 /* ── 약관 지난 판(js/data/terms-past.js — 판이 오를 때마다 그때 글을 얼렸다 · 최근 판이 앞) ──
    2026-11-15 본문 글 손질로 2026-11-12 판을, 2026-11-28 조 제목 · 낱말 손질(카피 전면 점검 — 뜻 같음)로 2026-11-15 판을,
-   2026-11-30 운영자 답(제29조 ④ 둘째 마디 삭제 · 제38조 ② '다를 수 있다' — 뜻이 바뀌는 개정)으로 2026-11-28 판을 얼렸다.
+   2026-11-30 운영자 답(제29조 ④ 둘째 마디 삭제 · 제38조 ② '다를 수 있다' — 뜻이 바뀌는 개정)으로 2026-11-28 판을,
+   2026-12-01 운영자 답(제17조 ④ 주문 접수 불가 안내를 알림톡 발송에서 전화 안내로 · 제12조 ④ · 제24조 ① 제3호 — 뜻이 바뀌는 개정)으로 2026-11-30 판을 얼렸다.
    거래처의 동의 기록(termsVersion)이 가리키는 글을 읽는 화면 '이전 약관 보기' 에서 그대로 볼 수 있어야 한다. 가장 오래된 판이 '최초 약관' 이다. */
 const ymdNext = (iso) => { const [y, m, d] = iso.split("-").map(Number); const t = new Date(y, m - 1, d + 1); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
 const EMPTY_PAST = { doc: { articles: [], chapters: [], buchik: [] } };
 const pastOf = (ver) => TERMS_PAST.find((p) => p.ver === ver) || EMPTY_PAST;
+const past1130 = pastOf("2026-11-30");
 const past1128 = pastOf("2026-11-28");
 const past1115 = pastOf("2026-11-15");
 const past1112 = pastOf("2026-11-12");
-eq("약관 지난 판: 2026-11-28 판 · 2026-11-15 판 · 2026-11-12 판 셋(최근 판이 앞) · 적용 기간",
-  TERMS_PAST.map((p) => `${p.ver}:${p.from}~${p.to}`).join(","), "2026-11-28:2026-11-28~2026-11-29,2026-11-15:2026-11-15~2026-11-27,2026-11-12:2026-11-12~2026-11-14");
+eq("약관 지난 판: 2026-11-30 판 · 2026-11-28 판 · 2026-11-15 판 · 2026-11-12 판 넷(최근 판이 앞) · 적용 기간",
+  TERMS_PAST.map((p) => `${p.ver}:${p.from}~${p.to}`).join(","), "2026-11-30:2026-11-30~2026-11-30,2026-11-28:2026-11-28~2026-11-29,2026-11-15:2026-11-15~2026-11-27,2026-11-12:2026-11-12~2026-11-14");
+eq("약관 지난 판: 지금 판은 2026-12-01 부터(맨 앞 지난 판 2026-11-30 의 다음 날 · 하루만 적용된 판도 빈 날 없이 잇는다)",
+  `${TERMS_VERSION}:${ymdNext((TERMS_PAST[0] || {}).to || "2000-01-01")}`, "2026-12-01:2026-12-01");
 eq("약관 지난 판: 본문이 비어 있지 않다(판마다 조 40 · 장 7 · 부칙 2 · 시행일)",
-  TERMS_PAST.map((p) => `${p.doc.articles.length}·${p.doc.chapters.length}·${p.doc.buchik.length}·${p.doc.effective}`).join(","), "40·7·2·2026-10-31,40·7·2·2026-10-31,40·7·2·2026-10-31");
+  TERMS_PAST.map((p) => `${p.doc.articles.length}·${p.doc.chapters.length}·${p.doc.buchik.length}·${p.doc.effective}`).join(","), "40·7·2·2026-10-31,40·7·2·2026-10-31,40·7·2·2026-10-31,40·7·2·2026-10-31");
 eq("약관 지난 판: 판마다 다음 판의 전날까지 적용(빈 날이 없다 — 맨 앞 판은 지금 판의 전날까지)",
   TERMS_PAST.every((p, i) => p.from === p.ver && ymdNext(p.to || "2000-01-01") === (i === 0 ? TERMS_VERSION : TERMS_PAST[i - 1].ver)), true);
 eq("약관 지난 판: 가장 오래된 판(맨 끝 — 화면의 '최초 약관')이 2026-11-12 판이다", (TERMS_PAST[TERMS_PAST.length - 1] || {}).ver, "2026-11-12");
@@ -542,16 +546,25 @@ eq("약관 지난 판: 2026-11-12 판은 그때 글을 얼린 사본이다(2026-
 eq("약관 지난 판: 2026-11-15 판은 지금 본문이 아니다(2026-11-28 손질 전 옛 제목 '이용계약이 맺어지는 때' · 지금 본문에는 '맺어' 가 없다)",
   past1115.doc !== TERMS_DOC && JSON.stringify(past1115.doc).includes("이용계약이 맺어지는 때") && !JSON.stringify(TERMS_DOC).includes("맺어"), true);
 eq("약관 지난 판: 2026-11-15 판에는 '배송한 달' 이 없다(그 판의 손질 결과 그대로 얼렸다)", JSON.stringify(past1115.doc).includes("배송한 달"), false);
-eq("약관 지난 판: 손질 · 개정은 정산 조항(제28조)을 건드리지 않았다(네 판 — 지금 판과 지난 판 셋 — 의 제28조가 같다)",
-  TERMS_PAST.length === 3 && TERMS_PAST.every((p) => JSON.stringify(p.doc.articles.find((a) => a.title === SETTLEMENT_ARTICLE_TITLE)) === JSON.stringify(settleArt)) && !!settleArt, true);
-/* 2026-11-28 판은 커밋 aff0d462 의 js/data/terms.js '@generated' 칸(TERMS_DOC)을 한 글자도 고치지 않고 얼린 것이다 — 그 칸을 JSON 으로 만든 sha256 을 적어 둔다
-   (얼린 뒤 손으로 고치면 이 값이 달라진다). 지금 본문과는 2026-11-30 에 고친 두 항(제29조 ④ · 제38조 ②)만 다르다. */
+eq("약관 지난 판: 손질 · 개정은 정산 조항(제28조)을 건드리지 않았다(다섯 판 — 지금 판과 지난 판 넷 — 의 제28조가 같다)",
+  TERMS_PAST.length === 4 && TERMS_PAST.every((p) => JSON.stringify(p.doc.articles.find((a) => a.title === SETTLEMENT_ARTICLE_TITLE)) === JSON.stringify(settleArt)) && !!settleArt, true);
+/* 2026-11-28 판은 커밋 aff0d462 의, 2026-11-30 판은 커밋 71b0c36e 의 js/data/terms.js '@generated' 칸(TERMS_DOC)을 한 글자도 고치지 않고 얼린 것이다 —
+   그 칸을 JSON 으로 만든 sha256 을 적어 둔다(얼린 뒤 손으로 고치면 이 값이 달라진다). 2026-11-28 판과 2026-11-30 판은 2026-11-30 에 고친 두 항
+   (제29조 ④ · 제38조 ②)만, 2026-11-30 판과 지금 판은 2026-12-01 에 고친 세 곳(제12조 ④ · 제17조 ④ · 제24조 ① 제3호)만 다르다. */
 const sha = (o) => createHash("sha256").update(JSON.stringify(o)).digest("hex");
 eq("약관 지난 판: 2026-11-28 판 본문 = 커밋 aff0d462 의 TERMS_DOC 그대로(sha256)", sha(past1128.doc), "a145bfc1b90db0c1f82a3b5ab7a4c79ea28deda2e72fde3c14c35007d0c4aea2");
+eq("약관 지난 판: 2026-11-30 판 본문 = 커밋 71b0c36e 의 TERMS_DOC 그대로(sha256)", sha(past1130.doc), "5cd7f1372371c4bd1b3c84fbe8d166f826120270717cef083dd90b462537e5eb");
+eq("약관 지난 판: 얼린 판은 지금 본문과 다른 사본이다(sha256 이 다르다 — 위 대조가 지금 본문끼리 맞다고 하지 않게 · 검사 자체 확인)",
+  [sha(past1130.doc) !== sha(TERMS_DOC), past1130.doc !== TERMS_DOC, sha(past1128.doc) !== sha(past1130.doc)].join(","), "true,true,true");
 const paraDiff = (a, b) => a.articles.flatMap((x) => { const y = b.articles.find((z) => z.no === x.no) || { paras: [] };
   return x.paras.filter((pp, i) => JSON.stringify(pp) !== JSON.stringify(y.paras[i])).map((pp) => `${x.no}${pp.n}`).concat(JSON.stringify({ ...x, paras: 0 }) === JSON.stringify({ ...y, paras: 0 }) && x.paras.length === (y.paras || []).length ? [] : [`${x.no}조`]); });
-eq("약관 지난 판: 2026-11-28 판과 지금 판은 제29조 ④ · 제38조 ② 만 다르다(장 · 부칙 · 시행일은 같다)",
-  `${paraDiff(past1128.doc, TERMS_DOC).join("·")}|${JSON.stringify([past1128.doc.chapters, past1128.doc.buchik, past1128.doc.effective]) === JSON.stringify([TERMS_DOC.chapters, TERMS_DOC.buchik, TERMS_DOC.effective])}`, "29④·38②|true");
+const sameFrame = (a, b) => JSON.stringify([a.chapters, a.buchik, a.effective]) === JSON.stringify([b.chapters, b.buchik, b.effective]);
+eq("약관 지난 판: 2026-11-28 판과 2026-11-30 판은 제29조 ④ · 제38조 ② 만 다르다(장 · 부칙 · 시행일은 같다)",
+  `${paraDiff(past1128.doc, past1130.doc).join("·")}|${sameFrame(past1128.doc, past1130.doc)}`, "29④·38②|true");
+eq("약관 지난 판: 2026-11-30 판과 지금 판은 제12조 ④ · 제17조 ④ · 제24조 ① 만 다르다(2026-12-01 의도한 세 곳 · 장 · 부칙 · 시행일은 같다)",
+  `${paraDiff(past1130.doc, TERMS_DOC).join("·")}|${sameFrame(past1130.doc, TERMS_DOC)}`, "12④·17④·24①|true");
+eq("약관 지난 판: 차이 검사가 다른 항을 잡는다(검사 자체 확인 — 같은 본문끼리는 비고 · 2026-11-28 판과 지금 판은 다섯 곳)",
+  `${paraDiff(TERMS_DOC, TERMS_DOC).length}|${paraDiff(past1128.doc, TERMS_DOC).join("·")}`, "0|12④·17④·24①·29④·38②");
 eq("약관 지난 판: 판 목록의 '바뀐 점' 글이 있다(지금 판 TERMS_NOTE · 지난 판 note — 운영자 확인 전 초안)",
   [TERMS_NOTE, ...TERMS_PAST.map((p) => p.note)].every((t) => typeof t === "string" && t.length > 0), true);
 
@@ -576,7 +589,7 @@ eq("처리방침 머리말: '개인 고객' 을 정의한다 · 법률 글 어�
   [PRIVACY_POLICY_DOC.preface.some((t) => t.includes("(이하 '개인 고객'이라 합니다)")), offenders((t) => t.includes("개인 손님"))].join(","), "true,");
 /* 딸린 줄(md 의 들여 쓴 '  · ' — 데이터 { k: "sub" }) — 약관 · 지난 판에는 없고, 처리방침의 딸린 줄은 모두 표의 보충 행(table.notes)으로 갔다 */
 const subCount = (doc) => doc.articles.reduce((n, a) => n + a.paras.reduce((m, p) => m + [...p.items, ...(p.after || [])].filter((it) => it.k === "sub").length, 0), 0);
-eq("딸린 줄: 약관 · 지난 판 셋의 목록에 sub 가 없다", [TERMS_DOC, ...TERMS_PAST.map((p) => p.doc)].map(subCount).join(","), "0,0,0,0");
+eq("딸린 줄: 약관 · 지난 판 넷의 목록에 sub 가 없다", [TERMS_DOC, ...TERMS_PAST.map((p) => p.doc)].map(subCount).join(","), "0,0,0,0,0");
 eq("딸린 줄: 처리방침의 목록에 남은 sub 가 없다(모두 표 notes)", subCount(PRIVACY_POLICY_DOC), 0);
 /* 표 다섯(C-4 — 2026-11-28 재구성 뒤 번호: 제4조 ② 처리 근거 · 제14조 ② 알림 · 제5조 ③ ④ 보유 기간 · 제8조 ② 위탁)의 행 · 보충 행이
    md(정본)의 '- ' 줄 · '  · ' 줄과 같은 수다(build-legal 을 따로 센다) */
@@ -603,7 +616,7 @@ const dataTableCount = (no, n) => {
 };
 const TABLE4 = [[4, "②"], [14, "②"], [5, "③"], [5, "④"], [8, "②"]];
 eq("표 다섯: 행 수 · 보충 행 수 = md 의 '- ' 줄 · '  · ' 줄 수", TABLE4.map(([no, n]) => dataTableCount(no, n)).join(","), TABLE4.map(([no, n]) => mdTableCount(no, n)).join(","));
-eq("표 다섯: 행 수 · 보충 행 수(지금 md — 검사 자체 확인)", TABLE4.map(([no, n]) => dataTableCount(no, n)).join(","), "14행·0줄,7행·2줄,11행·3줄,6행·0줄,3행·1줄");
+eq("표 다섯: 행 수 · 보충 행 수(지금 md — 검사 자체 확인)", TABLE4.map(([no, n]) => dataTableCount(no, n)).join(","), "14행·0줄,6행·2줄,11행·3줄,6행·0줄,3행·1줄");
 eq("표 다섯: 머리 칸(md 머리 줄 '(가: 나 / 다)')",
   TABLE4.map(([no, n]) => ((ppArt(no) || { paras: [] }).paras.find((x) => x.n === n) || {}).table).map((t) => (t ? t.head.join("·") : "-")).join(","),
   "구분·처리 항목·법적 근거,알림·수신자·발송 내용,항목·이용 목적·보유 기간,항목·이용 목적·보유 기간,수탁자·위탁 업무·전달하는 정보");
@@ -653,6 +666,54 @@ eq("처리방침: 법령에 따라 보존하는 기록 목록(제4조 ② 표 ·
   })(), "true,true,true,true");
 eq("처리방침 머리말: '주문 배정 및 배송완료 알림만' 이 없다(직원 알림톡 T13 · T14 폐기 — 2026-11-30)",
   [PRIVACY_POLICY_DOC.preface.some((t) => t.includes("주문 배정 및 배송완료 알림만")), PRIVACY_POLICY_DOC.preface.some((t) => t.includes("회사 직원(로그인 계정이 없는 현장 담당자를 포함합니다)"))].join(","), "false,true");
+
+
+/* ── 2026-12-01 운영자 답(채팅 — '주문 접수 불가 > 유선으로 화원사에 안내하고 취소하는 형태임' · 이어진 답: 전화를 받는 쪽은 그 주문의 주문 요청자) ──
+   주문 접수 불가 안내 알림톡(명세 T16)을 두지 않는다. 회사가 '접수대기' 주문을 받지 않거나 취소하면 직원이 주문 요청자에게 전화로 사유와
+   취소 수수료를 알리고 취소한다(뜻이 바뀌는 개정 — 약관 판 2026-12-01 · 2026-11-30 판을 얼렸다).
+   ① 약관 제17조 ④ '그 사유와 취소 수수료를 기재한 주문 접수 불가 안내를 발송한다' → '전화로 그 사유와 취소 수수료를 안내한다'
+   ② 제12조 ④ 알림톡 수신을 해제해도 주문 요청자가 받는 알림에서 뺌
+   ③ 제24조 ① 제3호는 '(삭제)' 로 자리만 남김(제37조 ② 가 배송완료 알림을 '제24조 제1항 제4호' 로 부른다 — 지우면 호가 당겨진다 · 제19조 · 제33조 '(삭제)' 와 같은 꼴)
+   ④ 처리방침 제14조 ② 알림 표에서 그 행 삭제 · ③ 에서 뺌 · 제5조 ③ 표 '주문에 별도로 기록된 성명·연락처' 의 이용 목적 '주문 접수 불가 시 전화 안내'
+   동의서(privacy.js)에는 이 알림 이름이 없어 고치지 않았다(PRIVACY_VERSION 그대로). */
+const p174 = tosPara(TERMS_DOC, 17, "④");
+eq("약관 제17조 ④: 주문 요청자에게 전화로 사유와 취소 수수료를 안내한다(2026-12-01)", p174,
+  "회사가 '접수대기' 상태의 주문을 받지 않거나 취소하는 경우에는 주문 요청자에게 전화로 그 사유와 취소 수수료를 안내한다.");
+const declinedSent = (t) => /주문 접수 불가 안내를 발송/.test(t) || /기재한 주문 접수 불가 안내/.test(t);
+eq("약관 제17조 ④: '기재한 주문 접수 불가 안내를 발송한다' 가 없다", declinedSent(p174), false);
+eq("약관 제17조 ④: 검사가 옛 글을 잡는다(검사 자체 확인 — 2026-11-30 판은 '기재한 … 안내를 발송한다' · '전화' 없음)",
+  [declinedSent(tosPara(past1130.doc, 17, "④")), tosPara(past1130.doc, 17, "④").includes("전화")].join(","), "true,false");
+eq("약관 전문: '주문 접수 불가 안내' 를 '발송' 하는 문장이 전문 · 요약 어디에도 없다", termsTexts.filter(declinedSent).length, 0);
+eq("약관 제12조 ④: 알림톡 수신을 해제한 주문 요청자가 받는 알림에 '주문 접수 불가 안내' 가 없다(전화라 수신 설정과 관계없다)",
+  tosPara(TERMS_DOC, 12, "④").includes("주문 접수 불가 안내"), false);
+eq("약관 제12조 ④: 검사가 옛 글을 잡는다(검사 자체 확인 — 2026-11-30 판)", tosPara(past1130.doc, 12, "④").includes("주문 접수 불가 안내"), true);
+const items241 = ((TERMS_DOC.articles.find((a) => a.no === 24) || { paras: [] }).paras.find((p) => p.n === "①") || { items: [] }).items;
+const ho241 = (n) => (items241.find((it) => it.n === String(n)) || { text: "" }).text;
+eq("약관 제24조 ①: 호는 여섯 그대로(제3호를 지우지 않아 뒤 호 번호가 당겨지지 않는다)", items241.map((it) => it.n).join(""), "123456");
+eq("약관 제24조 ① 제3호: 주문 접수 불가 안내는 '(삭제)' — 알림톡 목록에서 빠지고 자리만 남는다(전화 안내는 제17조 제4항)", ho241(3), "(삭제)");
+eq("약관 제24조 ① 제3호: 검사가 옛 글을 잡는다(검사 자체 확인 — 2026-11-30 판 제3호는 주문 접수 불가 안내였다)",
+  (((past1130.doc.articles.find((a) => a.no === 24) || { paras: [] }).paras.find((p) => p.n === "①") || { items: [] }).items.find((it) => it.n === "3") || { text: "" }).text.startsWith("주문 접수 불가 안내("), true);
+eq("약관 제37조 ② 가 부르는 '제24조 제1항 제4호' 는 여전히 배송완료 알림이다(호 번호를 지킨 까닭)",
+  [tosPara(TERMS_DOC, 37, "②").includes("제24조 제1항 제4호에 따라 배송완료 알림을 받는 사람"), ho241(4).startsWith("배송완료 알림(")].join(","), "true,true");
+eq("약관 전문: '주문 접수 불가 안내' 라는 이름이 전문 · 요약 어디에도 없다(알림톡을 두지 않는다 — 전화 안내는 제17조 제4항)",
+  termsTexts.filter((t) => t.includes("주문 접수 불가 안내")).length, 0);
+const ppTbl = (no, n) => ((((ppArt(no) || { paras: [] }).paras.find((p) => p.n === n)) || {}).table) || { rows: [] };
+const declinedRow = (rows) => rows.some((r) => /^주문 접수 불가/.test(r[0]));
+eq("처리방침 제14조 ②: 알림 표에 '주문 접수 불가 안내' 행이 없다(알림톡을 두지 않는다 — 2026-12-01)", declinedRow(ppTbl(14, "②").rows), false);
+eq("처리방침 제14조 ②: 행 검사가 그 행을 잡는다(검사 자체 확인)",
+  declinedRow([["주문 접수 알림", "주문 요청자", "주문번호"], ["주문 접수 불가 안내: '접수대기' …", "주문 요청자", "사유"]]), true);
+eq("처리방침 제14조 ②: 남은 알림 행 여섯(주문 접수 알림 · 주문 취소 안내 · 배송완료 둘 · 정산 안내 · 가입 안내)",
+  ppTbl(14, "②").rows.map((r) => r[0]).join(" | "),
+  "주문 접수 알림 | 주문 취소 안내 | 배송완료 알림(거래처 주문) | 배송완료 알림(개인 고객 주문) | 거래명세서 발급 안내, 동의 마감 전날 안내, 자동 동의 안내, 계산서 발급 안내, 입금 기한 3일 전 안내, 입금 기한 지남 안내 | 가입 승인 안내, 가입 반려 안내");
+eq("처리방침 제14조 ③: 수신을 해제한 주문 요청자가 받는 알림에 '주문 접수 불가' 가 없다",
+  ((ppArt(14) || { paras: [] }).paras.find((p) => p.n === "③") || { text: "주문 접수 불가" }).text.includes("주문 접수 불가"), false);
+const ordCopyRow = ppTbl(5, "③").rows.find((r) => r[0] === "주문에 별도로 기록된 성명·연락처") || ["", "", ""];
+eq("처리방침 제5조 ③: '주문에 별도로 기록된 성명·연락처' 의 이용 목적 = 알림 셋 발송 · 주문 접수 불가 시 전화 안내 · 기간 그대로(2026-12-01)",
+  `${ordCopyRow[1]} / ${ordCopyRow[2]}`, "주문 접수 알림, 주문 취소 안내, 배송완료 알림 발송, 주문 접수 불가 시 전화 안내 / 주문 종료일부터 1년");
+eq("처리방침: '주문 접수 불가 안내' 라는 알림 이름이 보이는 글 어디에도 없다(머리말 · 조 · 표 칸 · 보충 행 · 표시 칸)",
+  [...legalTexts(PRIVACY_POLICY_DOC), ...PRIVACY_LABELS.map((x) => x.text)].filter((t) => t.includes("주문 접수 불가 안내")).length, 0);
+eq("개인정보 동의서: '접수 불가' 가 없다(고치지 않았다 — '주문 접수 및 상품 배송' 목적이 전화를 덮는다 · PRIVACY_VERSION 그대로)",
+  [JSON.stringify(PRIVACY).includes("접수 불가"), PRIVACY_VERSION].join(","), "false,2026-11-28");
 
 console.log(`settlement-rules: ${pass} passed, ${fail} failed`);
 if (fail) { bad.forEach((b) => console.log("  x " + b)); process.exit(1); }
