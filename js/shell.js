@@ -197,7 +197,9 @@ function buildShell(variant = "enterprise") {
     if (!soonToast) soonToast = makeToast();
     soonToast(`${t.dataset.soon} 화면은 준비 중입니다.`, "warn");
   });
-  /* 다른 메뉴로 옮기면 '준비 중' 안내를 바로 걷는다 — 안 그러면 새 화면 위에 남의 메뉴 이름이 2.6초 떠 있다. */
+  /* 다른 메뉴로 옮기면 '준비 중' 안내를 바로 걷는다 — 안 그러면 새 화면 위에 남의 메뉴 이름이 2.6초 떠 있다.
+     여기는 지금 화면의 메뉴를 다시 누른 경우(주소가 그대로라 라우터가 돌지 않는다)를 맡고, 화면이 실제로 바뀌는 길
+     (메뉴 · 뒤로 가기 · 화면 안 버튼)은 라우터가 부르는 setActiveNav 가 걷는다. */
   const offNav = on(wrap, "click", "[data-nav]", () => { if (soonToast) soonToast.dismiss(); });
   offClick = () => { offLogout(); offSoon(); offNav(); };
   /* 사이트 정보 칸 — 로그아웃 아래(시안 'K-01 사이트 아래 사업자 정보' 2026-11-11). 관리자 콘솔은 같은 셸이지만 두지 않는다(요청서 K-1). */
@@ -249,6 +251,9 @@ export function unmountShell() {
 /** Highlight the active sidebar link by its canonical nav hash. */
 export function setActiveNav(navHash) {
   if (!shellEl) return;
+  /* 라우터가 화면을 바꿀 때마다 부른다 — '준비 중' 안내가 새 화면 위에 남지 않게 여기서 걷는다
+     (메뉴를 누르지 않고 뒤로 가기 · 화면 안 버튼으로 옮겨도 · 2026-12-01). */
+  if (soonToast) soonToast.dismiss();
   qsa(shellEl, ".shell__link").forEach((a) => {
     a.classList.toggle("is-active", a.dataset.nav === navHash);
     if (a.dataset.nav === navHash) a.setAttribute("aria-current", "page");
