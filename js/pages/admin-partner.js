@@ -10,8 +10,10 @@
      ① 딸린 거래처 계정 · ② 계약(두 장 나란히 — 늘 시안 1366 배치: .admin-inner 상한 1300px 안이라 세 장 나란히(1920)는 나오지 않는다) →
      ③ 이 기업에만 다른 점(직원이 입력한 줄 · 전폭) → ③ 다른 화면에 있는 값(읽기 표 · 계정이 0개면 없다) →
      ④ 이어진 B2C 주문경로(딸린 계정의 매출 채널이 '일반' 이 아닐 때만).
-   기업별 구역(시안의 '기업별 구역' 나눔 줄 + 전용 주문 사이트 관리 자리 띠 — 요청서 X-6)은 **그리지 않는다**(브리프 — 빈 자리나
-   준비 중 표시를 남기지 않는다). X-6 이 오면 render() 의 '기업별 구역 자리' 주석 자리에 나눔 줄과 함께 꽂는다.
+   기업별 구역(시안 X-6 '전용 주문 사이트 관리' · 2026-12-03)은 **사이트가 있는 기업만**(partnerHasSite — 지금은 제휴기업 첫 줄 하나) 그린다:
+   그 화면에서는 공통 구역이 요약 한 줄('공통 구역 펼치기' · aria-expanded)로 접혀 시작하고, 그 아래 '기업별 구역' 나눔 줄 + 사이트 구역
+   (pages/admin-partner-site.js mountPartnerSite — 자기 칸만 그리고 자기 칸에만 위임 · 버튼은 data-action 이 아니라 data-sf/data-sa).
+   사이트가 없는 기업('고이')은 예전 화면 그대로다(접기 없음 · 나눔 줄 '공통 구역').
 
    저장 방식(시안): 화면 아래 저장 버튼은 없다 — 작은 창마다 따로 저장한다(계정 잇기 · 끊기 · 계약 · 다른 점).
    쓰기 뒤에는 **그 카드만** 다시 그린다(data-slot — acc · con · note · read · route). 계정을 잇고 끊으면 ① · 읽기 표 · ④ 가 함께 바뀐다.
@@ -21,7 +23,10 @@
    가는 길(session 1회 전달): 거래처 정보 · 단가 · 주문 보기 · 정산 보기(지난달 그 줄) · B2C 주문 보기(그 주문경로로 걸러) · B2C 유입설정.
    목록에서 감춘 계정은 '거래처 정보' 와 '단가'(읽기 표의 두 길 포함)를 aria-disabled 로 잠근다 — 받는 두 화면이 감춘 거래처를 받지 않는다
    (거래처 정보 창은 열지 않고 · 단가 화면은 첫 거래처를 조용히 연다). 누르면 이유 토스트.
-   보기 전용(최고관리자가 아닌 직원 — 시안 X05-readonly) · 저장 중 · 끊을 수 없음(X05-cut-no) · 떠남(X05-leave)은 데모에서 닿지 않아 만들지 않았다(브리프).
+   끊을 수 없는 계정(X05-cut-no): **저장된** 사이트의 회사 선택지가 쓰는 계정(partnerUnlinkInfo().inUse)은 확인 창 대신 그 창을 연다 —
+   '전용 주문 사이트 관리로 가기' 는 같은 화면 아래 신청인 선택지 구역(그 계정을 쓰는 회사 줄의 '수정')으로.
+   가는 길은 leaveOrAsk 로 감싼다 — 사이트 작업본이 저장되지 않았으면 세션 전달을 쓰기 **전에** 떠남을 묻는다(util/leave-guard.js).
+   보기 전용(최고관리자가 아닌 직원 — 시안 X05-readonly) · 저장 중 · 작은 창 입력으로 떠남(X05-leave)은 데모에서 닿지 않거나 범위 밖이라 만들지 않았다.
    페이지 규약: mount(root, { nav }) → cleanup.
    ============================================================ */
 import { html, setHTML, on, qs, qsa } from "../dom.js";
@@ -31,11 +36,14 @@ import { pageTitle, tableGrid } from "../ui.js";
 import { setFocusClient, setFocusSection } from "../session.js";
 import {
   partnerIdOfHash, partnerView, partnerUnlinkInfo, partnerUnlink,
-  partnerContractRemove, partnerNoteRemove, todayYmd, STORAGE_FULL,
+  partnerContractRemove, partnerNoteRemove, todayYmd, STORAGE_FULL, partnerHasSite, PARTNER_ERR,
 } from "../data/partners.js";
 import {
   openLinkDialog, openUnlinkConfirm, openContractForm, openContractDeleteConfirm, openNoteForm, openNoteDeleteConfirm,
 } from "../util/partner-dialogs.js";
+import { openUnlinkBlocked } from "../util/partner-site-dialogs.js";
+import { mountPartnerSite } from "./admin-partner-site.js";
+import { leaveOrAsk } from "../util/leave-guard.js";
 
 const SAVE_FAIL = "저장하지 못했습니다. 브라우저 저장 공간이 부족합니다"; // 공용 저장 실패 문구(admin-b2c-channels 와 같은 글)
 const CHANGED = "그사이 목록이 변경되었습니다.";
@@ -228,28 +236,63 @@ export function mount(root, { nav } = {}) {
 
   const SLOTS = { acc: accBody, con: conBody, note: noteBody, read: readBody, route: routeBody };
 
+  /* ── 공통 구역 접기(사이트가 있는 기업만 · 시안 X-6 — 처음엔 요약 한 줄 · 펼치면 X-5 카드 그대로) ── */
+  const hasSite = partnerHasSite(pid);
+  const commonId = `ptn-common-${pid}`;
+  let commonOpen = false;
+  let site = null;
+  const foldText = () => {
+    const live = v.contracts.filter((c) => c.state === "active" || c.state === "soon").length;
+    return `딸린 거래처 계정 ${v.accounts.length}개 · 계약 ${live}건 진행 중 · 이 기업에만 다른 점 ${v.notes.length}줄`;
+  };
+  const foldBtnBody = () => html`${icon(commonOpen ? "chevron-up" : "chevron-down", { size: 16 })}${commonOpen ? "공통 구역 접기" : "공통 구역 펼치기"}`;
+  const commonCards = html`
+    <div class="ptn-pair">
+      <div data-slot="acc">${accBody()}</div>
+      <div data-slot="con">${conBody()}</div>
+    </div>
+    <div data-slot="note">${noteBody()}</div>
+    <div data-slot="read"></div>
+    <div data-slot="route"></div>`;
+
   function render() {
     setHTML(root, html`
       <div class="page-admin page-partner">
         <div class="admin-inner">
           ${pageTitle({ imgSrc: "./assets/company.png", title: v.name, desc: LEAD })}
-          <div class="ptn-sep">
-            <b class="ptn-sep__t">공통 구역</b>
-            <span class="ptn-sep__c">모든 제휴기업 화면에 같은 모양으로 있습니다</span>
-            <span class="ptn-sep__line" aria-hidden="true"></span>
-          </div>
-          <div class="ptn-pair">
-            <div data-slot="acc">${accBody()}</div>
-            <div data-slot="con">${conBody()}</div>
-          </div>
-          <div data-slot="note">${noteBody()}</div>
-          <div data-slot="read"></div>
-          <div data-slot="route"></div>
-          ${/* 기업별 구역 자리 — 요청서 X-6(전용 주문 사이트 관리) 시안이 오면 '기업별 구역' 나눔 줄과 함께 여기에 꽂는다 */ ""}
+          ${hasSite
+            ? html`
+              <div class="ptn-fold">
+                <b class="ptn-fold__t">공통 구역</b>
+                <span class="ptn-fold__sum" data-fold-sum>${foldText()}</span>
+                <span class="ptn-fill"></span>
+                <button type="button" class="ptn-fold__btn" data-fold aria-expanded="false" aria-controls="${commonId}">${foldBtnBody()}</button>
+              </div>
+              <div class="ptn-common" id="${commonId}" hidden>${commonCards}</div>
+              <div class="ptn-sep ptn-sep--site">
+                <b class="ptn-sep__t">기업별 구역</b>
+                <span class="ptn-sep__c">이 기업에만 있는 구역 · 저장이 공통 구역과 따로입니다</span>
+              </div>
+              <div data-site></div>`
+            : html`
+              <div class="ptn-sep">
+                <b class="ptn-sep__t">공통 구역</b>
+                <span class="ptn-sep__c">모든 제휴기업 화면에 같은 모양으로 있습니다</span>
+                <span class="ptn-sep__line" aria-hidden="true"></span>
+              </div>
+              ${commonCards}`}
         </div>
       </div>
     `);
     refresh(["read", "route"]);
+    if (hasSite) site = mountPartnerSite(qs(root, "[data-site]"), { pid, nav: go, toast });
+  }
+  function toggleCommon(btn) {
+    commonOpen = !commonOpen;
+    const box = qs(root, `#${commonId}`);
+    if (box) box.hidden = !commonOpen;
+    btn.setAttribute("aria-expanded", commonOpen ? "true" : "false");
+    setHTML(btn, foldBtnBody());
   }
   /** 카드 슬롯만 다시 그린다. 빈 슬롯(읽기 표 · ④)은 hidden — .admin-inner gap 을 한 번 더 먹지 않게(유령 간격). */
   function refresh(keys) {
@@ -263,6 +306,9 @@ export function mount(root, { nav } = {}) {
       setHTML(el, body || html``);
       el.hidden = !body;
     });
+    const sum = qs(root, "[data-fold-sum]");
+    if (sum) { const t = foldText(); if (sum.textContent !== t) sum.textContent = t; }
+    if (keys.includes("acc") && site) site.syncAccounts();
   }
   const ACC_SLOTS = ["acc", "read", "route"];
 
@@ -298,10 +344,19 @@ export function mount(root, { nav } = {}) {
       },
     });
   }
+  /** 끊을 수 없는 계정(X05-cut-no) — '전용 주문 사이트 관리로 가기' 는 신청인 선택지 구역의 그 계정을 쓰는 회사 줄로. */
+  function blocked(a) {
+    openUnlinkBlocked({
+      pid,
+      account: a,
+      onGo: () => { if (alive && site) site.focusGroup("people", { clientId: a.id }); },
+    });
+  }
   function askUnlink(id) {
     const a = v.accounts.find((x) => x.id === id);
     const info = partnerUnlinkInfo(pid, id);
     if (!a || !info.linked) { refresh(ACC_SLOTS); toast(CHANGED, "warn"); focusRow("unlink", id, -1, "link"); return; }
+    if (info.inUse) { blocked(a); return; }
     openUnlinkConfirm({
       partnerId: pid,
       account: a,
@@ -312,6 +367,7 @@ export function mount(root, { nav } = {}) {
         const res = partnerUnlink(pid, id);
         if (!res.ok) {
           if (res.error === STORAGE_FULL) { toast(SAVE_FAIL, "warn"); return; }
+          if (res.error === PARTNER_ERR.CLIENT_IN_USE) { blocked(a); return; } // 그사이 사이트가 이 계정을 쓰게 저장됐다(409 대역)
           refresh(ACC_SLOTS);
           focusRow("unlink", id, idx, "link");
           toast(CHANGED, "warn");
@@ -415,15 +471,18 @@ export function mount(root, { nav } = {}) {
       toast((a && a.lockWhy) || "열 수 없습니다.", "warn");
       return;
     }
-    if (action === "go-info") { setFocusClient("clients", id); go("#/admin"); }
-    else if (action === "go-price") { setFocusClient("pricing", id); go("#/admin/pricing"); }
-    else if (action === "go-orders") { setFocusClient("orders", id); go("#/admin/orders"); }
-    else if (action === "go-settle") {
-      setFocusClient("admin-settlement", id);
-      setFocusSection("admin-settlement", `period:${v.settlementYm}`);
-      go("#/admin/settlement");
-    } else if (action === "go-b2c") { setFocusSection("b2c", `route:${id}`); go("#/admin/b2c"); }
-    else if (action === "go-b2cch") go("#/admin/b2c-channels");
+    /* 세션 1회 전달은 떠남을 물은 **뒤**에 쓴다 — 사이트 작업본이 저장되지 않았는데 '계속 수정' 을 고르면 전달이 남아 다음 화면이 엉뚱하게 걸러진다 */
+    leaveOrAsk(() => {
+      if (action === "go-info") { setFocusClient("clients", id); go("#/admin"); }
+      else if (action === "go-price") { setFocusClient("pricing", id); go("#/admin/pricing"); }
+      else if (action === "go-orders") { setFocusClient("orders", id); go("#/admin/orders"); }
+      else if (action === "go-settle") {
+        setFocusClient("admin-settlement", id);
+        setFocusSection("admin-settlement", `period:${v.settlementYm}`);
+        go("#/admin/settlement");
+      } else if (action === "go-b2c") { setFocusSection("b2c", `route:${id}`); go("#/admin/b2c"); }
+      else if (action === "go-b2cch") go("#/admin/b2c-channels");
+    });
   }
 
   render();
@@ -442,14 +501,16 @@ export function mount(root, { nav } = {}) {
     else if (a === "note-edit" && id) openNote(id);
     else if (a === "note-del" && id) askNoteDelete(id);
   });
-  const offKey = on(root, "keydown", "button[data-action]", (e) => {
+  const offKey = on(root, "keydown", "button[data-action], [data-fold]", (e) => {
     /* 반복 Enter 버리기(머리 주석) — 떼었다 다시 누르면 그대로 눌린다. */
     if (e.repeat && e.key === "Enter") e.preventDefault();
   });
+  const offFold = on(root, "click", "[data-fold]", (e, t) => toggleCommon(t));
 
   return () => {
     alive = false;
-    offClick(); offKey();
+    offClick(); offKey(); offFold();
+    if (site) { site.destroy(); site = null; }
     toast.destroy();
     // 이 화면이 연 작은 창은 라우터가 화면 전환 때 closeAllModals() 로 닫는다
   };

@@ -20,6 +20,9 @@
      ⑫ 경고 일곱 가지 — 서는 예와 서지 않는 예(강원 · 대구 = 안 섬 · 전남만 = 섬 · 북구 · 고성군 · 완도 겹침 · 신안 가림 · 밀양농협 · 포털 22건 · 바구니)
      ⑬ 주소 미리 확인 6종 · 저장 전 작업본으로
      ⑭ 저장 전 확인 재료(금액 오름 · 내림 · 새 규칙)
+   주문 창의 지역 규칙 알림(시안 O-11 · data/region-alert.js — 엔진은 고치지 않는다):
+     ⑮ 알림 갈래 · '{곳}' 글 두 꼴 · 이력 글 · 확인 기록(regionAck) 판정 · 상자 세 줄 · 금액 구성 글(옛 위저드 글자 그대로) ·
+        다시 채움 판정 · B2C 자동 금액(서귀포 70,000 · 신안 50,000)
    ============================================================ */
 process.env.TZ = "Asia/Seoul";
 let failSet = false;
@@ -777,6 +780,202 @@ eq("⑭ 머리는 ruleLabel — 지역 표시명에 시·도를 넣어도 겹치
   "새 규칙 · 추가 배송비 · 강원 고성군 · 20,000원");
 eq("⑭ 새 추가 배송비 규칙 — 옛 금액 없음", RR.regionRuleConfirm(null, SUR).feeChange, { from: null, to: 10000, delta: null, dir: "new", pill: null });
 eq("⑭ 영향 — 그 주소만", cf1.impact.every((x) => x.address.includes("완도")), true);
+
+/* ── ⑮ 주문 창의 지역 규칙 알림(시안 O-11 · data/region-alert.js) ─────────────
+   규칙은 시드 사본을 직접 넘긴다(위 ⑤ · ⑩ 이 store 목록을 고쳐 두었다). 엔진은 고치지 않는다 — ① 황금값이 그대로 통과하는 것이 그 확인이다. */
+const RA = await import(R + "data/region-alert.js");
+const SR = SEEDM.seedRegionRules();
+const al = (address, product = "", status = "") => RA.regionAlertOf({ address, product, status, rules: SR });
+const A_BUSAN = "부산광역시 예시로 3 영락공원 장례식장 2분향실";
+const A_BUSAN2 = "부산광역시 예시로 99 원자력병원 장례식장";
+const A_MIL_NH = "경상남도 밀양시 예시로 5 밀양농협 장례식장";
+const A_MIL = "경상남도 밀양시 예시로 9 예시장례식장";
+const A_WANDO = "전라남도 완도군 예시로 2 예시장례식장";
+const A_SINAN = "전라남도 신안군 예시로 1";
+const A_SGP = "제주특별자치도 서귀포시 예시로 7 예시장례식장";
+const A_NAMWON = "전북특별자치도 남원시 예시로 4";
+const P3 = "3단화환(기본형)", PRICE = "쌀화환(10kg)";
+const pick = (a) => a && [a.kind, a.record, a.tone, a.ruleId, a.where, a.whereLog, a.allowText, a.allowed, a.caution, a.needsLog, a.logText];
+
+eq("⑮ 알림 없음 — 규칙 없는 주소 · 빈 주소 · 추가 배송비만(서귀포시)", [al("서울특별시 예시구 예시로 12", P3), al("", P3), al("   "), al(A_SGP, P3)], [null, null, null, null]);
+eq("⑮ 배송 불가(신안)", pick(al(A_SINAN, P3)), ["block", false, "block", "r1", "전남 신안", "전남 신안", "", null, true, true, "배송 불가(전남 신안)"]);
+eq("⑮ 배송 불가 — 상품과 무관한 지문 · 안내 문구는 규칙 글자 그대로(포털 꼬리 없음)", [al(A_SINAN, P3).key === al(A_SINAN, PRICE).key, al(A_SINAN).kind, al(A_SINAN).notice], [true, "block", "배송이 불가한 지역입니다."]);
+eq("⑮ 장소 규칙 — 시·도와 시군구 글자가 같으면 '{시·도} {장소}'", pick(al(A_BUSAN, P3)),
+  ["notAllowed", false, "notAllowed", "r16", "부산 영락공원", "부산 영락공원", "근조오브제", false, true, true, "상품 제한(부산 영락공원) · 3단화환(기본형) 허용 상품 아님"]);
+eq("⑮ 장소는 주소에 실제로 든 글자(규칙의 첫 값이 아니다)", [al(A_BUSAN2, P3).where, al(A_BUSAN2, P3).key === al(A_BUSAN, P3).key], ["부산 원자력병원", false]);
+eq("⑮ 상품 고르기 전(pre) · 허용 상품(근조오브제)", [pick(al(A_BUSAN)), al(A_BUSAN, "근조오브제(1단형)").kind, al(A_BUSAN, "근조오브제(1단형)").needsLog],
+  [["pre", false, "pre", "r16", "부산 영락공원", "부산 영락공원", "근조오브제", null, false, false, ""], "allowed", false]);
+eq("⑮ 밀양농협 — 장소 규칙이 이긴다 · '{시·도} {시군구} · {장소}' · 이력 글은 띄어쓰기", pick(al(A_MIL_NH, P3)),
+  ["allowed", false, "allowed", "r8", "경남 밀양 · 밀양농협", "경남 밀양 밀양농협", "3단화환 · 근조바구니 · 쌀화환", true, false, false, ""]);
+eq("⑮ 밀양 일반 — 지역 규칙(r21) · 허용 상품 아님", pick(al(A_MIL, P3)), ["notAllowed", false, "notAllowed", "r21", "경남 밀양", "경남 밀양", "쌀화환", false, true, true, "상품 제한(경남 밀양) · 3단화환(기본형) 허용 상품 아님"]);
+eq("⑮ 완도 — 상품 제한 알림만(추가 배송비는 알림에 없다) · 쌀화환은 허용", [al(A_WANDO, P3).where, al(A_WANDO, P3).ruleId, al(A_WANDO, P3).kind, al(A_WANDO, PRICE).kind], ["전남 완도", "r24", "notAllowed", "allowed"]);
+eq("⑮ 시군구 둘인 규칙 — 주소에 든 낱말(남원)", al(A_NAMWON, P3).where, "전북 남원");
+eq("⑮ 끈 규칙은 알림도 없다(r16 끔)", RA.regionAlertOf({ address: A_BUSAN, product: P3, rules: SR.map((r) => (r.id === "r16" ? { ...r, enabled: false } : r)) }), null);
+eq("⑮ 결과를 넘기면 다시 판정하지 않는다 · 지금 출처로도(인자 없이)", [RA.regionAlertOf({ address: A_SINAN, result: ENG.evaluateRules(SR, A_SINAN) }).kind,
+  (ENG.setRegionRuleSource(() => SR), RA.regionAlertOf({ address: A_MIL, product: P3 }).ruleId)], ["block", "r21"]);
+ENG.setRegionRuleSource(() => store.regionRules());
+eq("⑮ 배송완료 · 취소는 기록 상자(needsLog 없음)", [al(A_BUSAN, P3, "배송완료").tone, al(A_BUSAN, P3, "취소").record, al(A_BUSAN, P3, "배송완료").needsLog, al(A_SINAN, P3, "취소").tone, al(A_BUSAN, P3, "주문접수").record],
+  ["record", true, false, "record", false]);
+eq("⑮ 지문 — 같은 사실이면 같다(번지만 바뀜) · 상품이 바뀌면 다르다", [al(A_WANDO, P3).key === al("전라남도 완도군 예시로 88", P3).key, al(A_WANDO, P3).key === al(A_WANDO, "3단화환(고급형)").key], [true, false]);
+eq("⑮ 지문 — 시군구 글자가 둘인 규칙(r23 정읍 · 남원)은 '{곳}' 이 다르면 다르다 · 같은 곳이면 같다", [
+  al("전북특별자치도 정읍시 예시로 1", P3).ruleId === al(A_NAMWON, P3).ruleId,
+  al("전북특별자치도 정읍시 예시로 1", P3).key === al(A_NAMWON, P3).key,
+  al(A_NAMWON, P3).key === al("전북특별자치도 남원시 예시로 77", P3).key], [true, false, true]);
+eq("⑮ 지문 — 한 벌 꼴('{종류}:{규칙}@{이력용 곳}:{상품}' · 배송 불가는 상품 없음)", [al(A_SINAN, P3).key, al(A_MIL_NH, P3).key, al(A_BUSAN).key],
+  ["block:r1@전남 신안", "allowed:r8@경남 밀양 밀양농협:3단화환(기본형)", "pre:r16@부산 영락공원:"]);
+eq("⑮ '{곳}' 글 — 규칙 없음 · 장소 없는 규칙", [RA.regionPlaceOf(null, "x").where, RA.regionPlaceOf(SR[0], A_SINAN)], ["", { where: "전남 신안", whereLog: "전남 신안", sido: "전남", region: "신안", place: "" }]);
+
+// 이력 글 세 꼴(시안 d-hist-reg · d-hist-block · d-hist-save)
+eq("⑮ 이력 글", [RA.regionLogLabel(al(A_BUSAN, P3), "create"), RA.regionLogLabel(al(A_SINAN, P3), "create"), RA.regionLogLabel(al(A_WANDO, P3), "save"), RA.regionLogLabel(al(A_MIL_NH, P3), "create")],
+  ["지역 규칙 알림을 보고 등록 · 상품 제한(부산 영락공원) · 3단화환(기본형) 허용 상품 아님", "지역 규칙 알림을 보고 등록 · 배송 불가(전남 신안)",
+   "지역 규칙 알림을 보고 저장 · 상품 제한(전남 완도) · 3단화환(기본형) 허용 상품 아님", ""]);
+eq("⑮ 이력 글 — 장소 규칙의 이력 꼴에는 ' · ' 가 마디 구분에만(곳 안에는 없다)",
+  RA.regionLogLabel(RA.regionAlertOf({ address: A_MIL_NH, product: "근조오브제(1단형)", rules: SR }), "create"), "지역 규칙 알림을 보고 등록 · 상품 제한(경남 밀양 밀양농협) · 근조오브제(1단형) 허용 상품 아님");
+
+// 확인 기록(regionAck) · 이력 줄 판정
+const AT = "2026-12-03 09:00";
+const sv = (o) => RA.regionSaveOf({ at: AT, ...o });
+const busan = { address: A_BUSAN, product: P3, status: "접수대기" };
+const ackB = { at: "2026-12-01 10:00", how: "create", key: al(A_BUSAN, P3).key };
+eq("⑮ 등록 — 주의 알림이면 한 줄 + 확인 기록", sv({ mode: "create", next: busan }), { line: "지역 규칙 알림을 보고 등록 · 상품 제한(부산 영락공원) · 3단화환(기본형) 허용 상품 아님", ack: { at: AT, how: "create", key: ackB.key } });
+eq("⑮ 등록 — 허용 상품 · 추가 배송비만 · 규칙 없음은 줄 없음", [sv({ mode: "create", next: { address: A_MIL_NH, product: P3 } }), sv({ mode: "create", next: { address: A_SGP, product: P3 } })],
+  [{ line: "", ack: null }, { line: "", ack: null }]);
+eq("⑮ 저장 — 다른 칸만 수정(배송지 · 상품 그대로)은 줄 없음 · 기록 그대로", [sv({ stored: busan, next: { ...busan, ribbon: "x" } }), sv({ stored: { ...busan, regionAck: ackB }, next: busan })],
+  [{ line: "", ack: null }, { line: "", ack: ackB }]);
+const toWando = { ...busan, address: A_WANDO };
+eq("⑮ 저장 — 배송지를 바꿔 새로 걸림 → 한 줄 + 새 기록", sv({ stored: busan, next: toWando }),
+  { line: "지역 규칙 알림을 보고 저장 · 상품 제한(전남 완도) · 3단화환(기본형) 허용 상품 아님", ack: { at: AT, how: "save", key: al(A_WANDO, P3).key } });
+eq("⑮ 저장 — 같은 알림 안의 주소 수정(기록과 같은 지문)은 줄 없음", sv({ stored: { ...busan, regionAck: ackB }, next: { ...busan, address: A_BUSAN + " 3호실" } }), { line: "", ack: ackB });
+eq("⑮ 저장 — 기록 없는 주문(시드)의 주소 수정은 줄을 남긴다", sv({ stored: busan, next: { ...busan, address: A_BUSAN + " 3호실" } }).line !== "", true);
+eq("⑮ 저장 — 걸렸다 풀림(서울)은 줄 없음 · 기록을 비운다", sv({ stored: { ...busan, regionAck: ackB }, next: { ...busan, address: "서울특별시 예시구 예시로 12" } }), { line: "", ack: null });
+eq("⑮ 저장 — 허용 상품으로 바꿈 · 배송완료 주문은 줄 없음", [sv({ stored: busan, next: { ...busan, product: "근조오브제(1단형)" } }).line,
+  sv({ stored: { ...busan, status: "배송완료", regionAck: ackB }, next: { ...toWando, status: "배송완료" } })], ["", { line: "", ack: ackB }]);
+
+// 상자 글(세 줄)
+const txt3 = (v) => v && [v.tone, v.tag, v.icon, v.head, v.notice, v.status];
+eq("⑮ 상자 — 등록 창 · 허용 상품 아님", txt3(RA.regionAlertText({ alert: al(A_BUSAN, P3), mode: "create" })),
+  ["notAllowed", "허용 상품 아님", "alert-triangle", "상품 제한 규칙이 있는 곳입니다(부산 영락공원). 들일 수 있는 상품: 근조오브제. 고른 상품(3단화환(기본형))은 허용 상품이 아닙니다.",
+   "거래처에게 보이는 안내 · ‘이 장례식장은 근조오브제만 반입할 수 있습니다.’", "등록은 막지 않습니다. 이대로 등록하면 처리 이력에 한 줄이 남습니다."]);
+eq("⑮ 상자 — 등록 창 · 배송 불가 · 상품 고르기 전 · 허용 상품", [txt3(RA.regionAlertText({ alert: al(A_SINAN, P3) })),
+  txt3(RA.regionAlertText({ alert: al(A_BUSAN) })), txt3(RA.regionAlertText({ alert: al(A_MIL_NH, P3) }))],
+  [["block", "배송 불가", "x", "배송 불가 지역입니다(전남 신안). 거래처 포털에서는 이 주소로 주문할 수 없습니다.", "거래처에게 보이는 안내 · ‘배송이 불가한 지역입니다.’", "등록은 막지 않습니다. 이대로 등록하면 처리 이력에 한 줄이 남습니다."],
+   ["pre", "상품 고르기 전", "info", "상품 제한 규칙이 있는 곳입니다(부산 영락공원). 들일 수 있는 상품: 근조오브제.", "거래처에게 보이는 안내 · ‘이 장례식장은 근조오브제만 반입할 수 있습니다.’", ""],
+   ["allowed", "허용 상품", "check", "상품 제한 규칙이 있는 곳입니다(경남 밀양 · 밀양농협). 들일 수 있는 상품: 3단화환 · 근조바구니 · 쌀화환. 고른 상품은 허용 상품입니다.", "", ""]]);
+const dt = (stored, next, b2c = false) => RA.regionAlertText({ alert: al(next.address, next.product, next.status), mode: "detail", stored, next, b2c });
+eq("⑮ 상세 — 연 순간 · 기록 없음(B2B · B2C)", [dt(busan, busan).head, dt(busan, busan).status, dt(busan, busan, true).status],
+  ["상품 제한 규칙이 있는 곳입니다(부산 영락공원). 들일 수 있는 상품: 근조오브제. 이 주문의 상품(3단화환(기본형))은 허용 상품이 아닙니다.",
+   "알림 없이 접수된 주문입니다. 배송 전에 거래처와 확인해 주세요.", "알림 없이 접수된 주문입니다. 배송 전에 주문자와 확인해 주세요."]);
+eq("⑮ 상세 — 알림을 보고 등록 · 저장한 주문", [dt({ ...busan, regionAck: ackB }, { ...busan, regionAck: ackB }).status,
+  dt({ ...toWando, regionAck: { at: AT, how: "save", key: al(A_WANDO, P3).key } }, toWando).status], ["알림을 보고 등록한 주문입니다.", "알림을 보고 저장한 주문입니다."]);
+eq("⑮ 상세 — 이 창의 수정으로 새로 걸림 → '고른 상품' · '저장은 막지 않습니다'", [dt(busan, toWando).head.includes("고른 상품("), dt(busan, toWando).status],
+  [true, "저장은 막지 않습니다. 이대로 저장하면 처리 이력에 한 줄이 남습니다."]);
+eq("⑮ 상세 — 배송완료 · 취소는 기록 상자", [txt3(dt({ ...busan, status: "배송완료" }, { ...busan, status: "배송완료" })), dt({ ...busan, status: "취소" }, { ...busan, status: "취소" }).status],
+  [["record", "기록", "info", "상품 제한 규칙이 있는 곳입니다(부산 영락공원). 들일 수 있는 상품: 근조오브제. 이 주문의 상품(3단화환(기본형))은 허용 상품이 아닙니다.",
+    "거래처에게 보이는 안내 · ‘이 장례식장은 근조오브제만 반입할 수 있습니다.’", "배송완료 주문이라 기록으로만 보입니다."], "취소된 주문이라 기록으로만 보입니다."]);
+eq("⑮ 기록 상자 — 허용 상품 · 상품 고르기 전 주문도 둘째 줄(거래처에게 보이는 안내)을 둔다", [
+  txt3(dt({ address: A_BUSAN, product: "근조오브제(1단형)", status: "배송완료" }, { address: A_BUSAN, product: "근조오브제(1단형)", status: "배송완료" })),
+  txt3(dt({ address: A_BUSAN, product: "", status: "취소" }, { address: A_BUSAN, product: "", status: "취소" }))],
+  [["record", "기록", "info", "상품 제한 규칙이 있는 곳입니다(부산 영락공원). 들일 수 있는 상품: 근조오브제. 이 주문의 상품은 허용 상품입니다.",
+    "거래처에게 보이는 안내 · ‘이 장례식장은 근조오브제만 반입할 수 있습니다.’", "배송완료 주문이라 기록으로만 보입니다."],
+   ["record", "기록", "info", "상품 제한 규칙이 있는 곳입니다(부산 영락공원). 들일 수 있는 상품: 근조오브제.",
+    "거래처에게 보이는 안내 · ‘이 장례식장은 근조오브제만 반입할 수 있습니다.’", "취소된 주문이라 기록으로만 보입니다."]]);
+eq("⑮ 상자 — 허용 상품 상자에는 둘째 줄이 없다 · 상세의 상품 고르기 전 상자에는 있다(셋째 줄은 없다)", [
+  RA.regionAlertText({ alert: al(A_BUSAN, "근조오브제(1단형)") }).notice,
+  txt3(dt({ address: A_BUSAN, product: "", status: "접수대기" }, { address: A_BUSAN, product: "", status: "접수대기" })).slice(4)],
+  ["", ["거래처에게 보이는 안내 · ‘이 장례식장은 근조오브제만 반입할 수 있습니다.’", ""]]);
+eq("⑮ 상자 — 알림 없음 · 지문은 글이 바뀔 때만 다르다", [RA.regionAlertText({ alert: null }), RA.regionAlertText({ alert: al(A_WANDO, P3) }).key === RA.regionAlertText({ alert: al("전라남도 완도군 예시로 88", P3) }).key], [null, true]);
+
+// 금액 구성('단가 기준' 줄)
+const SUR0 = { fee: 0, region: "", ruleFee: 0, ruleRegion: "", excluded: false };
+const SURW = { fee: 10000, region: "완도군", ruleFee: 10000, ruleRegion: "완도군", excluded: false };
+const SURX = { fee: 0, region: "", ruleFee: 20000, ruleRegion: "서귀포시", excluded: true };
+const ab = (o) => { const b = RA.amountBasisOf(o); return [b.text, b.tone, b.sub, b.refill]; };
+/* 옛 위저드 cBasisOf(admin-orders · O-01) 글자 — 다시 채움(over)이 없는 갈래는 한 글자도 다르지 않아야 한다 */
+const oldBasis = ({ product, unit, isCon, fee, region, bad, amount }) => {
+  if (!product) return ["상품을 고르면 금액을 자동으로 채웁니다", ""];
+  const auto = unit + fee;
+  const comp = `${isCon ? "계약단가" : "기준단가"} ${ENG.wonText(unit)}${fee ? ` + 추가 배송비 ${ENG.wonText(fee)}(${region})` : ""}`;
+  if (bad === "bad") return ["숫자만 입력할 수 있습니다. 금액에 쓸 수 없는 글자가 있습니다", "bad", `자동 금액 ${ENG.wonText(auto)}`];
+  if (bad === "empty") return ["주문금액이 비어 있습니다", "bad", `자동 금액 ${ENG.wonText(auto)} = ${comp}`];
+  if (bad === "over") return ["주문금액은 1,000만원까지 입력할 수 있습니다", "bad"];
+  if (amount !== auto) return [`직접 입력한 금액이라 자동 금액(${ENG.wonText(auto)})과 다름`, "warn", `자동 금액 = ${comp}`];
+  return [`${comp} 적용${isCon ? "" : " · 계약단가 미등록"}`, ""];
+};
+[[{ product: "" }], [{ product: P3, unit: 50000, isCon: false, fee: 0, amount: 50000 }], [{ product: P3, unit: 45000, isCon: true, fee: 10000, region: "완도군", amount: 55000 }],
+ [{ product: P3, unit: 50000, isCon: false, fee: 10000, region: "완도군", amount: 0 }], ...["bad", "empty", "over"].map((bad) => [{ product: P3, unit: 50000, isCon: false, fee: 20000, region: "서귀포시", amount: 1, bad }])]
+  .forEach(([o], i) => {
+    const b = RA.amountBasisOf({ kind: "B2B", product: o.product, unit: o.unit, isContract: o.isCon, sur: o.fee ? { fee: o.fee, region: o.region, ruleFee: o.fee, ruleRegion: o.region, excluded: false } : SUR0, amount: o.amount, bad: o.bad || "" });
+    const want = oldBasis({ ...o, fee: o.fee || 0 });
+    eq(`⑮ 단가 기준 — 옛 위저드 글자 그대로 ${i}`, [b.text, b.tone, ...(want.length > 2 ? [b.sub] : [])], want);
+  });
+eq("⑮ 단가 기준 — B2B 더하지 않음(호박 면 문장)", ab({ kind: "B2B", product: P3, unit: 45000, isContract: true, sur: SURX, amount: 45000 }),
+  ["계약단가 45,000원 적용. 이 거래처는 추가 배송비를 주문 금액에 더하지 않습니다(서귀포시 20,000원).", "note", "", null]);
+eq("⑮ 단가 기준 — B2B 더하지 않음 · 기준단가", ab({ kind: "B2B", product: P3, unit: 50000, sur: { ...SURX, ruleFee: 10000, ruleRegion: "완도군" }, amount: 50000 })[0],
+  "기준단가 50,000원 적용 · 계약단가 미등록. 이 거래처는 추가 배송비를 주문 금액에 더하지 않습니다(완도군 10,000원).");
+eq("⑮ 단가 기준 — B2C(정가 · ' 적용' 꼬리 없음)", [ab({ kind: "B2C", product: P3, unit: 50000, sur: { fee: 20000, region: "서귀포시", ruleFee: 20000, ruleRegion: "서귀포시", excluded: false }, amount: 70000 })[0],
+  ab({ kind: "B2C", product: P3, unit: 50000, sur: SUR0, amount: 50000 })[0], ab({ kind: "B2C", product: "", unit: 0, amount: 0 })[0],
+  ab({ kind: "B2C", product: P3, unit: 50000, sur: SURW, amount: 0 })[0]],
+  ["정가 50,000원 + 추가 배송비 20,000원(서귀포시)", "정가 50,000원", "상품을 고르면 금액을 자동으로 채웁니다", "직접 입력한 금액이라 자동 금액(60,000원)과 다름"]);
+eq("⑮ 단가 기준 — 등록 창 다시 채움(구성 글이 먼저 · 아래 줄 '직접 입력한')", ab({ kind: "B2B", product: P3, unit: 50000, sur: SURW, amount: 60000, over: { from: 0, to: 60000, cause: "배송지" } }),
+  ["기준단가 50,000원 + 추가 배송비 10,000원(완도군) 적용 · 계약단가 미등록", "", "", { text: "배송지가 변경되어 금액을 다시 채웠습니다(직접 입력한 0원 → 60,000원)", restore: "직접 입력한 0원으로 되돌리기" }]);
+eq("⑮ 단가 기준 — 등록 창 처음 상품 고름 문장", ab({ kind: "B2B", product: P3, unit: 50000, sur: SUR0, amount: 50000, over: { from: 30000, to: 50000, cause: "상품선택" } })[3].text,
+  "상품을 골라 금액을 채웠습니다(직접 입력한 30,000원 → 50,000원)");
+eq("⑮ 단가 기준 — 상세 다시 채움('직접 입력한' 없음)", ab({ kind: "B2B", mode: "detail", product: P3, unit: 80000, sur: SURW, amount: 90000, over: { from: 80000, to: 90000, cause: "배송지" } })[3],
+  { text: "배송지가 변경되어 금액을 다시 채웠습니다(80,000원 → 90,000원)", restore: "80,000원으로 되돌리기" });
+eq("⑮ 단가 기준 — 상세 · 켜기 전 접수(단가 + 그 주소의 규칙 배송비)", ab({ kind: "B2B", mode: "detail", product: P3, unit: 45000, isContract: true, sur: SURX, amount: 65000 }),
+  ["계약단가 45,000원 + 추가 배송비 20,000원(서귀포시) 적용. ‘더하지 않음’을 켜기 전에 접수된 금액이라 그대로입니다. 상품 · 배송지를 변경하면 단가만 다시 채웁니다.", "note", "", null]);
+eq("⑮ 단가 기준 — 상세 · 접수된 금액이 다름 / 직원이 손댐", [ab({ kind: "B2B", mode: "detail", product: P3, unit: 50000, sur: SUR0, amount: 80000 }).slice(0, 3),
+  ab({ kind: "B2B", mode: "detail", product: P3, unit: 50000, sur: SUR0, amount: 80000, touched: true })[0]],
+  [["접수된 금액이 자동 금액(50,000원)과 다름", "", "자동 금액 = 기준단가 50,000원"], "직접 입력한 금액이라 자동 금액(50,000원)과 다름"]);
+eq("⑮ 단가 기준 — 상세 · 직원이 손대면 호박 글자(warn) · 연 그대로는 보통 글자", [
+  ab({ kind: "B2B", mode: "detail", product: P3, unit: 50000, sur: SUR0, amount: 80000, touched: true })[1],
+  ab({ kind: "B2C", mode: "detail", product: P3, unit: 50000, sur: SURW, amount: 50000 })[1],
+  ab({ kind: "B2C", mode: "detail", product: P3, unit: 50000, sur: SURW, amount: 50000, touched: true })[1]], ["warn", "", "warn"]);
+eq("⑮ 단가 기준 — 상세 · 잠김(정본 이유 끝 마침표가 겹치지 않는다)", [
+  ab({ kind: "B2B", mode: "detail", product: P3, unit: 50000, sur: SURW, amount: 50000, lock: { reason: "9월은 동의를 마친 달입니다. 금액 조정은 동의 뒤 수정계산서로 합니다", fee: 10000, region: "완도군" } })[0],
+  ab({ kind: "B2B", mode: "detail", product: P3, unit: 50000, sur: SURW, amount: 50000, lock: { reason: "끝이 마침표입니다.", fee: 10000, region: "완도군" } })[0]],
+  ["9월은 동의를 마친 달입니다. 금액 조정은 동의 뒤 수정계산서로 합니다. 변경한 배송지의 추가 배송비 10,000원(완도군)은 금액에 더하지 않았습니다.",
+   "끝이 마침표입니다. 변경한 배송지의 추가 배송비 10,000원(완도군)은 금액에 더하지 않았습니다."]);
+eq("⑮ 단가 기준 — 상세 · 잠김 · 배송비가 줄거나 없어진 곳으로 옮김(fee 0)", ab({ kind: "B2B", mode: "detail", product: P3, unit: 60000, sur: SUR0, amount: 70000,
+  lock: { reason: "9월은 동의를 마친 달입니다. 금액 조정은 동의 뒤 수정계산서로 합니다", fee: 0, region: "" } }).slice(0, 2),
+  ["9월은 동의를 마친 달입니다. 금액 조정은 동의 뒤 수정계산서로 합니다. 배송지를 변경했지만 금액은 그대로입니다.", "note"]);
+
+// 다시 채움 판정
+eq("⑮ 다시 채움 — 등록 창은 더하는 값(fee) · 상세는 규칙 배송비(ruleFee · ruleRegion)", [RA.surchargeChanged(SUR0, SURW), RA.surchargeChanged(SUR0, SURX), RA.surchargeChanged(SUR0, SURX, "detail"),
+  RA.surchargeChanged(SURW, { ...SURW }, "detail"), RA.surchargeChanged(SURW, { ...SURW, ruleRegion: "제주시" }, "detail")], [true, false, true, false, true]);
+eq("⑮ 다시 채움 — 등록 창(옛 cRefill 그대로)", [
+  RA.regionRefillOf({ mode: "create", cur: 50000, to: 60000, prevAuto: 50000, over: null, cause: "배송지" }),           // 자동 금액 그대로였음 → 표시 없음
+  RA.regionRefillOf({ mode: "create", cur: 0, to: 60000, prevAuto: 50000, over: null, cause: "배송지" }),               // 직원이 0원으로 고쳐 둠 → 표시
+  RA.regionRefillOf({ mode: "create", cur: 60000, to: 50000, prevAuto: 60000, over: { from: 0, to: 60000, cause: "배송지" }, cause: "배송지" }), // 처음 값을 이어 감
+  RA.regionRefillOf({ mode: "create", cur: 30000, to: 50000, prevAuto: 0, over: null, cause: "상품", hadProduct: false })],
+  [{ amount: 60000, over: null }, { amount: 60000, over: { from: 0, to: 60000, cause: "배송지" } }, { amount: 50000, over: { from: 0, to: 50000, cause: "배송지" } },
+   { amount: 50000, over: { from: 30000, to: 50000, cause: "상품선택" } }]);
+eq("⑮ 다시 채움 — 상세(저장된 금액이라도 표시 · 처음 값을 이어 감 · 같으면 없음)", [
+  RA.regionRefillOf({ mode: "detail", cur: 80000, to: 90000, cause: "배송지" }),
+  RA.regionRefillOf({ mode: "detail", cur: 90000, to: 100000, over: { from: 80000, to: 90000, cause: "배송지" }, cause: "상품" }),
+  RA.regionRefillOf({ mode: "detail", cur: 90000, to: 80000, over: { from: 80000, to: 90000, cause: "배송지" }, cause: "배송지" })],
+  [{ amount: 90000, over: { from: 80000, to: 90000, cause: "배송지" } }, { amount: 100000, over: { from: 80000, to: 100000, cause: "상품" } }, { amount: 80000, over: null }]);
+eq("⑮ 상세 '단가 기준' 줄이 서는가", [RA.detailBasisShown({}), RA.detailBasisShown({ alert: al(A_BUSAN, P3) }), RA.detailBasisShown({ sur: SURX }), RA.detailBasisShown({ sur: SUR0, over: { from: 1, to: 2 } }),
+  RA.detailBasisShown({ lock: { reason: "잠김", fee: 10000 } }), RA.detailBasisShown({ sur: SUR0, lock: { reason: "잠김", fee: 0 } }), RA.detailBasisShown({ sur: SUR0, lock: null })],
+  [false, true, true, true, true, true, false]);
+// 상세 · '더하지 않음' 거래처의 배송지 변경 — 켜기 전에 접수된 금액(단가 + 바꾸기 전 주소의 규칙 배송비)일 때만 단가로 다시 채운다
+const SURXW = { fee: 0, region: "", ruleFee: 10000, ruleRegion: "완도군", excluded: true };
+// (surchargeOf 의 excluded 는 규칙 배송비가 있는 주소에서만 true — 규칙 밖 주소는 SUR0 꼴이다)
+eq("⑮ 다시 채움 — 상세 · 더하지 않음 거래처의 배송지 변경", [
+  RA.addressRefillAllowed({ prevSur: SURX, nextSur: SUR0, amount: 65000, unit: 45000 }),    // 켜기 전 접수(45,000 + 서귀포 20,000) → 규칙 밖 → 단가로
+  RA.addressRefillAllowed({ prevSur: SURX, nextSur: SURXW, amount: 65000, unit: 45000 }),   // 켜기 전 접수 → 다른 배송비 지역 → 단가로
+  RA.addressRefillAllowed({ prevSur: SUR0, nextSur: SURXW, amount: 80000, unit: 50000 }),   // 거래 조건으로 정한 금액(규칙 밖 → 완도) → 그대로
+  RA.addressRefillAllowed({ prevSur: SURXW, nextSur: SUR0, amount: 80000, unit: 50000 }),   // 거래 조건으로 정한 금액(완도 → 규칙 밖) → 그대로
+  RA.addressRefillAllowed({ prevSur: SURX, nextSur: SURXW, amount: 45000, unit: 45000 }),   // 단가 그대로 → 그대로(채워도 같다)
+  RA.addressRefillAllowed({ prevSur: SUR0, nextSur: SURW, amount: 80000, unit: 50000 }),    // 더하는 거래처는 늘 다시 채운다
+  RA.addressRefillAllowed({})], [true, true, false, false, false, true, true]);
+
+// B2C 자동 금액 = 정가 + 추가 배송비(store.autoAmount(null, …) — 시드 규칙으로)
+ENG.setRegionRuleSource(() => SR);
+eq("⑮ B2C 자동 금액 — 서귀포 70,000 · 신안 50,000(배송 불가는 추가 배송비를 보지 않는다) · 서울 50,000",
+  [store.autoAmount(null, P3, A_SGP), store.autoAmount(null, P3, A_SINAN), store.autoAmount(null, P3, "서울특별시 예시구 예시로 12")], [70000, 50000, 50000]);
+ENG.setRegionRuleSource(() => store.regionRules());
+eq("⑮ 엔진은 그대로 — 알림 모듈이 판정 결과를 바꾸지 않는다", OLD5(ENG.evaluateRules(SR, A_WANDO)), { blocked: false, notice: "완도 지역은 쌀화환만 반입할 수 있습니다.", fee: 10000, region: "완도군", allowOnly: ["쌀화환"] });
 
 /* ── 결과 ───────────────────────────────────────────────── */
 console.log(`test-region-rules: ${pass} 통과 · ${fail} 실패`);

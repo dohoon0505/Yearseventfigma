@@ -12,6 +12,9 @@
    표기·필터 카드·표 셀·모달 구역/레일/사진·담당자 지정은 거래처 주문관리와
    100% 공유한다 → js/util/order-screen.js (짝 CSS 는 components.css 의 .ord-*).
    여기 남은 것은 전부 B2C 도메인이다 — filtered()·columns·모달 본문·저장 규칙.
+   - 지역 규칙(시안 O-11 · 2026-12-03): 등록 2단계 · 상세의 배송지 줄 다음 알림 칸 · 주문정보 카드 끝 '단가 기준' 줄 · 금액 = 정가 +
+     추가 배송비(상품 · 배송지를 바꾸면 다시 채움 · 덮은 값 되돌리기) · 주의 알림을 보고 등록 · 저장하면 처리 이력 한 줄과 regionAck.
+     막지 않는다(필수 · 푸터 글 그대로). 판정 · 글은 data/region-alert.js, 조각은 util/region-alert-ui.js.
    데이터는 data/b2c-mock.js(세션 유지). 페이지 규약: mount(root, { nav }) → cleanup.
    ============================================================ */
 import { html, setHTML, on, qs, qsa } from "../dom.js";
@@ -36,7 +39,7 @@ import {
 } from "../util/order-screen.js";
 import {
   staffOptions, B2C_PAY_STATES, B2C_STATUSES, B2C_PRODUCTS,
-  productPrice, b2cList, b2cUpsert, b2cRemove, b2cSetStatus, b2cCancel,
+  b2cList, b2cUpsert, b2cRemove, b2cSetStatus, b2cCancel,
   b2cSetManager, b2cNewId, b2cNextOrderNo,
 } from "../data/b2c-mock.js";
 /* 주문경로는 'B2C 유입설정' 의 목록이다(시안 X-4 · 명세 5.6a) — 주문은 번호(channelId)를 갖고 화면은 번호로 지금 이름을 찾는다.
@@ -46,6 +49,12 @@ import { b2cChannelList, b2cChannelById, b2cChannelName } from "../data/b2c-chan
 import { takeFocusSection } from "../session.js";
 /* 취소 수수료 규칙(B2B·B2C 공통 · import 0 — 쓰기 함수가 같은 함수로 한 번 더 막는다). */
 import { cancelFeeError, orderFeeError } from "../data/order-rules.js";
+/* 지역 규칙 알림 · 금액 구성('단가 기준') · 다시 채움 · 처리 이력(시안 O-11 · 운영자 답 R3 ② · R4 ①) — 판정 · 글은 data/region-alert.js
+   하나(세 주문 창 공용)이고 이 화면은 그 결과를 그리기만 한다. B2C 금액 = 정가 + 추가 배송비(store.autoAmount(null, …) — B2C 에는
+   '더하지 않음' 거래처가 없다). 관리자 창은 배송 불가 · 상품 제한에 걸려도 **막지 않고 알린다** — 필수 · 막는 이유 · 푸터 글에 넣지 않는다. */
+import { store } from "../store.js";
+import { regionAlertOf, regionAlertText, regionSaveOf, amountBasisOf, surchargeChanged, regionRefillOf, detailBasisShown } from "../data/region-alert.js";
+import { putIfChanged, regionAlertSlot, syncRegionAlert, amountBasisBody } from "../util/region-alert-ui.js";
 
 /* 표기·상태배지·필터 마크업은 거래처 주문관리와 100% 공유 — util/order-screen.js */
 const TABS = tabDefs(B2C_STATUSES);
@@ -269,6 +278,46 @@ export function mount(root, { nav }) {
   ];
   const DIRTY_KEYS = [...ORDER_FIELDS, ...DELIVER_FIELDS].map((d) => d.k).concat(["receiver", "memo", "image"]);
 
+  /* ── 지역 규칙 알림 · '단가 기준' 줄(시안 O-11 — 등록 2단계 · 상세 공용 조각) ──
+     알림 칸은 **배송지 줄 바로 다음 형제**다 — 공유 renderFields(B2B 상세도 쓴다)를 고치지 않고 서술자를 배송지 앞뒤로 나눠 그리고
+     사이에 칸을 끼운다(배송일시 · 배송지는 둘 다 단독 줄이라 나눠 그려도 받는분|연락처 짝은 그대로다).
+     '단가 기준' 줄은 주문정보 카드의 **마지막 줄**(주문금액 줄 다음)이다 — 상세에서 칸이 비면 줄 높이 0 이고 바로 위 줄의 아래 선도
+     걷혀(components.css 'O-11') 규칙에 걸리지 않는 주문은 예전과 한 픽셀도 다르지 않다. 두 칸 모두 live 칸이라 늘 두고 안쪽만 바꾼다
+     (글이 바뀔 때만 — syncRegionAlert 의 data-k · putIfChanged). */
+  const surOf = (addr) => store.surchargeOf(null, addr);              // B2C 는 거래처가 없다 → 규칙 그대로(더하지 않음 갈래 없음)
+  const unitOf = (product) => (product ? store.appliedPrice(null, product) : 0); // 정가(b2c-mock productPrice 와 같은 수)
+  const autoOf = (product, addr) => store.autoAmount(null, product, addr);        // 정가 + 추가 배송비 · 상품이 없으면 0
+  const ADDR_AT = DELIVER_FIELDS.findIndex((d) => d.k === "address") + 1;
+  const deliverBody = (o, slotId, view) =>
+    html`${renderFields(DELIVER_FIELDS.slice(0, ADDR_AT), o)}${regionAlertSlot(slotId, view, "row")}${renderFields(DELIVER_FIELDS.slice(ADDR_AT), o)}`;
+  /* 라벨은 묶을 컨트롤이 없어 span(규격 — 다이얼로그 라벨 줄). 칸 안에 공백 글자를 두지 않는다(:empty 가 맞도록). */
+  const basisRow = (id, body) =>
+    html`<div class="ord-row ord-row--full ord-basisrow"><span class="ord-k">단가 기준</span><div class="ord-basis" id="${id}" data-slot="basis" role="status" aria-live="polite">${body}</div></div>`;
+  /** 처리 이력 시각 — "YYYY-MM-DD HH:mm"(order-history 와 같은 꼴). 한 쓰기에서 남기는 줄들이 같은 분을 갖게 한 번 재서 넘긴다. */
+  const nowStamp = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  };
+  /* 반복 keydown 의 Enter 를 버린다 — '되돌리기' 는 누르면 사라지고 초점이 금액 칸으로 간다(꾹 누른 한 번이 다른 것을 누르지 않게). */
+  const dropRepeatEnter = (e) => { if (e.repeat && e.key === "Enter") e.preventDefault(); };
+
+  /* 상세 창 — 다시 채운 금액 { from, to, cause }(되돌리기 · 금액 칸을 손대면 걷는다) · 이 창에서 금액 칸을 손댔는가. */
+  let dOver = null;
+  let dTouched = false;
+  const dStored = () => (editing && findOrder(editing.id)) || baseline;
+  const dAlert = () => regionAlertOf({ address: editing.address, product: editing.product, status: editing.status });
+  const dAlertView = () => regionAlertText({ alert: dAlert(), mode: "detail", stored: dStored(), next: editing, b2c: true });
+  /** 상세 '단가 기준' 칸 안쪽 — 말할 것이 있을 때만(지역 규칙에 걸린 주소 · 이 창에서 다시 채움). 아니면 빈 칸(줄 높이 0). */
+  function dBasisBody() {
+    const alert = dAlert();
+    const sur = surOf(editing.address);
+    if (!detailBasisShown({ alert, sur, over: dOver })) return html``;
+    return amountBasisBody(amountBasisOf({
+      kind: "B2C", mode: "detail", product: editing.product, unit: unitOf(editing.product), sur,
+      amount: Number(editing.amount) || 0, over: dOver, touched: dTouched,
+    }), "amt-restore");
+  }
+
   /* 배송완료로 넘어가려면 사진과 인수자가 있어야 한다(기존 자동전환 규칙과 같은 판정) */
   const canComplete = () => !!editing?.image && !!String(editing?.receiver || "").trim();
   const dirtyCount = () =>
@@ -296,8 +345,8 @@ export function mount(root, { nav }) {
           <div class="ord-pane">
             <div class="ord-cols">
               <div class="ord-colL">
-                ${card({ title: "주문정보", cap: "고객 접수 내용", body: renderFields(ORDER_FIELDS, editing) })}
-                ${card({ title: "발주정보", cap: "화원 전달 내용", body: renderFields(DELIVER_FIELDS, editing) })}
+                ${card({ title: "주문정보", cap: "고객 접수 내용", body: html`${renderFields(ORDER_FIELDS, editing)}${basisRow("b2c-basis", dBasisBody())}` })}
+                ${card({ title: "발주정보", cap: "화원 전달 내용", body: deliverBody(editing, "b2c-ralert", dAlertView()) })}
               </div>
               <div class="ord-colR">
                 <section class="ord-card" data-slot="sum">${summaryBodyV2({ order: editing, rows: summaryRows() })}</section>
@@ -353,6 +402,47 @@ export function mount(root, { nav }) {
     const btn = qs(p, "[data-action='save']");
     if (btn) { btn.disabled = !n || !!feeLow; btn.textContent = n ? "변경사항 저장" : "저장"; }
     linkAmtWhy(!!feeLow);
+    syncRegion();
+  }
+  /* 지역 규칙 알림 칸 · '단가 기준' 칸을 제자리에서 고친다 — 글이 바뀔 때만 쓴다(카드는 다시 그리지 않는다 · 배송지 칸의 커서 · 한글 조합 보호).
+     syncDirty 끝(입력마다 · 저장 · 취소 뒤)과 스테퍼 뒤(배송완료면 회색 '기록')에서 부른다. */
+  function syncRegion() {
+    const p = panelOf(); if (!p || !editing) return;
+    syncRegionAlert(qs(p, "#b2c-ralert"), dAlertView());
+    const b = qs(p, "#b2c-basis");
+    if (b) putIfChanged(b, dBasisBody());
+  }
+  /** 상세: 상품 · 배송지가 바뀌어 금액을 다시 채운다(정가 + 추가 배송비 — 등록 창과 같은 자동 금액). 취소 주문은 채우지 않는다
+   *  (취소한 주문의 금액은 정산 · 수수료 판정에만 남는다). 금액이 실제로 달라질 때만 칸을 고치고, 덮인 값은 dOver(처음 덮이기 전 값을 이어 간다). */
+  function dRefill(cause) {
+    if (!editing || editing.status === "취소" || !editing.product) return;
+    const to = autoOf(editing.product, editing.address);
+    if (!(to > 0)) return;
+    const cur = Number(editing.amount) || 0;
+    const r = regionRefillOf({ mode: "detail", cur, to, over: dOver, cause });
+    dOver = r.over;
+    if (cur !== r.amount) {
+      editing.amount = r.amount;
+      const p = panelOf();
+      const amt = p && qs(p, "[data-f='amount']");
+      if (amt) settleWonInput(amt, r.amount); // DOM 직접 — 재렌더하면 커서가 날아간다
+    }
+  }
+  /** 배송지를 바꿨다 — 다시 채울지는 직전 글자가 아니라 **저장된 주소**의 규칙 배송비와 견준다(B2B 상세 dAddressRefill 과 같은 규칙).
+   *  한 글자씩 고치면 중간 글자가 규칙 밖이 되어, 직전 글자와만 견주면 저장된 주소로 돌아와도 저장된 금액이 덮였다.
+   *  저장본과 같은 범위로 돌아오면: 상품도 그대로면 덮이기 전 금액으로 되돌리고 표시를 걷는다 · 상품을 바꿨으면 그 자동 금액으로. */
+  function dAddressRefill(prevSur, nextSur) {
+    if (!surchargeChanged(prevSur, nextSur, "detail")) return false;
+    const st = findOrder(editing.id);
+    if (!st || surchargeChanged(surOf(st.address), nextSur, "detail")) { dRefill("배송지"); return true; }
+    if (editing.status === "취소" || !dOver) return false;
+    if (editing.product !== st.product) { dRefill("배송지"); return true; }
+    editing.amount = Number(dOver.from) || 0;
+    dOver = null;
+    const p = panelOf();
+    const amt = p && qs(p, "[data-f='amount']");
+    if (amt) settleWonInput(amt, editing.amount);
+    return true;
   }
   /* 금액 < 수수료로 막혔으면 그 이유(저장 줄)를 금액 칸에 잇는다 — B2B 상세와 같은 수법(util/dialog.js linkReason · 저장 줄은 live 가
      아니다). focusout 이 칸을 다시 쓰며 aria-invalid 를 끄므로(settleWonInput) 거기서도 다시 잇는다. */
@@ -371,6 +461,9 @@ export function mount(root, { nav }) {
      ─────────────────────────────────────────────────────── */
   let createModal = null;   // ← 상세 모달의 activeModal 과 **별개 핸들**
   let cDraft = null;
+  /* 등록 창 — 직원이 입력한 금액을 상품 · 배송지 변경이 덮었을 때 { from, to, cause }(B2B 등록 창과 같은 규칙 · data/region-alert regionRefillOf).
+     '단가 기준' 줄이 그 사실과 '직접 입력한 X원으로 되돌리기' 를 보인다. 금액 칸을 손대면 걷는다. */
+  let cOver = null;
   const cDds = [];
   const cDestroy = () => { cDds.forEach((d) => d.destroy()); cDds.length = 0; };
 
@@ -383,9 +476,36 @@ export function mount(root, { nav }) {
   /* 2단계 '주문자 · 결제' 카드 캡션 — 그 카드의 `ordnew-paycard` 는 칠하는 규칙이 없는 고리다(글자만 고칠 자리를 찾는다). */
   const payCap = () => [chanName(), cDraft.payStatus].filter(Boolean).join(" · ") || "경로 미선택";
 
+  /* ── 등록 2단계의 지역 규칙 알림 · '단가 기준' 줄(시안 O-11) ── 등록 창은 한 번에 하나라 id 가 겹치지 않는다(openCreate 가드). */
+  const cAlertView = () => regionAlertText({ alert: regionAlertOf({ address: cDraft.address, product: cDraft.product }), mode: "create" });
+  const cBasisBody = () => amountBasisBody(amountBasisOf({
+    kind: "B2C", mode: "create", product: cDraft.product, unit: unitOf(cDraft.product), sur: surOf(cDraft.address),
+    amount: Number(cDraft.amount) || 0, over: cOver,
+  }), "camt-restore");
+  /** 알림 칸 · '단가 기준' 칸 · 레일 금액을 제자리에서 고친다(스텝을 다시 그리지 않는다). */
+  function cSyncRegion() {
+    const p = createModal && createModal.panel;
+    if (!p || !cDraft) return;
+    syncRegionAlert(qs(p, "#cb2c-ralert"), cAlertView());
+    const b = qs(p, "#cb2c-basis");
+    if (b) putIfChanged(b, cBasisBody());
+  }
+  /** 상품 · 배송지가 바뀌어 금액을 다시 채운다 — `prev` = 바꾸기 전 { product, address }(cDraft 는 이미 새 값). 직원이 고쳐 둔 금액을 덮으면 cOver
+   *  (B2B 등록 창 cRefill 과 같은 판정 — regionRefillOf 'create'). 칸 글자도 고친다. */
+  function cRefill(prev, cause) {
+    const to = autoOf(cDraft.product, cDraft.address);
+    const prevAuto = prev.product ? autoOf(prev.product, prev.address) : 0;
+    const r = regionRefillOf({ mode: "create", cur: Number(cDraft.amount) || 0, to, prevAuto, over: cOver, cause, hadProduct: !!prev.product });
+    cDraft.amount = r.amount; cOver = r.over;
+    const p = createModal && createModal.panel;
+    const amt = p && qs(p, "input[data-f='amount']");
+    if (amt) settleWonInput(amt, r.amount); // DOM 직접 — 재렌더하면 커서가 날아간다
+  }
+
   function openCreate() {
     if (createModal) return;   /* 두 번 눌러 등록 모달이 겹쳐 열리지 않게 */
     cDraft = draftOrder();
+    cOver = null;
 
     /* 주문 담당자 — 내부 직원은 5명뿐이다. 작은 '선택' 버튼으로 다이얼로그를 열 이유가
        없어 칩으로 펼친다(B2B 등록 모달과 같은 마크업 · `.ordnew-mgr`).
@@ -447,10 +567,11 @@ export function mount(root, { nav }) {
     /* ── step2: 주문 내용 — 상세 모달과 **같은 서술자 배열**을 읽는다 ── */
     /* 캡션 문자열은 여기 한 곳 — 1단계에서 경로·결제를 고르면 bindCreateDelegates 가 같은 함수로 글자만 고친다
        (예전엔 1단계만 다시 그려 이 캡션이 등록 창을 연 순간의 '경로 미선택' 으로 남아 있었다 — 실측). */
+    /* O-11: 주문금액 줄 다음 '단가 기준' 줄(늘 — 상품을 고르기 전에는 '상품을 고르면 …') · 배송지 줄 다음 지역 규칙 알림 칸. */
     const step2Body = () => html`
       ${card({ title: "주문자 · 결제", cap: payCap(), cls: "ordnew-paycard",
-               body: renderFields(ORDER_FIELDS, cDraft) })}
-      ${card({ title: "발주정보", cap: "화원 전달 내용", body: renderFields(DELIVER_FIELDS, cDraft) })}`;
+               body: html`${renderFields(ORDER_FIELDS, cDraft)}${basisRow("cb2c-basis", cBasisBody())}` })}
+      ${card({ title: "발주정보", cap: "화원 전달 내용", body: deliverBody(cDraft, "cb2c-ralert", cAlertView()) })}`;
 
     /* ── 레일 ── */
     const railBody = (i) => {
@@ -506,7 +627,7 @@ export function mount(root, { nav }) {
       rail: railBody,
       submitLabel: "주문 등록",
       onSubmit: submitCreate,
-      onClose: () => { cDestroy(); createModal = null; cDraft = null; },
+      onClose: () => { cDestroy(); createModal = null; cDraft = null; cOver = null; },
     });
     bindCreateDelegates(createModal.panel);
   }
@@ -548,8 +669,16 @@ export function mount(root, { nav }) {
       /* 링크·문자 어느 쪽이든 **매핑은 한 곳**(data/order-text.js)이다 —
          화면마다 적으면 같은 입력이 화면마다 다르게 채워진다.
          ⚠️ 읽은 것만 덮는다(빈 값으로 기존 입력을 지우지 않는다). */
+      /* 금액: 문자가 금액을 적어 왔으면 그 값(덮지 않는다), 아니면 상품 · 배송지가 바뀐 만큼 다시 채운다(B2B 등록 창과 같은 규칙 · O-11).
+         2단계를 다시 그리므로 알림 · '단가 기준' 칸도 새 값으로 그려진다. */
       openAutofill({ toast, onApply: (r) => {
+        const prev = { product: cDraft.product, address: cDraft.address };
         applyOrderText(cDraft, r);
+        if (r.amount) cOver = null;
+        else if (cDraft.product && (cDraft.product !== prev.product
+          || surchargeChanged(surOf(prev.address), surOf(cDraft.address), "create"))) {
+          cRefill(prev, cDraft.product !== prev.product ? "상품" : "배송지");
+        }
         createModal.rerenderStep("s2"); createModal.rerenderRail();
         createModal.syncFooter(); createModal.markTouched();
       } });
@@ -569,14 +698,41 @@ export function mount(root, { nav }) {
         const n = readWonInput(t);
         if (n === null) return; /* 거부 — draft 는 마지막으로 받은 값 그대로 */
         cDraft.amount = n;
+        cOver = null; // 손대면 '다시 채움' 표시를 걷는다(B2B 등록 창과 같다)
+        cSyncRegion();
         createModal.rerenderRail();
+        return;
+      }
+      if (k === "address") {
+        /* 배송지 — 알림 칸 · '단가 기준' 칸을 제자리에서 고치고, 추가 배송비가 달라지면 금액을 다시 채운다(같은 범위 안의 주소 수정은 그대로).
+           칸 · 스텝은 다시 그리지 않는다(알림 칸은 이 textarea 의 형제 — 커서 · 한글 조합에 닿지 않는다). */
+        const prev = { product: cDraft.product, address: cDraft.address };
+        cDraft.address = t.value;
+        autosize(t);
+        if (cDraft.product && surchargeChanged(surOf(prev.address), surOf(cDraft.address), "create")) {
+          cRefill(prev, "배송지");
+          createModal.rerenderRail();
+        }
+        cSyncRegion();
         return;
       }
       cDraft[k] = (k === "ordererPhone" || k === "recipientPhone") ? onPhoneInput(t) : t.value;
       if (t.tagName === "TEXTAREA") autosize(t);
       if (k === "product") createModal.rerenderRail();
     });
+    /* 칸을 떠나면 칸 글자만 받은 값으로 다시 쓴다('단가 기준' 칸은 건드리지 않는다 — 칸을 떠나며 누른 '되돌리기' · '주문 등록' 클릭이 사라지지 않게). */
     on(panel, "focusout", "input[data-f='amount']", (e, t) => { if (cDraft) settleWonInput(t, cDraft.amount); });
+    /* '직접 입력한 X원으로 되돌리기' — 덮이기 전 금액을 살린다. 버튼이 사라지니 초점은 금액 칸으로(B2B 등록 창과 같다). */
+    on(panel, "click", "[data-action='camt-restore']", () => {
+      if (!cDraft || !cOver) return;
+      cDraft.amount = cOver.from; cOver = null;
+      const amt = qs(panel, "input[data-f='amount']");
+      if (amt) settleWonInput(amt, cDraft.amount);
+      cSyncRegion();
+      createModal.rerenderRail(); createModal.syncFooter(); createModal.markTouched();
+      if (amt) amt.focus();
+    });
+    on(panel, "keydown", "[data-action='camt-restore']", dropRepeatEnter);
   }
 
   function bindCreateControls(pane) {
@@ -588,17 +744,20 @@ export function mount(root, { nav }) {
       get: () => cDraft.product,
       set: (v) => {
         if (cDraft.product === v) return; /* 동일값 재선택이 금액을 덮지 않게 */
+        const prev = { product: cDraft.product, address: cDraft.address };
         cDraft.product = v;
-        const price = productPrice(v);
-        if (price > 0) {
-          cDraft.amount = price;
-          const amt = qs(pane, "[data-f='amount']");
-          if (amt) settleWonInput(amt, price); /* DOM 직접 — 재렌더하면 커서가 날아간다 */
-        }
+        /* 금액 = 정가 + 추가 배송비(O-11 · store.autoAmount) — 직원이 입력해 둔 금액을 덮으면 '단가 기준' 줄이 말하고 되돌리기를 준다 */
+        cRefill(prev, "상품");
+        cSyncRegion();
         createModal && createModal.rerenderRail();
         createModal && createModal.syncFooter();
       },
     }));
+    /* 칸 설명 잇기 — 금액 칸 → '단가 기준' 칸 · 배송지 칸 → 알림 칸(막는 알림이 아니라 aria-invalid 는 걸지 않는다). */
+    const amtIn = qs(pane, "input[data-f='amount']");
+    if (amtIn) amtIn.setAttribute("aria-describedby", "cb2c-basis");
+    const addrIn = qs(pane, "textarea[data-f='address']");
+    if (addrIn) addrIn.setAttribute("aria-describedby", "cb2c-ralert");
     const dtp = qs(pane, "[data-dtp]");
     if (dtp) cDds.push(makeDateTimePicker(dtp, {
       get: () => cDraft.deliverAt,
@@ -617,11 +776,17 @@ export function mount(root, { nav }) {
       amount: Number(cDraft.amount) || 0,
     };
     delete rec.history;
+    /* 지역 규칙 알림(배송 불가 · 허용 상품 아님)이 선 채 등록하면 '주문 접수' 바로 다음에 같은 시각으로 한 줄 + 확인 기록 regionAck(같은 쓰기 —
+       상세의 셋째 줄 '알림을 보고 등록한 주문입니다' 가 이것을 본다 · data/region-alert regionSaveOf). 등록은 막지 않는다. */
+    const at = nowStamp();
+    const { line, ack } = regionSaveOf({ mode: "create", stored: null, next: rec, at });
+    rec.regionAck = ack;
     b2cUpsert(rec);
     const stored = findOrder(rec.id);
     /* 첫 이력은 '주문 접수'다 — 예전엔 '주문 정보 수정 N건'으로 시작했다. */
     /* 이력은 접수 그 순간의 주문경로 이름 글자로 남는다(이름을 나중에 수정해도 이 줄은 그대로 — 명세 10.4 Q47). */
-    if (stored) pushHistory(stored, "created", `주문 접수 · ${b2cChannelName(rec.channelId)}`);
+    if (stored) pushHistory(stored, "created", `주문 접수 · ${b2cChannelName(rec.channelId)}`, at);
+    if (stored && line) pushHistory(stored, "region", line, at);
     createModal && createModal.close();
     ensureVisible(rec);
   }
@@ -664,12 +829,9 @@ export function mount(root, { nav }) {
            고쳐 둔 주문금액이 정가로 조용히 덮인다(등록 모달·B2B 상세에는 이미 있던 가드다). */
         if (editing.product === v) return;
         editing.product = v;
-        const price = productPrice(v);
-        if (price > 0) {
-          editing.amount = price;
-          const amt = qs(panel, "[data-f='amount']");
-          if (amt) settleWonInput(amt, price); // DOM 직접 갱신 — 재렌더하면 커서가 날아간다
-        }
+        /* 금액 = 정가 + 추가 배송비로 다시 채운다(O-11 · 취소 주문은 채우지 않는다). 금액이 달라지면 '단가 기준' 줄 아래
+           '상품이 변경되어 금액을 다시 채웠습니다(…)' + 되돌리기(syncDirty → syncRegion). */
+        dRefill("상품");
         renderSum();
         syncDirty();
       },
@@ -694,6 +856,11 @@ export function mount(root, { nav }) {
     /* 취소한 주문의 금액 < 수수료(서버 400 대역) — 푸터가 이미 막지만 누르는 순간 한 번 더 본다(b2cUpsert 도 같은 판정으로 막는다). */
     const feeLow = orderFeeError(merged, findOrder(merged.id));
     if (feeLow) { syncDirty(); toast(`저장하지 못했습니다. ${feeLow.message}`, "warn"); focusAfterSave(panelOf()); return; }
+    /* 지역 규칙 — 배송지 · 상품을 바꾼 저장이 주의 알림(배송 불가 · 허용 상품 아님)에 걸려 있고 저장본의 확인 기록과 다를 때만 이력 한 줄 +
+       regionAck(같은 쓰기). 판정은 직원이 본 상태(아래 자동 배송완료 전)로 한다 — 화면의 '이대로 저장하면 …' 과 같은 판정. 저장은 막지 않는다. */
+    const at = nowStamp();
+    const region = regionSaveOf({ mode: "save", stored: findOrder(merged.id), next: merged, at });
+    merged.regionAck = region.ack;
     let autoDone = false;
     /* 자동 배송완료 — 주문접수 + 사진 + 인수자 */
     if (merged.status === "주문접수" && merged.image && String(merged.receiver || "").trim()) {
@@ -704,11 +871,13 @@ export function mount(root, { nav }) {
     delete merged.history; // ⚠️ draft 의 history 는 넘기지 않는다(참조 공유 방지)
     if (!b2cUpsert(merged)) { toast("저장하지 못했습니다", "warn"); syncDirty(); return; } // 위 판정을 지났으면 닿지 않는다
     const stored = findOrder(merged.id);
-    if (stored && n) pushHistory(stored, "edit", `주문 정보 수정 ${n}건`);
-    if (stored && autoDone) pushHistory(stored, "delivered", "배송완료 · 알림톡 발송");
+    if (stored && n) pushHistory(stored, "edit", `주문 정보 수정 ${n}건`, at);
+    if (stored && region.line) pushHistory(stored, "region", region.line, at); // '주문 정보 수정' 다음 · 배송완료 줄보다 앞(B2B 상세와 같은 차례)
+    if (stored && autoDone) pushHistory(stored, "delivered", "배송완료 · 알림톡 발송", at);
     refreshList();
     editing = { ...merged, history: stored ? stored.history : [] };
     baseline = { ...editing };
+    dOver = null; dTouched = false; // 저장했으니 '다시 채움' 표시를 걷는다(다음 syncDirty 가 칸을 고친다)
     const d = new Date();
     savedAt = `${d.getHours() < 12 ? "오전" : "오후"} ${d.getHours() % 12 || 12}:${pad2(d.getMinutes())}`;
     renderHd(); renderSum(); renderHist(); syncDirty();
@@ -754,6 +923,7 @@ export function mount(root, { nav }) {
     if (stored) editing.history = stored.history;
     refreshList();
     renderHd(); renderSum(); renderHist(); // 요약 머리가 배송완료면 '배송 완료' 라고 말한다(order-screen summaryBodyV2)
+    syncRegion(); // 배송완료가 되면 지역 규칙 알림은 회색 '기록' 상자다
     toast(next === "배송완료" ? "배송완료로 전환 · 고객 알림톡이 발송됩니다" : `${next}로 변경했습니다`);
     focusAfterStep(panelOf()); // 재렌더로 사라진 버튼의 포커스 복구 — 새 '지금' 단계는 disabled 라 다음 단계로(order-screen)
   }
@@ -766,6 +936,7 @@ export function mount(root, { nav }) {
     baseline = { ...editing };
     savedAt = "";
     menuOpen = false;
+    dOver = null; dTouched = false;
     let menu = null; // ··· 메뉴 키보드(order-screen bindOrdMenu) — 열려 있으면 ESC 는 메뉴만 닫는다
     activeModal = openModal({
       panelClass: "modal-panel--ord",
@@ -779,6 +950,10 @@ export function mount(root, { nav }) {
     const panel = activeModal.panel;
     bindControls(panel);
     histScrollEnd(panel); // 최신 이력이 맨 아래라 처음부터 끝을 보여 준다
+    /* 칸 설명 잇기(O-11) — 금액 칸 → '단가 기준' 칸 · 배송지 칸 → 지역 규칙 알림 칸. 칸이 비어 있으면 읽을 것이 없다(모양 변화 없음).
+       금액 < 수수료 막힘의 이유 잇기(linkAmtWhy → linkReason)는 자기 id 만 넣고 빼서 이 설명은 그대로 남는다. */
+    { const a = qs(panel, "input[data-f='amount']"); if (a) a.setAttribute("aria-describedby", "b2c-basis"); }
+    { const a = qs(panel, "textarea[data-f='address']"); if (a) a.setAttribute("aria-describedby", "b2c-ralert"); }
 
     /* 이벤트는 panel 위임으로 1회만 — 슬롯 재렌더에도 전부 생존 */
     on(panel, "click", "[data-action='close']", () => closeModal());
@@ -819,13 +994,21 @@ export function mount(root, { nav }) {
           /* 작성 중인 수정은 상태를 바꾸지 않은 채 먼저 저장하고, 취소는 b2cCancel 이 사유·수수료·이력을 한 번에 남긴다(B2B 와 같은 순서).
              ⚠️ 예전엔 상태를 '취소' 로 바꾼 작업본을 b2cUpsert 한 뒤 b2cSetStatus 를 불러 '값이 그대로' 로 건너뛰어 **취소 이력이 한 줄도
              남지 않았다**(2026-10-19 실측 — B2B 가 먼저 고친 함정). */
-          if (!b2cUpsert(rec) || !b2cCancel(editing.id, { reason, fee })) { toast("주문을 취소하지 못했습니다", "warn"); return; }
+          /* 앞 쓰기에 바꾼 배송지 · 상품이 실려 주의 알림에 걸리면 저장과 같은 규칙으로 이력 한 줄 + regionAck(취소 줄보다 앞 · B2B 와 같은 방식). */
+          const at = nowStamp();
+          const region = regionSaveOf({ mode: "save", stored: findOrder(editing.id), next: rec, at });
+          rec.regionAck = region.ack;
+          if (!b2cUpsert(rec)) { toast("주문을 취소하지 못했습니다", "warn"); return; }
+          if (region.line) pushHistory(findOrder(editing.id), "region", region.line, at);
+          if (!b2cCancel(editing.id, { reason, fee })) { toast("주문을 취소하지 못했습니다", "warn"); return; }
           const stored = findOrder(editing.id);
           if (stored) {
             Object.assign(editing, {
               status: stored.status, cancelReason: stored.cancelReason, cancelFee: stored.cancelFee, history: stored.history,
+              regionAck: stored.regionAck,
             });
           }
+          dOver = null; dTouched = false;
           baseline = { ...editing }; // 작성 중이던 수정도 방금 함께 저장됐다(예전엔 '수정한 항목 N개' 가 남았다)
           refreshList();
           syncDirty(); renderHd(); renderSum(); renderHist();
@@ -846,13 +1029,30 @@ export function mount(root, { nav }) {
         const n = readWonInput(t);
         if (n === null) return;
         editing.amount = n;
+        dOver = null; dTouched = true; // 손대면 '다시 채움' 표시를 걷고, 그 뒤 다름은 '직접 입력한 금액이라 …' 로 말한다
         renderSum();
+      } else if (k === "address") {
+        /* 배송지 — 그 주소의 규칙 배송비(금액 · 지역)가 달라지면 금액을 다시 채운다(O-11 · 같은 범위 안의 주소 수정은 그대로).
+           알림 · '단가 기준' 칸은 아래 syncDirty → syncRegion 이 제자리에서 고친다(카드를 다시 그리지 않는다). */
+        const prevSur = surOf(editing.address);
+        editing.address = t.value;
+        if (dAddressRefill(prevSur, surOf(editing.address))) renderSum();
       } else editing[k] = t.value;
       if (t.tagName === "TEXTAREA") autosize(t);
       if (k === "receiver" || k === "image") renderHd(); // 배송완료 조건이 바뀐다
       syncDirty();
     });
     on(panel, "focusout", "input[data-f='amount']", (e, t) => { if (editing) { settleWonInput(t, editing.amount); linkAmtWhy(); } });
+    /* '{X}원으로 되돌리기'(O-11) — 다시 채우기 전 금액을 살린다. 버튼이 사라지니 초점은 금액 칸으로. 반복 Enter 는 버린다. */
+    on(panel, "click", "[data-action='amt-restore']", () => {
+      if (!editing || !dOver) return;
+      editing.amount = dOver.from; dOver = null;
+      const a = qs(panel, "input[data-f='amount']");
+      if (a) settleWonInput(a, editing.amount);
+      renderSum(); syncDirty();
+      if (a) a.focus();
+    });
+    on(panel, "keydown", "[data-action='amt-restore']", dropRepeatEnter);
     /* API 자동등록(담당자 미지정) 주문을 열면 담당자 지정을 우선 노출 */
     if (!editing.manager) openManagerModal();
   }

@@ -14,7 +14,8 @@
    ⚠️ 확인 창은 확인만 받고 쓰기 · 토스트 · 카드 갱신은 화면(admin-partner.js)이 한다 — 실패했을 때 카드를 바로잡을 수 있는 쪽이 화면이다.
       잇기 창과 추가 · 수정 창만 예외 — 그 창은 자기 저장을 하고 onLinked · onSaved 로 알린다(토스트는 화면이 띄운다).
    ⚠️ 스택될 수 있으니 핸들을 화면의 단일 슬롯에 담지 말 것(CLAUDE.md).
-   ⚠️ '끊을 수 없는 계정'(X05-cut-no)은 기업별 구역(X-6 전용 주문 사이트)이 있어야 생기는 이유라 만들지 않았다(partnerUnlinkInfo().inUse 는 늘 false).
+   ⚠️ '끊을 수 없는 계정'(X05-cut-no)은 이 파일이 아니라 util/partner-site-dialogs.js `openUnlinkBlocked` 에 있다 — 저장된 전용 주문 사이트의
+      회사 선택지가 쓰는 계정이면(partnerUnlinkInfo().inUse · 확정 순간의 CLIENT_IN_USE) admin-partner.js 의 '끊기' 가 확인 창 대신 그 창을 연다.
    ============================================================ */
 import { html, on, qs, setHTML } from "../dom.js";
 import { icon } from "../icons.js";

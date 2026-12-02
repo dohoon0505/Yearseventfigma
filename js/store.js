@@ -25,6 +25,8 @@ import { setRegionRuleSource } from "./data/intake-rules.js";
 import {
   PARTNER_IDS, seedPartners, seedPartnerEntry, isYmd, isPartnerUrl,
   PARTNER_CONTRACT_NAME_MAX, PARTNER_CONTRACT_MEMO_MAX, PARTNER_NOTE_NAME_MAX, PARTNER_NOTE_URL_MAX, PARTNER_NOTE_MEMO_MAX,
+  /* 전용 주문 사이트(시안 X-6) — 빈 사이트 시드 · 저장본 읽기. 읽기 · 검사 · 저장 함수는 data/partner-sites.js 가 갖는다. */
+  seedPartnerSites, hydratePartnerSites, partnerHasSite,
 } from "./data/partner-seed.js";
 
 /** @typedef {{category:string,product:string,price:string,description:string,icon:string}} Product */
@@ -233,6 +235,11 @@ let state = {
      읽기·쓰기·검사는 data/partners.js 가 한다 — 페이지가 store 를 직접 부르지 말 것(b2cChannels 와 같은 약속).
      칸이 없는 옛 저장본은 시드 · 저장소에 없는 거래처 id 는 읽는 쪽이 거른다(removeClient 는 저장본에서도 걷는다). */
   partners: seedPartners(),
+  /* 전용 주문 사이트(시안 X-6 · 명세 4.10 · 5.12) — { [사이트가 있는 기업 id]: Site }(꼴은 data/partner-seed.js 'Site' 주석 · 시드 = 빈 사이트).
+     ⚠️ **본 키와 다른 키(SITES_KEY)에 따로 저장한다** — 그림(dataUrl)이 들어 있어, 본 키에 넣으면 모든 쓰기의 직렬화가 무거워지고
+     용량을 넘긴 뒤에는 다른 화면의 쓰기까지 조용히 실패한다. 읽기·검사·저장은 data/partner-sites.js 가 한다(페이지가 store 를 직접 부르지 말 것).
+     removeClient 는 이 칸을 고치지 않는다(사람이 저장한 값이다 — 지운 계정을 가리키는 회사는 읽는 쪽이 '이어지지 않은 회사' 로 판정한다). */
+  partnerSites: seedPartnerSites(),
 };
 /* 판정 엔진(intake-rules — import 0)의 출처 — 지금 목록(null 이면 시드). 이 줄 뒤로는 evaluateAddress · surchargeFor 가 저장된 규칙으로 판정한다. */
 setRegionRuleSource(() => state.regionRules || REGION_RULE_SEED);
@@ -585,8 +592,40 @@ function persist() {
   }
 }
 
+/* 전용 주문 사이트의 저장 키 — 본 키(KEY)와 따로 쓴다(state.partnerSites 주석). 본 키를 올리지 않으므로 이 키도 올리지 않는다. */
+const SITES_KEY = `${KEY}.sites`;
+/** 사이트 칸만 그 키에 쓴다 — 성공하면 true(실패하면 그 키의 예전 값이 그대로 남는다 · 본 키는 건드리지 않는다). */
+function persistSites() {
+  try {
+    localStorage.setItem(SITES_KEY, JSON.stringify({ sites: state.partnerSites }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+/** 사이트 키를 읽는다(본 키가 없어도 돈다) — 없거나 깨졌으면 시드 · 깨진 줄만 버리고 console.warn. */
+function hydrateSites() {
+  let sites = null;
+  try {
+    const raw = localStorage.getItem(SITES_KEY);
+    if (raw) {
+      const r = hydratePartnerSites(JSON.parse(raw)?.sites);
+      if (r) {
+        sites = r.sites;
+        if (r.dropped) console.warn(`[store] 저장된 전용 주문 사이트 기록 ${r.dropped}건의 모양이 맞지 않아 읽지 않았습니다.`);
+      }
+    }
+  } catch {
+    console.warn("[store] 저장된 전용 주문 사이트를 읽지 못해 처음 값으로 시작합니다.");
+  }
+  state = { ...state, partnerSites: sites || seedPartnerSites() };
+}
+/* 사이트 칸의 깊은 사본(그림 포함) — 읽기 · 쓰기 모두 이것을 지난다(호출부가 받은 객체를 고쳐도 상태가 바뀌지 않게). */
+const copySite = (s) => (s ? JSON.parse(JSON.stringify(s)) : null);
+
 function hydrate() {
   RETIRED_KEYS.forEach((k) => { try { localStorage.removeItem(k); } catch { /* storage 비활성 */ } });
+  hydrateSites(); // 본 키가 없어도 읽는다(아래 early return 전) — 본 키 갈래는 이 값을 그대로 잇는다
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return;
@@ -618,6 +657,8 @@ function hydrate() {
       regionRules: hydrateRegionRules(data.regionRules),
       /* 제휴기업 — 칸이 없는 옛 저장본은 시드 · 시드에 있는 기업 id 만 · 같은 계정이 두 기업에 있으면 앞 기업이 갖는다 */
       partners: hydratePartners(data.partners) || seedPartners(),
+      /* 전용 주문 사이트 — 다른 키(위 hydrateSites 가 먼저 읽었다) */
+      partnerSites: state.partnerSites,
     };
     state.payments = hydrateByClient(data.payments, okAt)
       || seedPayments(state.clients, state.einvoiceFail, state.invoiceAgreed);
@@ -1006,6 +1047,26 @@ export const store = {
     if (persist()) { emit(); return true; }
     state = { ...state, partners: prev };
     persist();
+    return false;
+  },
+  /* ── 전용 주문 사이트 (시안 X-6 — 화면은 data/partner-sites.js 를 거친다) ──────────────
+     ⚠️ 검사(글자 수 · 공개 필수 · 회사 계정 …)는 이 함수들에 없다 — 자료 모듈의 저장 함수가 검사한 뒤 부른다. */
+  /** 저장된 사이트의 깊은 사본(그림 포함) — 사이트가 없는 기업이면 null. */
+  partnerSite(pid) { return partnerHasSite(pid) ? copySite(state.partnerSites[pid]) : null; },
+  /** 저장된 사이트의 회사 선택지만 [{ id, name, clientId }](배열 순서) — 그림까지 복사하지 않는 가벼운 읽기
+   *  (partners.js partnerClientInUse · data/partner-sites.js 의 입력마다 도는 판정). 사이트가 없는 기업이면 []. */
+  partnerSiteCompanies(pid) {
+    const s = partnerHasSite(pid) ? state.partnerSites[pid] : null;
+    return s ? s.companies.map((c) => ({ id: c.id, name: c.name, clientId: c.clientId || null })) : [];
+  },
+  /** 사이트를 통째로 바꾼다(그 키에만 쓴다). 저장에 성공하면 true, **실패하면(저장 공간) 되돌리고 false** — 본 키 쓰기와 같은 약속.
+   *  사이트가 없는 기업이면 false(쓰지 않는다). */
+  setPartnerSite(pid, site) {
+    if (!partnerHasSite(pid) || !site || typeof site !== "object") return false;
+    const prev = state.partnerSites;
+    state = { ...state, partnerSites: { ...prev, [pid]: copySite(site) } };
+    if (persistSites()) { emit(); return true; }
+    state = { ...state, partnerSites: prev };
     return false;
   },
   setFavorites(next) {

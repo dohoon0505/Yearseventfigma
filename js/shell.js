@@ -5,6 +5,7 @@
 import { html, setHTML, on, qs, qsa } from "./dom.js";
 import { nav } from "./router.js";
 import { clearRole } from "./session.js";
+import { leaveOrAsk } from "./util/leave-guard.js";
 import { currentClientName } from "./util/client.js";
 import { mountSiteSection } from "./util/site-info-ui.js";
 import { makeToast } from "./toast.js";
@@ -193,9 +194,13 @@ function buildShell(variant = "enterprise") {
     `
   );
 
+  /* 저장하지 않은 변경이 있는 화면이면 역할을 지우기 **전에** 묻는다(X06-leave — 라우터에서 물으면 '계속 수정' 을 골라도
+     이미 로그아웃된 채 남는다). 등록한 화면이 없으면 leaveOrAsk 가 곧바로 부른다 — 예전과 같다. */
   const offLogout = on(wrap, "click", "[data-action='logout']", () => {
-    clearRole();
-    nav("#/login");
+    leaveOrAsk(() => {
+      clearRole();
+      nav("#/login");
+    });
   });
   /* 아직 화면이 없는 메뉴(ADMIN_MENU 의 soon) — 누르면 그 사실을 말한다. 조사는 정해진 낱말 '화면' 에 붙인다(메뉴 이름 뒤에 붙이면 받침에 따라 틀린다). */
   const offSoon = on(wrap, "click", "[data-soon]", (e, t) => {

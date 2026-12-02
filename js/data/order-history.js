@@ -26,6 +26,9 @@ export const HIST_DOT = {
   status: "var(--c-blue)",
   delivered: "var(--c-success-ink)",
   cancel: "var(--c-danger-ink)",
+  /* 지역 규칙 알림을 보고 등록 · 저장(시안 O-11 · data/region-alert.js regionLogLabel) — 호박 점. 그 줄은 최신 여부와 상관없이 호박 면이다
+     (order-screen historyBody 가 줄에 `is-region` 을 단다 · components.css 'O-11'). 배송 불가 줄도 호박(빨강 아님 — 시안). */
+  region: "var(--c-amber-ink)",
 };
 
 const p2 = (n) => String(n).padStart(2, "0");

@@ -16,7 +16,7 @@
    ============================================================ */
 import { store, STORAGE_FULL, newPartnerContractId, newPartnerNoteId } from "../store.js";
 import {
-  PARTNER_SEED, PARTNER_IDS, partnerName, partnerHash, partnerIdOfHash,
+  PARTNER_SEED, PARTNER_IDS, partnerName, partnerHash, partnerIdOfHash, partnerHasSite,
   PARTNER_CONTRACT_NAME_MAX, PARTNER_CONTRACT_MEMO_MAX, PARTNER_NOTE_NAME_MAX, PARTNER_NOTE_URL_MAX, PARTNER_NOTE_MEMO_MAX,
   CONTRACT_SOON_DAYS, isYmd, isPartnerUrl,
 } from "./partner-seed.js";
@@ -29,7 +29,7 @@ import { sharedBizKeys, displayName } from "../util/biz.js";
 import { currentActor, actorLabel } from "../util/actor.js";
 
 export {
-  partnerName, partnerHash, partnerIdOfHash, charLen, STORAGE_FULL,
+  partnerName, partnerHash, partnerIdOfHash, partnerHasSite, charLen, STORAGE_FULL,
   PARTNER_CONTRACT_NAME_MAX, PARTNER_CONTRACT_MEMO_MAX, PARTNER_NOTE_NAME_MAX, PARTNER_NOTE_URL_MAX, PARTNER_NOTE_MEMO_MAX,
   CONTRACT_SOON_DAYS,
 };
@@ -39,7 +39,7 @@ export {
 export const PARTNER_ERR = Object.freeze({
   CLIENT_UNAVAILABLE: "PARTNER_CLIENT_UNAVAILABLE",       // 409 · 새로 잇는 계정이 탈퇴 · 목록에서 감춤
   CLIENT_TAKEN: "PARTNER_CLIENT_TAKEN",                   // 409 · 다른 제휴기업에 이미 딸린 계정(takenBy = { id, name })
-  CLIENT_IN_USE: "PARTNER_CLIENT_IN_USE",                 // 409 · 기업별 구역(X-6 사이트 회사 선택지)이 쓰는 계정 — 지금은 생기지 않는다
+  CLIENT_IN_USE: "PARTNER_CLIENT_IN_USE",                 // 409 · 기업별 구역(X-6 전용 주문 사이트 — 저장된 회사 선택지)이 쓰는 계정
   CONTRACT_INVALID: "PARTNER_CONTRACT_INVALID",           // 400 · 계약 이름 · 시작일 · 끝나는 날이 빔 · 글자 수 초과(field)
   CONTRACT_DATE_INVALID: "PARTNER_CONTRACT_DATE_INVALID", // 400 · 날짜 꼴이 아님 · 시작일 > 끝나는 날
   NOTE_URL_INVALID: "PARTNER_NOTE_URL_INVALID",           // 400 · 여는 주소가 https:// 주소가 아님 · 500자 초과(field url)
@@ -182,9 +182,12 @@ export function partnerOfClient(clientId) {
   const pid = PARTNER_IDS.find((id) => (all[id]?.clients || []).some((c) => c.id === clientId));
   return pid ? { id: pid, name: partnerName(pid) } : null;
 }
-/** 그 계정을 기업별 구역(X-6 전용 주문 사이트의 회사 선택지)이 쓰는가 — 지금은 기업별 구역이 없어 늘 false(명세 409 PARTNER_CLIENT_IN_USE 의 자리). */
-export function partnerClientInUse(/* partnerId, clientId */) {
-  return false;
+/** 그 계정을 기업별 구역(X-6 전용 주문 사이트의 회사 선택지)이 쓰는가 — **저장된** 사이트의 회사 선택지가 그 계정을 가리키면 true
+ *  (명세 409 PARTNER_CLIENT_IN_USE · 작업본은 보지 않는다 — 저장하지 않은 선택 때문에 끊기가 막히면 이유를 찾을 수 없다 · 서버도 저장값만 안다).
+ *  사이트가 없는 기업은 늘 false. store 를 직접 읽는다 — data/partner-sites.js 가 이 모듈을 부르므로 거꾸로 부르면 순환이 된다. */
+export function partnerClientInUse(partnerId, clientId) {
+  if (!clientId) return false;
+  return store.partnerSiteCompanies(partnerId).some((c) => c.clientId === clientId);
 }
 
 /** 기업 하나의 화면 자료(명세 6.11 GET /api/partners/{id} 꼴) — 모르는 기업이면 null.
@@ -257,7 +260,7 @@ export const linkZeroText = (q) => `‘${q}’ 검색 결과가 없습니다. �
 /** 결과 수(화면낭독기 status 칸 — 지은 글). */
 export const linkCountText = (n) => `${n}곳을 찾았습니다.`;
 
-/** 끊기 전 판정(확인 창 갈래) — { linked, last(끊으면 0개가 된다), inUse(기업별 구역이 쓴다 — 지금은 늘 false) }. */
+/** 끊기 전 판정(확인 창 갈래) — { linked, last(끊으면 0개가 된다), inUse(저장된 전용 주문 사이트의 회사 선택지가 쓴다 — '끊을 수 없는 계정' 창) }. */
 export function partnerUnlinkInfo(partnerId, clientId) {
   const e = entryOf(partnerId);
   const linked = !!e && e.clients.some((c) => c.id === clientId);
