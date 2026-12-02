@@ -2,7 +2,9 @@
    store.js — global state (profiles / contacts / favorites)
    pub/sub + localStorage persistence. Ports AppContext.tsx.
    ============================================================ */
-import { INITIAL_CLIENTS, SEED_BILLING, DATA_NOW, WITHDRAWN } from "./data/admin-mock.js";
+import { INITIAL_CLIENTS, SEED_BILLING, DATA_NOW, WITHDRAWN, CLIENT_CHANNELS } from "./data/admin-mock.js";
+/* B2C 주문경로 목록의 처음 값(시안 X-4 · 명세 5.6a) — import 0 이라 순환이 없다. 읽기·쓰기 함수는 data/b2c-channels.js 가 갖는다. */
+import { seedB2cChannels, charLen, B2C_CHANNEL_NAME_MAX, B2C_CHANNEL_DESC_MAX } from "./data/b2c-channel-seed.js";
 /* 동의 상태(발행·마감·자동 동의·작성일자)는 규칙 모듈 한 곳에서 파생한다 — import 0 이라 순환이 없다. */
 import { agreementState, noticeState, fmtAt, parseAt, periodOf, invoiceDayOf, invoiceDayFor, invoiceDayEffectiveFrom } from "./data/settlement-rules.js";
 /* ⚠️ session.js 는 store 를 import 하지 않는다 — 순환이 아니다.
@@ -13,13 +15,15 @@ import { SEED_ACTOR } from "./data/staff-mock.js";
 /* 정산담당을 자동으로 올릴 때 연락처가 맞는 사람을 먼저 고른다(fixBilling — 담당자 연락처 기준 contactPhoneOk · 2026-10-19 결정 ⓔ)
    — phone.js 는 import 0 이다. */
 import { contactPhoneOk } from "./util/phone.js";
+/* 추가 배송비 금액(거래처의 excludeSurcharge 분기 · 시안 A-12) — delivery-fees 는 intake-rules(import 0)만 부른다. 순환이 없다. */
+import { surchargeFor } from "./data/delivery-fees.js";
 
 /** @typedef {{category:string,product:string,price:string,description:string,icon:string}} Product */
 /** @typedef {{no:string,name:string,role:string,phone:string,greeting:string}} Profile */
 /** @typedef {{id:string,no?:string,name:string,role:string,phone:string,message:string,isBilling:boolean}} Contact */
 /* ⚠️ Contact 의 키는 `id` 다. `no` 는 화면에 보이는 순번일 뿐이라 쓰기마다 다시 매겨진다 —
    삭제하면 뒤 번호가 전부 당겨지므로 `no` 로 대상을 지목하면 엉뚱한 사람이 바뀐다. */
-/** @typedef {{id:string,accountId:string,companyName:string,bizNumber:string,ceoName:string,managerName:string,department:string,contact:string,email:string,address:string,status:string,joinDate:string,invoiceDay:string,clientNote:string,channel?:string,password?:string,withdrawnAt?:string,hiddenAt?:string}} Client */
+/** @typedef {{id:string,accountId:string,companyName:string,bizNumber:string,ceoName:string,managerName:string,department:string,contact:string,email:string,address:string,status:string,joinDate:string,invoiceDay:string,clientNote:string,channel?:string,password?:string,withdrawnAt?:string,hiddenAt?:string,excludeSurcharge?:boolean}} Client */
 /* status 는 '활성' · '승인대기' · '반려' · '탈퇴' 넷(2026-10-22 운영자 결정 A — '정지' 는 없다 · admin-mock CLIENT_STATUSES).
    withdrawnAt 은 탈퇴한 시각 "YYYY-MM-DD HH:mm"(탈퇴 레코드에만 · updateClient 가 비어 있으면 채운다).
    hiddenAt 은 목록에서 감춘 시각(store.hideClient — 탈퇴한 거래처(기록 유무와 관계없이 — 아이디·사업자 정보 5년 보관) · 지우지 않는다 · 2026-11-11 T20). */
@@ -115,7 +119,14 @@ function bumpSeqsFrom(data) {
   }, 0);
   ctSeq = Math.max(ctSeq, maxOf(listOf(data.contactsByClient, data.contacts), /^ct(\d+)$/));
   pfSeq = Math.max(pfSeq, maxOf(listOf(data.profilesByClient, data.profiles), /^pf(\d+)$/));
+  chSeq = Math.max(chSeq, maxOf(Array.isArray(data.b2cChannels) ? data.b2cChannels : [], /^ch(\d+)$/),
+    Number.isFinite(data.b2cChannelSeq) ? data.b2cChannelSeq : 0);
 }
+/* B2C 주문경로 id — 시드는 ch1~ch6 이고 새 줄은 그 뒤(ch7 …). **지운 주문경로의 번호도 다시 쓰지 않는다** — 마지막으로 내준 번호를
+   저장(`b2cChannelSeq`)하고 저장된 줄의 최댓값과 함께 본다(위 bumpSeqsFrom). 같은 번호가 되살아나면 그 번호를 가리키던 주문이 새
+   주문경로 이름으로 읽힌다(B2B 주문번호 lastNo 와 같은 생각). */
+let chSeq = seedB2cChannels().reduce((m, c) => Math.max(m, Number(/^ch(\d+)$/.exec(c.id)?.[1] || 0)), 0);
+export const newB2cChannelId = () => `ch${++chSeq}`;
 
 /* ── Reactive store ─────────────────────────────────────── */
 /* ⚠️ 키는 함부로 올리지 않는다. 올리면 담당자뿐 아니라 거래처 편집·단가·프로필까지 **전부** 버려진다.
@@ -178,6 +189,12 @@ let state = {
         (손으로 쓴 시드 주문이 달마다 움직여서, 절대 금액을 저장하면 그 숫자와 지금 집계가 어긋난다).
      쓰기는 b2b-mock 이 주문 변경분과 **한 번에**(setOrderOps 의 extra.amountLines) — 저장이 실패하면 둘 다 되돌린다. */
   amountLog: {},
+  /* B2C 주문경로 목록(시안 X-4 'B2C 유입설정' · 명세 5.6a · 2026-12-02 운영자 답 U1~U5) — **배열 순서 = 화면 순서**(등록 창 1단계 카드 순서).
+     줄 = { id("chN"), name(1~20자), description(0~30자), enabled(boolean), salesChannel(null | CLIENT_CHANNELS 가운데 '일반' 이 아닌 값) }.
+     `order` 칸은 저장하지 않는다(읽을 때 붙인다 — 배열 순서와 갈리지 않게). B2C 주문은 이 줄을 이름이 아니라 번호(`channelId`)로 가리킨다.
+     읽기·쓰기·검사는 data/b2c-channels.js 가 한다 — 페이지가 store 를 직접 부르지 말 것(orderOps 와 같은 약속).
+     ⚠️ 빈 배열은 빈 목록 그대로다(다 지운 목록이 새로고침에 시드로 되살아나면 안 된다). 칸이 없는 옛 저장본만 시드. */
+  b2cChannels: seedB2cChannels(),
 };
 
 /* ── 정산 기록 시드 — DATA_NOW 상대(늘 같은 모양으로 보이게) ──────────────────
@@ -337,6 +354,34 @@ function hydrateOrderOps(v) {
   };
 }
 
+/* 저장본의 주문경로 목록 — 배열이 아니면 null(→ 시드). 줄마다 모양을 보고 깨진 줄만 버린다(다른 줄은 지킨다):
+   id 는 "chN" · 이름은 앞뒤 공백을 덜어 1~20자 · 설명은 문자열 30자까지(넘으면 그 줄을 버리지 않고 설명만 비운다 — 이름이 살아 있어야
+   그 번호를 가리키는 주문이 이름을 잃지 않는다) · 사용은 boolean(아니면 true) · 이어진 매출 채널은 '일반' 이 아닌 거래처 매출 채널만(아니면 null).
+   같은 id · 같은 이름(앞뒤 공백을 덜고)이 겹치면 뒤 줄을 버린다. ⚠️ 빈 배열은 빈 배열 그대로 돌려준다. */
+function hydrateB2cChannels(v) {
+  if (!Array.isArray(v)) return null;
+  const ids = new Set();
+  const names = new Set();
+  const out = [];
+  v.forEach((c) => {
+    if (!c || typeof c !== "object") return;
+    const id = typeof c.id === "string" ? c.id : "";
+    const name = typeof c.name === "string" ? c.name.trim() : "";
+    if (!/^ch\d+$/.test(id) || ids.has(id)) return;
+    if (!name || charLen(name) > B2C_CHANNEL_NAME_MAX || names.has(name)) return;
+    const desc = typeof c.description === "string" ? c.description.trim() : "";
+    ids.add(id);
+    names.add(name);
+    out.push({
+      id, name,
+      description: charLen(desc) <= B2C_CHANNEL_DESC_MAX ? desc : "",
+      enabled: typeof c.enabled === "boolean" ? c.enabled : true,
+      salesChannel: c.salesChannel !== "일반" && CLIENT_CHANNELS.includes(c.salesChannel) ? c.salesChannel : null,
+    });
+  });
+  return out;
+}
+
 /* 저장에 성공했는지 돌려준다 — 실패를 아는 쪽은 `setOrderOps`(주문 + 정산 금액 변경 기록)와 정산 기록 세 쓰기
    (`agreeInvoice` · `issueEinvoice` · `confirmPayment` — 2026-10-16, 되돌리고 { error: "STORAGE_FULL" })다.
    다른 쓰기(담당자·거래처·단가 …)는 예전처럼 메모리로 계속 돈다. */
@@ -357,6 +402,8 @@ function persist() {
         payments: state.payments,
         noticeFails: state.noticeFails,
         amountLog: state.amountLog,
+        b2cChannels: state.b2cChannels,
+        b2cChannelSeq: chSeq, // 마지막으로 내준 주문경로 번호 — 지운 번호를 다시 쓰지 않게(newB2cChannelId)
       })
     );
     return true;
@@ -393,6 +440,8 @@ function hydrate() {
       noticeFails: hydrateNoticeFails(data) || seedNoticeFails(),
       payments: null,
       amountLog: hydrateLines(data.amountLog),
+      /* 주문경로 목록 — 칸이 없거나 배열이 아니면 시드(옛 저장본) · 빈 배열은 그대로 */
+      b2cChannels: hydrateB2cChannels(data.b2cChannels) || seedB2cChannels(),
     };
     state.payments = hydrateByClient(data.payments, okAt)
       || seedPayments(state.clients, state.einvoiceFail, state.invoiceAgreed);
@@ -724,6 +773,19 @@ export const store = {
     persist(); // 되돌린 상태로 다시 — 실패해도 이전 저장본은 그대로다
     return false;
   },
+  /* ── B2C 주문경로 목록 (data/b2c-channels.js 전용 — 시안 X-4) ──────────────
+     ⚠️ 페이지가 이걸 직접 부르지 말 것 — 검사(이름·설명·매출 채널·같은 이름)와 주문 수 판정은 data/b2c-channels.js 의 쓰기 함수에 있다. */
+  /** 지금 목록(배열 순서 = 화면 순서) — 줄마다 새 객체. */
+  b2cChannels() { return state.b2cChannels.map((c) => ({ ...c })); },
+  /** 목록을 통째로 바꾼다. 저장에 성공하면 true, **실패하면(저장 공간) 되돌리고 false**(setOrderOps 와 같은 약속 — 화면은 창을 닫지 않는다). */
+  setB2cChannels(next) {
+    const prev = state.b2cChannels;
+    state = { ...state, b2cChannels: resolve(next, prev).map((c) => ({ ...c })) };
+    if (persist()) { emit(); return true; }
+    state = { ...state, b2cChannels: prev };
+    persist();
+    return false;
+  },
   setFavorites(next) {
     state = { ...state, favorites: resolve(next, state.favorites) };
     persist();
@@ -797,6 +859,21 @@ export const store = {
       : product;
     if (!p) return 0;
     return this.contractPrice(clientId, p) ?? priceNum(p.price);
+  },
+  /** 이 거래처 · 이 주소의 추가 배송비(delivery-fees `surchargeFor`) → { fee, region, ruleFee, ruleRegion, excluded }.
+   *  거래처의 '추가 배송비를 주문 금액에 더하지 않음'(`excludeSurcharge` · 시안 A-12 · 운영자 답 R6 ①)이 켜져 있으면 fee 는 0 이다.
+   *  거래처를 모르면(null · 없는 id) 규칙 그대로. 배송 불가 · 상품 제한은 이 값과 무관하다(intake-rules `evaluateAddress`). */
+  surchargeOf(clientId, address) {
+    const c = clientId ? state.clients.find((x) => x.id === clientId) || null : null;
+    return surchargeFor(c, address);
+  },
+  /** 자동 금액(원) = 적용 단가 + 금액에 더하는 추가 배송비(명세 4.3 · M42). 상품이 없으면 0.
+   *  포털 주문 퍼널의 금액(4단계 · 접수 확인 창 · 접수 저장 · 완료 화면)이 이 함수다. 관리자 B2B 등록 위저드는 '단가 기준' 줄에
+   *  단가와 추가 배송비를 따로 보여야 해서 `surchargeOf` + 적용 단가로 같은 합을 낸다(admin-orders `cAutoAmt`).
+   *  ⚠️ 새 화면은 이 함수를 쓸 것 — 추가 배송비를 `surchargeOf` 밖에서 구하면 거래처의 '더하지 않음' 이 빠진다. */
+  autoAmount(clientId, product, address) {
+    if (!product) return 0;
+    return this.appliedPrice(clientId, product) + this.surchargeOf(clientId, address).fee;
   },
   /** 계약 단가만 — 등록돼 있지 않으면 `null`(정가로 떨어지기 **전**의 사실).
    *  주문서가 "계약단가 적용 / 계약단가와 다름 / 미등록"을 구분해야 해서 필요하다.

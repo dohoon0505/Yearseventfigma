@@ -2387,6 +2387,46 @@ button.ord-sum__row:hover { background: var(--c-surface-2); }
 }
 .cli-note__help { margin-top: 8px; font-size: var(--fs-12); line-height: 1.5; color: var(--c-text-4); }
 
+/* ── 지역 추가 배송비(시안 'A-12 거래처 정보 창' · 2026-12-02) — 거래 조건 카드 끝 구역 ──
+   고르기는 매출 채널과 같은 `.seg-pill` 그대로(치수·색 — 한 창 안 두 고르기의 모양을 맞춘다). 시안 hex 는 토큰으로 옮겼다:
+   #e4e4ea → --c-divider-cool · #3d4fc4 → --c-indigo · #eceefb → --c-blue-soft-2 · #6a6a75 → --c-text-4 · #44444d → --c-text-2.
+   좁은 창(1280)에서는 고르기가 라벨 아래 줄로 꺾인다(flex-wrap — 가로 스크롤 없음). */
+.modal-panel--cli .cli-fee {
+  flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px;
+  padding: 14px 20px; border-top: 1px solid var(--c-divider-cool);
+}
+.modal-panel--cli .cli-fee__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.modal-panel--cli .cli-fee__k { display: inline-flex; align-items: center; gap: 8px; }
+.modal-panel--cli .cli-fee__t { font-size: var(--fs-14); font-weight: var(--fw-bold); color: var(--c-text-strong); }
+.modal-panel--cli .cli-fee__mark {
+  display: inline-flex; align-items: center; padding: 1px 6px; border-radius: var(--r-sm);
+  background: var(--c-blue-soft-2); color: var(--c-indigo); font-size: var(--fs-11); font-weight: var(--fw-bold);
+}
+.modal-panel--cli .cli-fee__mark[hidden] { display: none; }
+.modal-panel--cli .cli-fee__help { margin: 0; font-size: var(--fs-13); line-height: 1.5; color: var(--c-text-4); word-break: keep-all; }
+.modal-panel--cli .cli-fee__lock {
+  display: flex; align-items: center; gap: 6px; margin: 0;
+  font-size: var(--fs-13); font-weight: var(--fw-semibold); color: var(--c-text-2);
+}
+.modal-panel--cli .cli-fee__lock svg { flex: 0 0 auto; }
+/* 상자를 감싼 status 칸 — 늘 접근성 트리에 있어야 안쪽에 넣은 글을 화면낭독기가 읽는다. 그래서 비어도 display:none 으로
+   빼지 않고(빼면 고르는 순간 칸과 글이 함께 생겨 읽히지 않는 경우가 있다) 높이 0 칸이 먹는 구역 gap(10px)만 상쇄한다. */
+.modal-panel--cli .cli-fee__live:empty { margin-top: -10px; }
+.modal-panel--cli .cli-fee__note {
+  display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: var(--r-xl);
+  background: var(--c-blue-soft-2); font-size: var(--fs-13); line-height: 1.5; color: var(--c-text-strong); word-break: keep-all;
+}
+.modal-panel--cli .cli-fee__nr { display: flex; gap: 8px; margin: 0; }
+.modal-panel--cli .cli-fee__nk { flex: 0 0 64px; font-weight: var(--fw-bold); color: var(--c-indigo); }
+.modal-panel--cli .cli-fee__nv { font-weight: var(--fw-semibold); }
+/* 굵은 연락처 줄의 조각(계산서 이메일 · '이름 번호') — 번호가 하이픈 뒤에서 꺾이지 않게 한 덩어리로 두고 ' · ' 자리에서만 꺾는다(.st-nw 선례) */
+.modal-panel--cli .cli-fee__nw { white-space: nowrap; }
+/* 잠김(탈퇴한 거래처) — 초점은 가는 버튼이다(aria-disabled). 고른 칸은 회색 면, 안 고른 칸은 더 옅은 면 */
+.modal-panel--cli .cli-fee .seg-pill__btn[aria-disabled="true"] {
+  cursor: not-allowed; border-color: var(--c-divider-cool); background: var(--c-surface-2); color: var(--c-text-4);
+}
+.modal-panel--cli .cli-fee .seg-pill__btn.is-on[aria-disabled="true"] { background: var(--c-divider-cool); color: var(--c-text-3); }
+
 /* ── 배너(승인대기 · 반려) ─────────────────────────────────── */
 .cli-banner {
   display: flex; align-items: center; gap: 16px; padding: 14px 18px;

@@ -9,6 +9,7 @@ import { DATA_NOW } from "./admin-mock.js";
 import { seedHistory, pushHistory } from "./order-history.js";
 import { cancelFeeError, orderFeeError } from "./order-rules.js";
 import { formatDateLabel, mockDates } from "../util/date.js";
+import { seedB2cChannelName } from "./b2c-channel-seed.js";
 
 /* 날짜는 DATA_NOW 기준 상대 생성 — 절대값으로 박아두면 시간이 흐르면서
    기간 필터·대쉬보드의 "오늘" 집계에 걸리는 행이 하나도 없어진다.
@@ -25,19 +26,11 @@ const dlv = (d, t) => `${formatDateLabel(d)}T${t}`;
 /* 담당자 이름 목록은 시스템 관리 > 담당자 디렉터리(staff-mock)에서 파생 —
    담당자 관련설정에서 추가/삭제하면 B2C 담당자 피커에도 그대로 반영된다. */
 export { staffNames, staffOptions };
-export const B2C_CHANNELS = ["네이버 스토어", "카카오톡 채널", "전화 주문", "자사몰", "인스타그램 DM", "거래처 직접"];
-/* 주문경로 부가 정보 — **표시 전용**이다.
-   ⚠️ 배열 `B2C_CHANNELS` 의 모양은 바꾸지 않는다 — `channel` 필드값이자 검색 대상이다.
-   ⚠️ 채널 수수료·정산 주기는 **없다**. 디자인 단계에서 잘못 들어간 개념이라 2026-09-17 에 걷어냈다
-      (명세 10.4 Q11) — 되살리지 말 것. B2C 정산은 외부 채널 정산서가 원본이다. */
-export const B2C_CHANNEL_META = {
-  "네이버 스토어":   { desc: "스마트스토어 주문 유입" },
-  "카카오톡 채널":   { desc: "상담 후 수동 접수" },
-  "전화 주문":       { desc: "유선 상담 · 계좌 입금" },
-  "자사몰":          { desc: "직접 결제 · PG 정산" },
-  "인스타그램 DM":   { desc: "DM 상담 · 송금 확인" },
-  "거래처 직접":     { desc: "거래처가 직접 접수" },
-};
+/* 주문경로는 정해진 여섯 값이 아니라 **목록**이다(2026-12-02 시안 X-4 'B2C 유입설정' · 명세 5.6a) — store `b2cChannels` 에 저장되고
+   읽기·쓰기·검사는 data/b2c-channels.js 가 한다. 주문 레코드는 이름이 아니라 번호 **`channelId`**("ch1" …)를 가진다 — 화면은 번호로
+   지금 이름을 찾아 보인다(이름을 수정하면 지난 주문도 새 이름). 예전 `B2C_CHANNELS`(이름 배열) · `B2C_CHANNEL_META`(설명)는 지웠다 —
+   처음 여섯과 그 설명은 data/b2c-channel-seed.js 로 옮겼다. 되살리지 말 것(이름 글자를 주문에 다시 저장하게 된다).
+   ⚠️ 주문경로에 수수료·정산 주기는 **없다**(2026-09-17 걷어냄 · 명세 10.4 Q11) — B2C 정산은 외부 채널 정산서가 원본이다. */
 /* 결제 상태 — 주문서에 적힌 사실로 레코드에 남기되 파생·집계가 읽지 않는다(표시 전용). */
 export const B2C_PAY_STATES = ["선결제 완료", "입금 대기", "후불 정산"];
 /* 워크플로: 접수대기(신규 유입) → 주문접수(담당자 확인) → 배송완료(사진+인수자 저장 시 자동) */
@@ -53,7 +46,7 @@ export const productPrice = (name) => B2C_PRODUCTS.find((p) => p.name === name)?
 export const B2C_ORDERS = [
   {
     id: "b1", orderNo: `${NO_PREFIX}-0006`, receivedAt: rcv(D.dayOff(0), "15:20"),
-    manager: "", channel: "네이버 스토어", // API 자동등록 → 담당자 미지정(열면 담당자 지정 우선)
+    manager: "", channelId: "ch1", // API 자동등록 → 담당자 미지정(열면 담당자 지정 우선)
     ordererName: "정하윤", ordererPhone: "010-0000-3001",
     ribbonPhrase: "삼가 고인의 명복을 빕니다", ribbonSender: "정하윤",
     image: "", product: "근조바구니", amount: 50000,
@@ -64,7 +57,7 @@ export const B2C_ORDERS = [
   },
   {
     id: "b2", orderNo: `${NO_PREFIX}-0005`, receivedAt: rcv(D.dayOff(0), "10:05"),
-    manager: "박사원", channel: "카카오톡 채널",
+    manager: "박사원", channelId: "ch2",
     ordererName: "이건영", ordererPhone: "010-0000-3002",
     ribbonPhrase: "축 결혼(祝 結婚)", ribbonSender: "이건영·김하은",
     image: "", product: "3단화환(고급형)", amount: 60000,
@@ -75,7 +68,7 @@ export const B2C_ORDERS = [
   },
   {
     id: "b3", orderNo: `${NO_PREFIX}-0004`, receivedAt: rcv(D.dayOff(-1), "16:40"),
-    manager: "이대리", channel: "전화 주문",
+    manager: "이대리", channelId: "ch3",
     ordererName: "최민재", ordererPhone: "010-0000-3003",
     ribbonPhrase: "축 개업(祝 開業)", ribbonSender: "(주)레이어드 임직원 일동",
     image: "", product: "4단화환(표준형)", amount: 95000,
@@ -86,7 +79,7 @@ export const B2C_ORDERS = [
   },
   {
     id: "b4", orderNo: `${NO_PREFIX}-0003`, receivedAt: rcv(D.daysAgo(3), "09:30"),
-    manager: "최과장", channel: "자사몰",
+    manager: "최과장", channelId: "ch4",
     ordererName: "한유경", ordererPhone: "010-0000-3004",
     ribbonPhrase: "화혼을 축하합니다", ribbonSender: "한유경",
     image: "", product: "중형 꽃바구니", amount: 80000,
@@ -97,7 +90,7 @@ export const B2C_ORDERS = [
   },
   {
     id: "b5", orderNo: `${NO_PREFIX}-0002`, receivedAt: rcv(D.daysAgo(4), "13:15"),
-    manager: "오임찬", channel: "인스타그램 DM",
+    manager: "오임찬", channelId: "ch5",
     ordererName: "강도훈", ordererPhone: "010-0000-3005",
     ribbonPhrase: "축 취임(祝 就任)", ribbonSender: "강도훈",
     image: "", product: "서양란(고급형)", amount: 80000,
@@ -109,7 +102,7 @@ export const B2C_ORDERS = [
   },
   {
     id: "b6", orderNo: `${NO_PREFIX}-0001`, receivedAt: rcv(D.daysAgo(5), "11:00"),
-    manager: "김총무", channel: "거래처 직접",
+    manager: "김총무", channelId: "ch6",
     ordererName: "서지호", ordererPhone: "010-0000-3006",
     ribbonPhrase: "삼가 고인의 명복을 빕니다", ribbonSender: "고이메모리얼 일동",
     image: "", product: "동양란(기본형)", amount: 50000,
@@ -186,4 +179,4 @@ export function b2cSetManager(id, name) {
 
 /* 처리 이력 시드 — 각 레코드의 기존 날짜에서 분 오프셋으로만 파생한다.
    절대 날짜를 새로 쓰면 '오늘' 집계가 깨진다(파일 상단 경고 참조). */
-B2C_ORDERS.forEach((o) => seedHistory(o, "receivedAt"));
+B2C_ORDERS.forEach((o) => seedHistory(o, "receivedAt", { routeName: seedB2cChannelName(o.channelId) })); // 첫 줄은 접수 때(시드)의 주문경로 이름 글자

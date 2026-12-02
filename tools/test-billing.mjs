@@ -1417,6 +1417,44 @@ const sw = (id, ym) => S.settlementOf(client(id), ym, NOW);
   store.removeClient(WT);
   eq("⑩ 뒷정리 — 시험 거래처 · 주문이 남지 않는다", [!!client(WT), B2B.b2bList().some((o) => o.clientId === WT)], [false, false]);
 }
+{
+  /* ⑫ 지역 추가 배송비를 주문 금액에 더하지 않음(시안 A-12 · 2026-12-02 운영자 답 R6 ① · 명세 4.2 excludeSurcharge · 4.3) —
+     금액은 store.surchargeOf / autoAmount 한 곳(관리자 B2B 등록 위저드 · 포털 주문 퍼널). 지역 규칙(intake-rules)은 거래처를 모른다. */
+  const { evaluateAddress } = await import(R + "data/intake-rules.js");
+  const { surchargeFor, deliveryFeeFor } = await import(R + "data/delivery-fees.js");
+  const JEJU = "제주특별자치도 제주시 예시로 12";
+  const PLAIN = "서울특별시 중구 예시로 1";
+  const BLOCK = "전라남도 신안군 예시로 3";
+  const P = "3단화환(고급형)";
+  // 시드 — 거래 조건 글이 배송비를 따로 청구하거나 받지 않는다고 말하는 세 곳만 켜져 있다
+  eq("⑫ 시드 — 켜진 거래처는 C014 · C017 · C018 셋", store.get().clients.filter((c) => c.excludeSurcharge).map((c) => c.id), ["C014", "C017", "C018"]);
+  eq("⑫ 꺼진 거래처(C001) · 추가 배송비 지역", store.surchargeOf("C001", JEJU), { fee: 10000, region: "제주시", ruleFee: 10000, ruleRegion: "제주시", excluded: false });
+  eq("⑫ 켜진 거래처(C017) · 같은 주소 → 더하지 않음", store.surchargeOf("C017", JEJU), { fee: 0, region: "", ruleFee: 10000, ruleRegion: "제주시", excluded: true });
+  eq("⑫ 켜진 거래처 · 추가 배송비 없는 주소 → 뺀 것이 없다", store.surchargeOf("C017", PLAIN), { fee: 0, region: "", ruleFee: 0, ruleRegion: "", excluded: false });
+  eq("⑫ 거래처를 모르면 규칙 그대로(null · 없는 id)", [store.surchargeOf(null, JEJU).fee, store.surchargeOf("C999", JEJU).fee], [10000, 10000]);
+  eq("⑫ 옛 어댑터 deliveryFeeFor 는 규칙 그대로", deliveryFeeFor(JEJU), { fee: 10000, region: "제주시" });
+  eq("⑫ autoAmount — 꺼짐 = 적용 단가 + 추가 배송비", store.autoAmount("C001", P, JEJU), store.appliedPrice("C001", P) + 10000);
+  eq("⑫ autoAmount — 켜짐 = 적용 단가만", store.autoAmount("C017", P, JEJU), store.appliedPrice("C017", P));
+  eq("⑫ autoAmount — 상품이 없으면 0", store.autoAmount("C001", "", JEJU), 0);
+  eq("⑫ 켜도 배송 불가는 그대로(판정 엔진은 거래처를 모른다)", [evaluateAddress(BLOCK).blocked, surchargeFor(client("C017"), BLOCK).fee], [true, 0]);
+  // ⚠️ 이 시험은 **저장소 updateClient 가 펼친 레코드의 이 칸을 지키는지**만 본다(포털 화면 코드는 DOM 을 불러 여기서 부를 수 없다).
+  //    포털 회사정보 수정(settlement.js `{ ...(currentClient() || client), ...patch }`) · 약관 게이트(login.js)가 레코드를 펼쳐 덮는 것은
+  //    코드를 읽어 확인했다(2026-12-02) — 그 화면이 patch 만 쓰도록 바뀌면 이 시험은 그 회귀를 잡지 못한다.
+  store.updateClient({ ...client("C017"), companyName: "(주)홈박스", email: "c017@example.com", address: "경기도 파주시 예시로 117" });
+  eq("⑫ 펼친 레코드로 다른 칸을 저장해도 값 유지(updateClient)", client("C017").excludeSurcharge, true);
+  // 관리자 창의 저장(writeForm 대역) — 켜고 끄기가 저장되고 금액이 따라온다
+  store.updateClient({ ...client("C001"), excludeSurcharge: true });
+  eq("⑫ C001 을 켜면 같은 주소 금액이 단가만", [client("C001").excludeSurcharge, store.autoAmount("C001", P, JEJU)], [true, store.appliedPrice("C001", P)]);
+  store.updateClient({ ...client("C001"), excludeSurcharge: false });
+  eq("⑫ 다시 끄면 추가 배송비를 더한다", store.surchargeOf("C001", JEJU).fee, 10000);
+  // 옛 저장본 — 칸이 없는 레코드는 꺼짐(시드에 값이 없는 거래처) · 시드에 값이 있는 거래처는 시드 값으로 채워진다(hydrate 의 백필)
+  const raw = JSON.parse(localStorage.getItem("yeop.store.v5"));
+  raw.clients = raw.clients.map((c) => { if (c.id !== "C001" && c.id !== "C017") return c; const { excludeSurcharge: _x, ...r } = c; return r; });
+  localStorage.setItem("yeop.store.v5", JSON.stringify(raw));
+  store.hydrate();
+  eq("⑫ 옛 저장본 · 칸 없음 → 꺼짐(C001)", [!!client("C001").excludeSurcharge, store.surchargeOf("C001", JEJU).fee], [false, 10000]);
+  eq("⑫ 옛 저장본 · 칸 없음 · 시드가 켠 거래처(C017)는 시드 값", !!client("C017").excludeSurcharge, true);
+}
 
 console.log(`billing: ${pass} passed, ${fail} failed`);
 if (fail) { bad.forEach((b) => console.log("  x " + b)); process.exit(1); }

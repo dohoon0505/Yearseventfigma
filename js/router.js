@@ -29,6 +29,7 @@ const routes = [
   { hash: "#/admin/dashboard",  load: () => import("./pages/admin-dashboard.js"),  shell: true, nav: "#/admin/dashboard",  variant: "admin", requiresRole: "admin" },
   { hash: "#/admin/orders",     load: () => import("./pages/admin-orders.js"),     shell: true, nav: "#/admin/orders",     variant: "admin", requiresRole: "admin" },
   { hash: "#/admin/b2c",        load: () => import("./pages/admin-b2c.js"),        shell: true, nav: "#/admin/b2c",        variant: "admin", requiresRole: "admin" },
+  { hash: "#/admin/b2c-channels", load: () => import("./pages/admin-b2c-channels.js"), shell: true, nav: "#/admin/b2c-channels", variant: "admin", requiresRole: "admin" },
   { hash: "#/admin",            load: () => import("./pages/admin-clients.js"),    shell: true, nav: "#/admin",            variant: "admin", requiresRole: "admin" },
   { hash: "#/admin/settlement", load: () => import("./pages/admin-settlement.js"), shell: true, nav: "#/admin/settlement", variant: "admin", requiresRole: "admin" },
   { hash: "#/admin/pricing",    load: () => import("./pages/admin-pricing.js"),    shell: true, nav: "#/admin/pricing",    variant: "admin", requiresRole: "admin" },

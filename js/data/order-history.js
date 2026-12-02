@@ -56,12 +56,16 @@ export function pushHistory(order, type, label, at) {
    ⚠️ 절대 날짜를 새로 쓰지 말 것. 각 레코드의 **기존 날짜에서 분 오프셋으로만**
       파생한다 — 원본이 mockDates(DATA_NOW) 상대값이므로 상대 생성 규약이
       자동으로 지켜진다. 절대값을 쓰는 순간 '오늘' 집계가 다시 깨진다. */
-export function seedHistory(order, receivedKey = "receivedAt") {
+/* `opts.routeName`(B2C 만) — 첫 줄 '주문 접수 · {주문경로 이름}' 의 이름 글자. B2C 주문은 주문경로를 번호(`channelId`)로 가리키므로
+   (시안 X-4 · 명세 5.6a) 호출부가 접수 때의 이름을 넘긴다. 이력은 글자로 남는 기록이라 나중에 이름을 수정해도 이 줄은 그대로다(명세 10.4 Q47).
+   B2B 는 넘기지 않아 꼬리 없이 '주문 접수' 다. */
+export function seedHistory(order, receivedKey = "receivedAt", opts = {}) {
   const base = order[receivedKey];
   const list = [];
   const add = (type, label, at) => list.push(histEntry(type, label, at));
 
-  add("created", `주문 접수${order.channel ? " · " + order.channel : ""}`, histAt(base));
+  const route = opts.routeName ?? order.channel;
+  add("created", `주문 접수${route ? " · " + route : ""}`, histAt(base));
   if (order.manager) add("manager", `담당자 ${order.manager} 지정`, histAt(base, 12));
 
   if (order.status === "취소") {

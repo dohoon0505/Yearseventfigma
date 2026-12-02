@@ -116,6 +116,9 @@ const seedPending = (c) => {
   return { status: "활성", password: DEMO_PASSWORD, managerName: name, contact: phone, ...c };
 };
 
+/* `excludeSurcharge: true`(추가 배송비를 주문 금액에 더하지 않음 · 시안 A-12 · 운영자 답 R6 ① · 2026-12-02)는 거래 조건 글이 배송비를
+   따로 청구하거나 받지 않는다고 분명히 말하는 세 곳에만 둔다 — C014 '배송비 발생지역의 경우 별도 청구' · C017 '추가배송비… 개별청구' ·
+   C018 '배송비 일절 없음'. 없음 = 꺼짐(지금처럼 더함). ⚠️ 저장값이 시드를 이기지만(hydrate) 옛 저장본에는 이 칸이 없어 시드 값이 채워진다. */
 export const INITIAL_CLIENTS = [
   seed({ id: "C001", accountId: "hanbit", companyName: "한빛과학(주)", bizNumber: "000-00-00001", ceoName: "김민준", department: "", email: "c001@example.com", address: "서울특별시 강남구 예시로 101 한빛빌딩", joinDate: "2024-12-11", invoiceDay: "1", clientNote: "화환 6만" }),
   seed({ id: "C002", accountId: "saebom", companyName: "새봄푸드(주)", bizNumber: "000-00-00002", ceoName: "이서연", department: "", email: "c002@example.com", address: "서울특별시 송파구 예시로 202", joinDate: "2026-01-08", invoiceDay: "1", clientNote: "" }),
@@ -130,11 +133,11 @@ export const INITIAL_CLIENTS = [
   seed({ id: "C011", accountId: "onnuri", companyName: "(주)온누리헬스", bizNumber: "000-00-00011", ceoName: "서준호", department: "", email: "c011@example.com", address: "서울특별시 송파구 예시로 111", joinDate: "2025-12-03", invoiceDay: "15", clientNote: "3단(50,000원) 또는 4단(90,000원) 중 선택\n화분 80,000원 · 동서양란 80,000원 고정\n배송지연 이슈 또는 배송완료 시 빠른 소통 요망\n총담당자: 이해린 대리" }),
   seed({ id: "C012", accountId: "bareun", companyName: "법무법인 바른길", bizNumber: "000-00-00012", ceoName: "신예린", department: "", email: "c012@example.com", address: "서울특별시 서초구 예시로 112, 14층", joinDate: "2024-12-11", invoiceDay: "1", clientNote: "화환 5만원 / 담당 변호사에게 배송사진 전송" }),
   seed({ id: "C013", accountId: "daon", companyName: "(주)다온유통", bizNumber: "000-00-00013", ceoName: "권태양", department: "", email: "c013@example.com", address: "서울특별시 송파구 예시로 113", joinDate: "2026-01-08", invoiceDay: "1", clientNote: "" }),
-  seed({ id: "C014", accountId: "parancode", companyName: "(주)파란코드", bizNumber: "000-00-00014", ceoName: "황은숙", department: "", email: "c014@example.com", address: "서울특별시 강남구 예시로 114", joinDate: "2025-12-11", invoiceDay: "1", clientNote: "3단화환 '특대' 상품으로 고정, 75,000원\n쌀화환 10kg 요청 시 쌀화환 발송, 75,000원\n배송비 발생지역의 경우 별도 청구" }),
+  seed({ id: "C014", accountId: "parancode", companyName: "(주)파란코드", bizNumber: "000-00-00014", ceoName: "황은숙", department: "", email: "c014@example.com", address: "서울특별시 강남구 예시로 114", joinDate: "2025-12-11", invoiceDay: "1", clientNote: "3단화환 '특대' 상품으로 고정, 75,000원\n쌀화환 10kg 요청 시 쌀화환 발송, 75,000원\n배송비 발생지역의 경우 별도 청구", excludeSurcharge: true }),
   seed({ id: "C015", accountId: "hangyeol-yja", companyName: "법무법인 한결", bizNumber: "000-00-00008", ceoName: "윤서아", department: "윤지아 변호사", email: "c015@example.com", address: "서울특별시 종로구 예시로 808 한결빌딩", joinDate: "2025-04-30", invoiceDay: "1", clientNote: "윤지아 변호사님" }),
   seed({ id: "C016", accountId: "layered", companyName: "주식회사 레이어드", bizNumber: "000-00-00016", ceoName: "배준영", department: "", email: "c016@example.com", address: "대전광역시 중구 예시로 116, 9층", joinDate: "2025-09-01", invoiceDay: "1", clientNote: "항상 고급형으로, 60,000원" }),
-  seed({ id: "C017", accountId: "homebox", companyName: "(주)홈박스", bizNumber: "000-00-00017", ceoName: "송지후", department: "", email: "c017@example.com", address: "경기도 파주시 예시로 117", joinDate: "2025-06-24", invoiceDay: "1", clientNote: "★ 상품금액 75,000원으로 기재, 무조건 특대상품 발송\n★ 추가배송비·취소비용 등 추가비용 개별청구\n★ 배송완료 이미지 전달 필수" }),
-  seed({ id: "C018", accountId: "coretech", companyName: "(주)코어테크", bizNumber: "000-00-00018", ceoName: "전하율", department: "", email: "c018@example.com", address: "서울특별시 금천구 예시로 118, 4층", joinDate: "2025-05-26", invoiceDay: "1", clientNote: "화환 무조건 8만(기본) / 배송비 일절 없음" }),
+  seed({ id: "C017", accountId: "homebox", companyName: "(주)홈박스", bizNumber: "000-00-00017", ceoName: "송지후", department: "", email: "c017@example.com", address: "경기도 파주시 예시로 117", joinDate: "2025-06-24", invoiceDay: "1", clientNote: "★ 상품금액 75,000원으로 기재, 무조건 특대상품 발송\n★ 추가배송비·취소비용 등 추가비용 개별청구\n★ 배송완료 이미지 전달 필수", excludeSurcharge: true }),
+  seed({ id: "C018", accountId: "coretech", companyName: "(주)코어테크", bizNumber: "000-00-00018", ceoName: "전하율", department: "", email: "c018@example.com", address: "서울특별시 금천구 예시로 118, 4층", joinDate: "2025-05-26", invoiceDay: "1", clientNote: "화환 무조건 8만(기본) / 배송비 일절 없음", excludeSurcharge: true }),
   seed({ id: "C019", accountId: "haneul", companyName: "주식회사 하늘빛", bizNumber: "000-00-00019", ceoName: "노승우", department: "", email: "c019@example.com", address: "서울특별시 중랑구 예시로 119, 6층", joinDate: "2026-02-10", invoiceDay: "1", clientNote: "담당: 김하나" }),
   /* ── 약관 동의 전 가상 거래처(C020~) — 주문은 b2b-mock 이 가입일 이후로만 만든다(누리솔루션은 0건) ──
      발급일을 INVOICE_DAYS 안에서 갈라 첫 명세서 단계가 다르게 보인다: 1·3·7일(지난달분 마감 지남) ·

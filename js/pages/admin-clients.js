@@ -575,7 +575,9 @@ export function mount(root, { nav }) {
        등록 뒤에도 버튼이 '등록'으로 남아, 한 번 더 누르면 같은 id 의 레코드가 하나 더 생겼다(실측 C020 ×2). */
     let isEdit = !!client;
     const form = client
-      ? { salesRoute: "미지정", salesDate: "", salesMemo: "", bizLicense: null, clientNote: "", channel: "일반", ...client }
+      ? { salesRoute: "미지정", salesDate: "", salesMemo: "", bizLicense: null, clientNote: "", channel: "일반", ...client,
+          /* 지역 추가 배송비(시안 A-12) — 옛 저장본·포털 가입 레코드에는 칸이 없다(없음 = 꺼짐 · 늘 불린으로 읽는다) */
+          excludeSurcharge: !!client.excludeSurcharge }
       : {
           id: nextId(store.get().clients), accountId: "", password: "", companyName: "", bizNumber: "", ceoName: "",
           /* 모달에서 편집하지는 않지만 키는 남긴다 — 정산 명세서·주문 모달의 거래처 대표
@@ -583,7 +585,7 @@ export function mount(root, { nav }) {
           managerName: "", contact: "",
           department: "", email: "", address: "", status: "활성", joinDate: formatDateLabel(new Date()),
           invoiceDay: "1", clientNote: "", channel: "일반", bizLicense: null,
-          salesRoute: "미지정", salesDate: "", salesMemo: "",
+          salesRoute: "미지정", salesDate: "", salesMemo: "", excludeSurcharge: false,
         };
     let menuOpen = false;
     /* 이 창에서 발급한 임시비밀번호와 그 시각 — 레일·약관 배너가 '…까지 유효'를 같은 값으로 말한다.
@@ -689,7 +691,9 @@ export function mount(root, { nav }) {
       const shared = sharedBizKeys(store.get().clients);
       const showDept = isEdit && form.department && shared.has(normalizeBiz(form.bizNumber));
       const meta = [form.accountId || "아이디 미정", isEdit ? `가입 ${form.joinDate}` : "신규 등록",
-        form.bizNumber ? `사업자 ${form.bizNumber}` : null, `명세서 매월 ${invoiceDayOf(form)}일 · 동의 마감 ${deadlineDayOf(invoiceDayOf(form))}일 13:00`]
+        form.bizNumber ? `사업자 ${form.bizNumber}` : null, `명세서 매월 ${invoiceDayOf(form)}일 · 동의 마감 ${deadlineDayOf(invoiceDayOf(form))}일 13:00`,
+        /* 시안 A-12 — **저장된** 값이 켜졌을 때만(저장 전 고른 값은 거래 조건 카드의 '수정됨' 표 · 안내 상자가 말한다) */
+        isEdit && feeStored() ? "추가 배송비 더하지 않음" : null]
         .filter(Boolean).join(" · ");
       return html`
         <div class="ord-hd__l">
@@ -805,6 +809,59 @@ export function mount(root, { nav }) {
                 <span class="cli-hist__at">${h.at}</span></div>`)
             : html`<p class="cli-hist__empty">이 창에서 한 변경이 여기에 쌓입니다. 이 목록은 창을 닫으면 사라집니다(따로 보관하지 않습니다).</p>`}
         </div>`;
+    };
+
+    /* ── 지역 추가 배송비(시안 'A-12 거래처 정보 창' · 2026-12-02 운영자 답 R6 ①) ──
+       거래 조건 카드 끝의 구역 하나. 값은 레코드 `excludeSurcharge`(불린 · 기본 false) — 켜면(더하지 않음) 관리자 B2B 등록 위저드 ·
+       포털 주문 퍼널의 자동 금액에서 추가 배송비를 빼고 적용 단가만 채운다(store.surchargeOf · autoAmount). 배송 불가 · 상품 제한은 그대로다.
+       원장 값이라 저장 버튼을 지난다(상태 pill 처럼 즉시 반영하지 않는다). 매출 채널과 같은 두 칸 고르기(.seg-pill + bindRadioGroup)지만
+       `data-seg` 를 쓰지 않는다 — 매출 채널의 onPick 이 문자열을 그대로 써서 'false' 가 저장된다. `data-fee`("add"|"skip")로 따로 묶는다.
+       저장 전(저장된 값과 다를 때)에만 라벨 옆 '수정됨' 표와 안내 상자(적용 시점 · 알릴 일)가 선다 — 신규 등록 창에는 없다(비교할 저장값이 없다).
+       탈퇴한 거래처는 이 칸만 잠근다(aria-disabled — 초점은 간다 · 누르면 이유 토스트 · 원장의 다른 칸은 예전처럼 잠그지 않는다). */
+    const FEE_LOCK = "탈퇴한 거래처라 변경할 수 없습니다.";
+    const feeStored = () => !!storedRec().excludeSurcharge;
+    const feeLocked = () => isEdit && isWithdrawn(storedRec());
+    const feeChanged = () => isEdit && !!form.excludeSurcharge !== feeStored();
+    /** 안내 상자 '알릴 일' 의 굵은 줄 — **저장된 레코드**의 계산서 이메일 · 정산·회계 담당자 이름 번호(없는 조각은 뺀다) */
+    /* 조각 배열로 돌려준다 — 화면이 조각마다 nowrap 으로 감싸 번호가 하이픈 뒤에서 꺾이지 않게 하고 ' · ' 자리에서만 꺾는다 */
+    const feeContactParts = () => {
+      const mail = String(storedRec().email ?? "").trim();
+      const b = store.getBillingContactOf(form.id);
+      const who = b ? [b.name, b.phone].map((x) => String(x ?? "").trim()).filter(Boolean).join(" ") : "";
+      return [mail, who].filter(Boolean);
+    };
+    /** 상자 글의 지문 — 상자가 없으면 "" · 있으면 굵은 줄 조각(담당자 관리 창에서 정산 담당 이름 · 번호를 고치면 바뀐다) */
+    const feeNoteKey = () => (feeChanged() ? `1|${feeContactParts().join("|")}` : "");
+    const feeNoteBody = () => {
+      if (!feeChanged()) return "";
+      const parts = feeContactParts();
+      return html`<div class="cli-fee__note">
+        <p class="cli-fee__nr"><b class="cli-fee__nk">적용 시점</b><span>저장한 뒤 새로 들어오는 주문과 금액을 다시 채울 때부터 적용됩니다. 이미 접수된 주문의 금액은 변경되지 않습니다.</span></p>
+        <p class="cli-fee__nr"><b class="cli-fee__nk">알릴 일</b><span>거래 조건을 변경한 것이므로 정산·회계 담당자에게 이메일로 알려 주세요.${parts.length
+          ? html`<br /><b class="cli-fee__nv">${parts.map((x, i) => html`${i ? " · " : ""}<span class="cli-fee__nw">${x}</span>`)}</b>`
+          : ""}</span></p>
+      </div>`;
+    };
+    const feeBody = () => {
+      const skip = !!form.excludeSurcharge;
+      const lk = feeLocked();
+      const opts = [["add", "주문 금액에 더함", !skip], ["skip", "더하지 않음", skip]];
+      return html`
+        <div class="cli-fee__row">
+          <span class="cli-fee__k"><span class="cli-fee__t" id="cli-fee-lbl">지역 추가 배송비</span>
+            <span class="cli-fee__mark" data-fee-mark aria-hidden="true" ${feeChanged() ? "" : "hidden"}>수정됨</span></span>
+          <div class="seg-pill" role="radiogroup" aria-labelledby="cli-fee-lbl" aria-describedby="cli-fee-help">
+            ${opts.map(([v, label, sel]) => lk
+              ? html`<button type="button" class="seg-pill__btn ${sel ? "is-on" : ""}" data-fee-locked="${v}" role="radio"
+                  aria-checked="${sel ? "true" : "false"}" aria-disabled="true" aria-describedby="cli-fee-why" tabindex="${sel ? "0" : "-1"}">${label}</button>`
+              : html`<button type="button" class="seg-pill__btn ${sel ? "is-on" : ""}" data-fee="${v}" role="radio"
+                  aria-checked="${sel ? "true" : "false"}">${label}</button>`)}
+          </div>
+        </div>
+        <p class="cli-fee__help" id="cli-fee-help">‘더하지 않음’으로 두면 이 거래처의 주문 금액에 지역 추가 배송비를 더하지 않습니다. 배송 불가와 상품 제한은 그대로 적용됩니다.</p>
+        ${lk ? html`<p class="cli-fee__lock" id="cli-fee-why">${icon("lock", { size: 15 })}<span>${FEE_LOCK}</span></p>` : ""}
+        ${/* 상자를 감싼 칸은 늘 있다(role=status) — 안쪽을 넣고 빼야 화면낭독기가 나타난 글을 읽는다(숨긴 상자를 보이게 하는 것은 읽지 않는 경우가 있다) */ ""}
+        <div class="cli-fee__live" role="status" data-fee-note data-k="${feeNoteKey()}">${feeNoteBody()}</div>`;
     };
 
     /* ── 레일 ── */
@@ -955,6 +1012,7 @@ export function mount(root, { nav }) {
                 <p class="cli-note__help">메모가 아니라 이 거래처에만 적용되는 상품·금액·절차 규칙입니다. 한 줄에 한 규칙.
                   정하거나 변경하면 정산·회계 담당자에게 이메일로 알려 주세요.</p>
               </div>
+              <div class="cli-fee" data-slot="fee">${feeBody()}</div>
             </div>
             ${cliCard("회사 정보", "계산서 발행 기준", CARD_COMPANY, form)}
           </div>
@@ -1116,6 +1174,31 @@ export function mount(root, { nav }) {
       item: "[data-seg]", selClass: "is-on",
       onPick: (t) => { form[t.dataset.seg] = t.dataset.v; touched[t.dataset.seg] = 1; renderFt(); },
     });
+    /* 지역 추가 배송비 — 매출 채널과 다른 무리(`[data-fee]`). 값은 **불린**으로 쓴다. 고를 때 카드·원장을 다시 그리지 않는다:
+       표시(is-on·aria-checked·tabindex)는 bindRadioGroup 이, '수정됨' 표 · 안내 상자 · 푸터는 syncFee 가 그 자리만 고친다. */
+    const feeRadios = bindRadioGroup(panel, {
+      item: "[data-fee]", selClass: "is-on",
+      onPick: (t) => { form.excludeSurcharge = t.dataset.fee === "skip"; syncFee(); renderFt(); },
+    });
+    /** 저장된 값과 다르면 '수정한 항목' 에 세고 표 · 상자를 세우고, 저장된 값으로 되돌리면 그 칸의 수정 표시를 거둔다(수에서도 뺀다 — 이 칸만.
+     *  다른 칸은 예전처럼 되돌려도 남는다). 신규 등록 창은 표 · 상자가 없다(feeChanged 가 늘 거짓 — 등록 전 고른 값은 등록과 함께 저장된다).
+     *  상자 칸(role=status)은 **글이 바뀔 때만** 다시 쓴다 — 같은 글로 덮으면 화면낭독기가 되풀이해 읽는다. */
+    function syncFee() {
+      const ch = feeChanged();
+      /* 신규 등록 창은 저장된 값이 없어 기본값(꺼짐)과 다를 때 '수정한 항목' 에 센다(표 · 상자는 feeChanged 기준 그대로 — 신규 창에는 없다) */
+      const dirtyFee = isEdit ? ch : !!form.excludeSurcharge;
+      if (dirtyFee) touched.excludeSurcharge = 1; else delete touched.excludeSurcharge;
+      const mk = qs(panel, "[data-fee-mark]");
+      if (mk) mk.hidden = !ch;
+      const live = qs(panel, "[data-fee-note]");
+      /* 글이 바뀌는 때는 둘 — 상자가 서거나 걷힐 때, 서 있는 상자의 굵은 줄(정산 담당 이름 · 번호)이 바뀔 때(담당자 관리 창의 onChange) */
+      const k = feeNoteKey();
+      if (live && live.dataset.k !== k) { setHTML(live, feeNoteBody()); live.dataset.k = k; }
+    }
+    /** 구역을 통째로 다시 그린다 — 잠금이 바뀔 때(이 창에서 탈퇴 처리)만. 그때 초점은 머리의 상태 칸이라 다시 그려도 해가 없다. */
+    const renderFee = () => { const e = slot("fee"); if (e) { setHTML(e, feeBody()); feeRadios.sync(e); } };
+    /* 잠긴 고르기(탈퇴한 거래처) — 눌러도(Enter·Space 포함) 값은 그대로이고 이유를 토스트로 말한다(머리의 잠긴 상태 칸과 같은 수법) */
+    on(panel, "click", "[data-fee-locked]", () => toast(FEE_LOCK, "warn"));
 
     /* 상태 전환은 **즉시 반영**한다 — 지금 동작이 그렇고 토스트 문구도 즉시 통보를 전제한다.
        저장 버튼에 태우면 "승인했습니다"가 거짓말이 된다. */
@@ -1145,6 +1228,11 @@ export function mount(root, { nav }) {
           /* 거부 사유는 지우지 않는다 — 탈퇴는 '기록은 남긴다'(반려된 거래처를 탈퇴 처리해도 왜 반려했는지가 남는다 · 배너는 반려일 때만 뜬다). */
           writeStatus(WITHDRAWN, storedRec().rejectReason || "", { withdrawnAt: at });
           push(`탈퇴 처리 · ${at.slice(0, 10)}`, "danger");
+          /* 지역 추가 배송비는 탈퇴한 거래처에서 바꿀 수 없다(시안 A-12) — 저장 안 한 값은 저장된 값으로 되돌리고 구역을 잠근 모양으로 */
+          form.excludeSurcharge = feeStored();
+          delete touched.excludeSurcharge;
+          renderFee();
+          renderFt();
           afterStatus();
           toast(`${storedRec().companyName} 거래처를 탈퇴 처리했습니다. 이제 로그인할 수 없습니다.`, "warn");
         },
@@ -1221,8 +1309,9 @@ export function mount(root, { nav }) {
     /* 담당자 관리 — 원장 **위에 스택**으로 연다. 화면을 옮기지 않으므로 작성 중인
        원장 편집이 살아 있다. ⚠️ 핸들을 `activeModal` 에 담지 말 것(→ contacts-modal.js). */
     on(panel, "click", "[data-action='go-contacts']", () => {
-      /* 약관 배너의 '연락' 줄이 정산 담당자를 읽는다 — 담당자를 고치면 배너도 같이 다시 그린다. */
-      openContactsModal({ client: form, toast, onChange: () => { renderRail(); renderBanner(); refreshList(); },
+      /* 약관 배너의 '연락' 줄 · 지역 추가 배송비 안내 상자의 굵은 줄이 정산 담당자를 읽는다 — 담당자를 고치면 둘도 같이 다시 그린다
+         (상자는 글이 바뀔 때만 — syncFee). */
+      openContactsModal({ client: form, toast, onChange: () => { renderRail(); renderBanner(); refreshList(); syncFee(); },
         /* 명단을 바꿨으면 레일이 다시 그려져 이 버튼이 떨어져 있다 — 닫은 뒤 새 버튼으로 */
         onClose: () => refocus("[data-action='go-contacts']") });
     });
@@ -1310,6 +1399,12 @@ export function mount(root, { nav }) {
       const emIn = qs(panel, "[data-cf='email']");
       if (emIn && emIn.value !== form.email) emIn.value = form.email;
       const created = !isEdit;
+      /* 지역 추가 배송비 — 탈퇴한 거래처는 화면을 거치지 않았어도 바꾸지 않는다(서버 409 CLIENT_WITHDRAWN 대역 · 시안 A-12).
+         이력은 이 칸이 저장 전 값과 달라졌을 때 따로 한 줄을 쌓고, '거래처 정보 저장' 줄은 **다른 칸도 함께** 바뀐 저장일 때만 쌓는다. */
+      if (feeLocked()) { form.excludeSurcharge = feeStored(); delete touched.excludeSurcharge; }
+      const feeWas = feeStored();
+      const feeMoved = !created && !!form.excludeSurcharge !== feeWas;
+      const otherTouched = Object.keys(touched).some((k) => k !== "excludeSurcharge");
       if (created) {
         form.accountId = String(form.accountId).trim(); // 로그인이 아이디를 trim 해 비교한다
         /* 관리자 등록 거래처는 임시비밀번호로 처음 로그인한다(명세 3.1) — 발급하지 않고 등록하면 들어갈 길이 없는
@@ -1329,8 +1424,10 @@ export function mount(root, { nav }) {
       } else writeForm();
       savedAt = nowHM();
       Object.keys(touched).forEach((k) => delete touched[k]);
-      push(created ? "거래처 등록" : "거래처 정보 저장", "ok");
-      if (created) renderHd();
+      if (created || otherTouched || !feeMoved) push(created ? "거래처 등록" : "거래처 정보 저장", "ok");
+      if (feeMoved) push(`추가 배송비 더하지 않음 · ${form.excludeSurcharge ? "켬" : "끔"}`, "info");
+      if (created || feeMoved) renderHd(); // 머리 한 줄 끝 '추가 배송비 더하지 않음' 은 저장된 값을 말한다
+      syncFee(); // '수정됨' 표 · 안내 상자를 걷는다(저장된 값과 같아졌다)
       /* 저장한 발급일이 약관 배너의 일정을 바꾼다(배너는 저장된 레코드로 계산한다) — 수정 저장 때도 다시 그린다. */
       renderBanner();
       renderFt(); renderRail(); refreshList();
