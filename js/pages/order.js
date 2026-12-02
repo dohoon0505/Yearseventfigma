@@ -10,7 +10,6 @@ import { currentClient } from "../util/client.js";
 import { pageTitle, makeDropdown, makeDatepicker } from "../ui.js";
 import { openDialog, dlgRule, dlgRow, dlgActions } from "../util/dialog.js";
 import { openRowPicker } from "../util/order-dialogs.js";
-import { deliveryFeeFor } from "../data/delivery-fees.js";
 import { evaluateAddress, matchesProduct } from "../data/intake-rules.js";
 import { ensurePostcode, openPostcode } from "../util/postcode.js";
 import { BIZ, hourOptions, minOptions } from "../util/date.js";
@@ -31,6 +30,10 @@ const won = (n) => Number(n).toLocaleString("ko-KR") + "원";
    예전엔 이 화면만 정가를 써서, 같은 거래처가 '상품 규격 안내'에서는 계약가를
    보고 주문 확인 화면에서는 정가를 보는 어긋남이 있었다(관리자 기업별 상품단가 참조). */
 const appliedOf = (p) => store.appliedPrice((currentClient() || {}).id || null, p);
+/* 이 거래처 · 이 배송지의 추가 배송비 — 거래처가 '추가 배송비를 주문 금액에 더하지 않음'(관리자 거래처 정보 창 · 시안 A-12 ·
+   운영자 답 R6 ①)이면 fee 는 0 이다. 금액(확인 창 · 4단계 · 접수 저장 · 완료 화면)은 store.autoAmount 한 곳에서 낸다. */
+const feeOf = (addr) => store.surchargeOf((currentClient() || {}).id || null, addr);
+const amountOf = (p, addr) => store.autoAmount((currentClient() || {}).id || null, p, addr);
 /* 발송인 프로필이 리본에 찍히는 글자. 고정문구는 2026-09-17 부터 **저장 시점 필수**라 새 프로필은 늘
    값이 있고, 이 폴백은 그 이전에 저장된 레코드(빈 고정문구)가 빈 이름으로 찍히는 것만 막는다.
    ⚠️ 이 문자열이 곧 `state.sender` 이고 역조회 키이기도 하다 — 두 곳이 같은 규칙을 써야 짝이 맞는다. */
@@ -707,7 +710,7 @@ export function mount(root, { nav }) {
         <section class="ordsub__col">
           ${dlgRule({ t: "접수 내용", cap: "접수한 뒤에는 포털에서 직접 수정할 수 없습니다" })}
           <div class="dlg-rows">
-            ${dlgRow({ k: "주문 금액", v: val(won(appliedOf(state.product) + deliveryFeeFor(state.addr).fee), "dlg-val--won") })}
+            ${dlgRow({ k: "주문 금액", v: val(won(amountOf(state.product, state.addr)), "dlg-val--won") })}
             ${dlgRow({ k: "배송", v: val(dateLabel()) })}
             ${dlgRow({ k: "배송지", top: true, v: val(state.addr) })}
             ${dlgRow({ k: "받는분", v: val(state.toName) })}
@@ -803,7 +806,10 @@ export function mount(root, { nav }) {
       tone = "deliv-fee-note--block";
     } else {
       if (r.allowOnly.length) lines.push(r.notice);
-      if (r.fee > 0) lines.push(`${r.region} 지역은 추가 배송비 +${won(r.fee)}이 적용됩니다.`);
+      /* 금액에 더하는 값으로 말한다 — '추가 배송비를 더하지 않음' 거래처는 더하지 않으므로 이 줄을 내지 않는다(대신할 문구는
+         포털 요청서 몫이라 넣지 않았다 · 시안 A-12 · 명세 3.2). 배송 불가 · 반입 제한 줄은 그대로다. */
+      const sf = feeOf(state.addr);
+      if (sf.fee > 0) lines.push(`${sf.region} 지역은 추가 배송비 +${won(sf.fee)}이 적용됩니다.`);
       /* 이미 고른 상품이 허용 목록 밖이면 그 사실을 분명히 알린다 — 상품은 1단계에서
          골랐고 주소는 2단계라 순서상 뒤늦게 드러난다. */
       if (r.allowOnly.length && state.product && !matchesProduct(r.allowOnly, state.product.product)) {
@@ -921,7 +927,7 @@ export function mount(root, { nav }) {
   function renderConfirm() {
     const p = state.product;
     if (!p) return; // 상품 미선택 방어(경조사 전환 후 탭 점프 등 비정상 경로)
-    const df = deliveryFeeFor(state.addr); // 배송지 추가 배송비
+    const df = feeOf(state.addr); // 배송지 추가 배송비(더하지 않는 거래처는 0 — 내역 줄도 그리지 않는다)
     setHTML($("[data-cf-list]"), html`
       <div class="cf-row"><span class="cl">선택상품</span>
         <span class="cv">${p.product}</span>
@@ -949,7 +955,7 @@ export function mount(root, { nav }) {
     /* 주문 금액: 추가 배송비가 있으면 상품/배송비 내역을 함께 표기.
        화면 낱말은 '결제 금액'이 아니라 '주문 금액'이다(T25 · 2026-11-11 — 주문할 때 돈을 내지 않는다.
        확인 창 · 완료 화면 · 실시간 주문내역 표 머리도 같은 낱말). */
-    const total = appliedOf(p) + df.fee;
+    const total = amountOf(p, state.addr);
     setHTML($("[data-cf-pay]"), html`
       ${df.fee > 0
         ? html`<div class="cf-brk">
@@ -992,7 +998,7 @@ export function mount(root, { nav }) {
       ribbonPhrase: state.ribbon, ribbonSender: state.sender,
       image: "", notified: false,
       product: state.product.product,
-      amount: appliedOf(state.product) + deliveryFeeFor(state.addr).fee,
+      amount: amountOf(state.product, state.addr),
       status: "접수대기", receiver: "", manager: "",
       /* 청첩 측근은 주문서에 칸이 없다 — 화원이 알아야 하므로 요청사항으로 넘긴다. */
       request: state.occ === "wed" && state.side ? `측근: ${state.side}` : "",
@@ -1017,7 +1023,7 @@ export function mount(root, { nav }) {
       <div class="cf-row"><span class="cl">배송</span><span class="cv">${dateLabel()}<small>${state.addr}</small></span></div>
       <div class="cf-row"><span class="cl">담당자</span><span class="cv">${c ? `${c.name} (${c.phone})` : "담당자 없음"}</span></div>
       <div class="cf-row"><span class="cl">배송완료 알림</span><span class="cv">${notifyLabel()}${notifyExtraDetail() ? html`<small>${notifyExtraDetail()}</small>` : ""}</span></div>
-      <div class="cf-row"><span class="cl">주문 금액</span><span class="cv num done-amount">${won(appliedOf(state.product) + deliveryFeeFor(state.addr).fee)}</span></div>
+      <div class="cf-row"><span class="cl">주문 금액</span><span class="cv num done-amount">${won(amountOf(state.product, state.addr))}</span></div>
     `);
     $$("[data-panel]").forEach((p) => p.classList.remove("on"));
     $('[data-panel="done"]').classList.add("on");

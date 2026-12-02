@@ -54,7 +54,7 @@ const ADMIN_MENU = [
     group: "B2C 영역",
     items: [
       { label: "B2C 주문관리", hash: "#/admin/b2c", icon: "nav-realtime.png" },
-      { label: "B2C 유입설정", soon: true, icon: "nav-order.png" },
+      { label: "B2C 유입설정", hash: "#/admin/b2c-channels", icon: "nav-order.png" }, // 시안 X-4 이식(2026-12-02)
     ],
   },
   {

@@ -35,10 +35,13 @@ import {
   ordHeader, bindOrdMenu, card, renderFields, autosize, railV2, summaryBodyV2, historyBody, histScrollEnd, footerV2,
 } from "../util/order-screen.js";
 import {
-  staffOptions, B2C_CHANNELS, B2C_CHANNEL_META, B2C_PAY_STATES, B2C_STATUSES, B2C_PRODUCTS,
+  staffOptions, B2C_PAY_STATES, B2C_STATUSES, B2C_PRODUCTS,
   productPrice, b2cList, b2cUpsert, b2cRemove, b2cSetStatus, b2cCancel,
   b2cSetManager, b2cNewId, b2cNextOrderNo,
 } from "../data/b2c-mock.js";
+/* 주문경로는 'B2C 유입설정' 의 목록이다(시안 X-4 · 명세 5.6a) — 주문은 번호(channelId)를 갖고 화면은 번호로 지금 이름을 찾는다.
+   등록 창 1단계 카드는 '사용' 인 주문경로가 목록 순서대로. */
+import { b2cChannelList, b2cChannelById, b2cChannelName } from "../data/b2c-channels.js";
 /* 취소 수수료 규칙(B2B·B2C 공통 · import 0 — 쓰기 함수가 같은 함수로 한 번 더 막는다). */
 import { cancelFeeError, orderFeeError } from "../data/order-rules.js";
 
@@ -54,7 +57,7 @@ function draftOrder() {
   const receivedAt = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
   return {
     id: "", orderNo: "", receivedAt,
-    manager: "", channel: "", payStatus: "",
+    manager: "", channelId: "", payStatus: "", // channelId = 주문경로 번호(B2C 유입설정 목록의 id)
     ordererName: "", ordererPhone: "", ribbonPhrase: "", ribbonSender: "",
     image: "", product: "", amount: 0,
     deliverAt: "", request: "", recipientName: "", recipientPhone: "",
@@ -108,7 +111,7 @@ export function mount(root, { nav }) {
       }
       if (!match(o.ordererName, state.qOrderer)) return false;
       if (!match(o.recipientName, state.qRecipient)) return false;
-      if (!match(o.channel, state.qChannel)) return false;
+      if (!match(b2cChannelName(o.channelId), state.qChannel)) return false; // 주문경로 글자 검색은 지금 이름으로
       if (!match(o.orderNo, state.qOrderNo)) return false;
       if (!match(o.address, state.qAddress)) return false;
       return true;
@@ -159,7 +162,7 @@ export function mount(root, { nav }) {
   });
   /* 컬럼: 주문경로 | 주문접수/배송일시 | 배송지/보내는분(2줄 — order-screen addrCell) | 받는분 | 상품 | 금액 | 메모 | 현황(배지) | 사진 | 알림 (+관리) */
   const columns = [
-    { label: "주문경로", width: "108px", align: "center", render: (r) => html`<div class="ellipsis ord-dim">${r.channel}</div>` },
+    { label: "주문경로", width: "108px", align: "center", render: (r) => html`<div class="ellipsis ord-dim">${b2cChannelName(r.channelId)}</div>` },
     { label: "주문접수 / 배송일시", width: "168px", render: (r) => dateCell(r.receivedAt, r.deliverAt, "접수") },
     { label: "배송지", width: "1.3fr", render: (r) => addrCell(r.address, r.ribbonSender, r.ribbonPhrase) }, // 머리글은 그대로 — 늘리면 1280 에서 꺾인다(admin-orders 같은 줄)
     { label: "받는분", width: "88px", align: "center", render: (r) => html`<div class="ellipsis">${r.recipientName || "-"}</div>` },
@@ -265,11 +268,11 @@ export function mount(root, { nav }) {
     baseline ? DIRTY_KEYS.filter((k) => String(editing[k] ?? "") !== String(baseline[k] ?? "")).length : 0;
 
   const metaLine = () =>
-    `${editing.channel || "경로 미상"} · 접수 ${fmtFull(editing.receivedAt)} · ${fmtFull(editing.deliverAt)} 배송 예정`;
+    `${b2cChannelName(editing.channelId) || "경로 미상"} · 접수 ${fmtFull(editing.receivedAt)} · ${fmtFull(editing.deliverAt)} 배송 예정`;
 
   const summaryRows = () => [
     { k: "상품", v: dash(editing.product) },
-    { k: "주문경로", v: dash(editing.channel) },
+    { k: "주문경로", v: dash(b2cChannelName(editing.channelId)) },
     { k: "담당자", v: editing.manager || "미지정", empty: !editing.manager, action: "pick-manager" },
   ];
 
@@ -364,9 +367,14 @@ export function mount(root, { nav }) {
   const cDds = [];
   const cDestroy = () => { cDds.forEach((d) => d.destroy()); cDds.length = 0; };
 
-  const chanMeta = (v) => B2C_CHANNEL_META[v] || { desc: "" };
+  /* 주문경로 — 번호로 지금 이름 · 설명을 찾는다(B2C 유입설정 목록 · data/b2c-channels.js). */
+  const chanName = () => b2cChannelName(cDraft.channelId);
+  const chanDesc = () => (b2cChannelById(cDraft.channelId) || {}).description || "";
+  /* 사용 중인 주문경로가 하나도 없으면 등록을 막는다(시안 X-4 alloff · 브리프 2절) — 셸의 기존 막힘 자리(block · 푸터 빨강)에서 말한다.
+     새 모양은 없다(카드 칸이 비어 보일 뿐 — 등록 창 쪽 모양은 요청서 O-2 몫). */
+  const NO_ROUTE_BLOCK = "사용 중인 주문경로가 없습니다. B2C 유입설정에서 주문경로를 ‘사용’으로 변경해 주세요.";
   /* 2단계 '주문자 · 결제' 카드 캡션 — 그 카드의 `ordnew-paycard` 는 칠하는 규칙이 없는 고리다(글자만 고칠 자리를 찾는다). */
-  const payCap = () => [cDraft.channel, cDraft.payStatus].filter(Boolean).join(" · ") || "경로 미선택";
+  const payCap = () => [chanName(), cDraft.payStatus].filter(Boolean).join(" · ") || "경로 미선택";
 
   function openCreate() {
     if (createModal) return;   /* 두 번 눌러 등록 모달이 겹쳐 열리지 않게 */
@@ -396,7 +404,9 @@ export function mount(root, { nav }) {
        주문경로 카드는 **누름 버튼**(`aria-pressed`)이라 Tab 으로 하나씩 지난다(화살표 약속이 없다 — 6장이 두 줄이라 화살표로
        옮기면 위아래가 모호하다). 결제 상태·주문 담당자 칩은 **라디오 그룹**이라 화살표로 옮기고 Tab 은 그룹을 한 정거장으로
        지난다(roving tabindex — 고른 칸, 없으면 첫 칸만 0 · 키와 tabindex 는 아래 bindCreateDelegates 의 공용 `bindRadioGroup`).
-       셋 다 고를 때 다시 그리지 않는다. */
+       셋 다 고를 때 다시 그리지 않는다.
+       카드는 B2C 유입설정의 '사용' 인 주문경로가 목록 순서대로다(시안 X-4 — 처음엔 여섯 · 늘면 줄이 늘 뿐이고 넘침 모양은 요청서 O-2 몫).
+       data-cchan 값은 주문경로 번호(id)다. */
     const step1Body = () => html`
       <section class="ord-card">
         <div class="ord-card__head">
@@ -404,11 +414,11 @@ export function mount(root, { nav }) {
           <span class="ord-card__cap">어디서 들어온 주문인지 남깁니다</span>
         </div>
         <div class="ordnew-chan" data-slot="chan" role="group" aria-label="주문경로">
-          ${B2C_CHANNELS.map((v) => html`
-            <button type="button" class="ordnew-chan__card ${cDraft.channel === v ? "is-on" : ""}"
-              data-cchan="${v}" aria-pressed="${cDraft.channel === v ? "true" : "false"}">
-              <span class="ordnew-chan__n">${v}</span>
-              <span class="ordnew-chan__d">${chanMeta(v).desc}</span>
+          ${b2cChannelList({ enabled: true }).map((c) => html`
+            <button type="button" class="ordnew-chan__card ${cDraft.channelId === c.id ? "is-on" : ""}"
+              data-cchan="${c.id}" aria-pressed="${cDraft.channelId === c.id ? "true" : "false"}">
+              <span class="ordnew-chan__n">${c.name}</span>
+              <span class="ordnew-chan__d">${c.description}</span>
             </button>`)}
         </div>
         <div class="ord-row">
@@ -437,12 +447,11 @@ export function mount(root, { nav }) {
 
     /* ── 레일 ── */
     const railBody = (i) => {
-      const m = chanMeta(cDraft.channel);
       return html`
-        <div class="ord-side__h"><b class="ord-side__t">${cDraft.channel || "주문경로 미선택"}</b></div>
-        ${cDraft.channel ? html`
+        <div class="ord-side__h"><b class="ord-side__t">${chanName() || "주문경로 미선택"}</b></div>
+        ${cDraft.channelId ? html`
           <div class="rail-card">
-            <p class="rail-card__k">유입</p><p class="rail-card__v">${m.desc}</p>
+            <p class="rail-card__k">유입</p><p class="rail-card__v">${chanDesc()}</p>
             ${cDraft.payStatus ? html`<p class="rail-card__k" style="margin-top:9px">결제</p><p class="rail-card__v">${cDraft.payStatus}</p>` : ""}
           </div>` : ""}
         ${i === 1 && cDraft.product ? html`
@@ -454,11 +463,15 @@ export function mount(root, { nav }) {
     };
 
     const missing1 = () => {
+      /* 고를 주문경로가 없으면 필수를 말하지 않는다 — 고를 카드가 없는데 '주문경로' 를 고르라고 하면 막다른 길이다.
+         대신 아래 block 이 이유를 말하고 '다음' 을 잠근다(셸의 block 은 필수가 다 찼을 때만 보인다). */
+      if (!b2cChannelList({ enabled: true }).length) return [];
       const out = [];
-      if (!cDraft.channel) out.push("주문경로");
+      if (!cDraft.channelId) out.push("주문경로");
       if (!cDraft.payStatus) out.push("결제 상태");
       return out;
     };
+    const block1 = () => (b2cChannelList({ enabled: true }).length ? "" : NO_ROUTE_BLOCK);
     const missing2 = () => {
       const need = [["ordererName", "주문자"], ["product", "주문상품"], ["address", "배송지"],
                     ["recipientName", "받는분"], ["ribbonPhrase", "리본문구"]];
@@ -476,9 +489,9 @@ export function mount(root, { nav }) {
       steps: [
         /* entryFocus — 셸 '이전' 으로 돌아오면 고른 주문경로 카드에(없으면 첫 카드). 예전엔 셸 기본값이라 늘 첫 카드였다(2026-10-19). */
         { key: "s1", title: "주문경로 · 결제", cap: "주문의 성격을 정합니다",
-          render: step1Body, bind: () => [], required: missing1,
+          render: step1Body, bind: () => [], required: missing1, block: block1,
           entryFocus: (el) => qs(el, "[data-cchan][aria-pressed='true']") || qs(el, "[data-cchan]"),
-          hint: () => [cDraft.channel, cDraft.payStatus].filter(Boolean).join(" · ") },
+          hint: () => [chanName(), cDraft.payStatus].filter(Boolean).join(" · ") },
         { key: "s2", title: "주문서 작성", cap: "화원에 전달되는 내용",
           render: step2Body, bind: bindCreateControls, required: missing2,
           hint: () => "등록 준비 완료 · 접수대기로 저장됩니다" },
@@ -506,8 +519,8 @@ export function mount(root, { nav }) {
     };
     on(panel, "click", "[data-cchan]", (e, t) => {
       const v = t.dataset.cchan;
-      if (cDraft.channel === v) return;
-      cDraft.channel = v;
+      if (cDraft.channelId === v) return;
+      cDraft.channelId = v; // 값 = 주문경로 번호
       qsa(panel, "[data-cchan]").forEach((b) => {
         const on2 = b.dataset.cchan === v;
         b.classList.toggle("is-on", on2);
@@ -600,7 +613,8 @@ export function mount(root, { nav }) {
     b2cUpsert(rec);
     const stored = findOrder(rec.id);
     /* 첫 이력은 '주문 접수'다 — 예전엔 '주문 정보 수정 N건'으로 시작했다. */
-    if (stored) pushHistory(stored, "created", `주문 접수 · ${rec.channel}`);
+    /* 이력은 접수 그 순간의 주문경로 이름 글자로 남는다(이름을 나중에 수정해도 이 줄은 그대로 — 명세 10.4 Q47). */
+    if (stored) pushHistory(stored, "created", `주문 접수 · ${b2cChannelName(rec.channelId)}`);
     createModal && createModal.close();
     ensureVisible(rec);
   }

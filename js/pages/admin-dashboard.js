@@ -14,7 +14,8 @@
         경고할 달 줄 여러 개(마감 지난 달 위 · 곧 나갈 달 아래).
      ④ 가입 승인 대기(우, 대기 건이 있을 때만)
      ⑤ 상품별 이용 비중(우) — 도넛 + 순위 막대. 전체 · B2B · B2C · 채널(고이) 전환 — 전체 = 셋의 합,
-        네 탭 모두 배송완료 주문 · 배송일의 달(B2B + 채널 = 그 달 정산 금액 · 2026-12-01).
+        네 탭 모두 배송완료 주문 · 배송일의 달(2026-12-01). 이어진 매출 채널이 있는 B2C 주문경로의 주문은 B2C 탭이 아니라 그 채널 탭에
+        든다(2026-12-02 · 명세 4.8 — KPI 카드도 같다 · 그래서 B2B + 채널 탭의 B2B 몫만 그 달 정산 금액이다).
      ⑥ 거래처 계약 통계(우) — joinDate 누적. 월별/년별 전환.
      ⑦ 정산 진행(우) — 지난 달 귀속 4단계 + 칩 줄 넷: '연락 필요'(지난달) · '기한 초과'(최근 6개월 · 누르면 가장 오래된 달 —
         needsAction) · '금액 바뀜'·'0원'(지난달 · 누를 수 없는 표시 — 조치 필요가 아니다 · '0원' 은 발급 뒤 고쳐서 0원이 된 곳뿐 —
@@ -49,6 +50,11 @@ import { settlementsFor, usageFor, inSettlementFlow, needsAction, isUnpaid, term
 import { periodLabel, periodOf, fmtKoShortTime } from "../data/settlement-rules.js";
 import { setFocusClient, setFocusSection } from "../session.js";
 import { b2cList } from "../data/b2c-mock.js";
+/* B2C 주문을 매출 채널로 나누는 규칙(명세 4.8 · 시안 X-4 · 2026-12-02 U5 ②) — 이어진 매출 채널이 있는 주문경로의 B2C 주문은 그 채널 숫자에
+   포함하고 B2C 숫자에서 뺀다(통합·전체는 그대로). 규칙은 import 0 순수 함수(data/b2c-sales.js · 시험 tools/test-b2c-channels.mjs)이고
+   주문경로 목록은 data/b2c-channels.js 에서 읽는다(그때그때 지금 값 — 매출 채널을 변경하면 지난달 숫자도 함께 변경된다). */
+import { b2cChannelList } from "../data/b2c-channels.js";
+import { activeSalesChannels, kpiMonthOf, mixB2cKeep } from "../data/b2c-sales.js";
 import { b2bList } from "../data/b2b-mock.js";
 /* 주문 한 건이 몇 월에 얼마를 보태는지의 단일 규칙(import 0) — 상품별 이용 비중의 B2C 몫을 B2B 정산과 같은 규칙으로 센다. */
 import { entriesOfOrder } from "../data/billing-entries.js";
@@ -132,31 +138,20 @@ export function mount(root, { nav }) {
     const c = cs.find((x) => x.id === id);
     return c ? displayName(c, sharedBizKeys(cs)) : "(삭제된 거래처)";
   };
-  /* '일반' 외 채널만 별도 카드를 갖는다. 거래처에 지정된 값만 노출 — 빈 채널의
-     카드가 0원으로 떠 있으면 KPI 줄이 의미 없이 길어진다. */
-  const activeChannels = () => {
-    const used = new Set(clients().map(channelOf));
-    return CLIENT_CHANNELS.filter((ch) => ch !== "일반" && used.has(ch));
-  };
+  /* '일반' 외 채널만 별도 카드를 갖는다. 그 채널의 거래처가 있거나 그 채널에 이어진 B2C 주문경로가 있을 때만 노출(명세 4.8 —
+     사용을 끈 주문경로도 센다) — 빈 채널의 카드가 0원으로 떠 있으면 KPI 줄이 의미 없이 길어진다. */
+  const activeChannels = () => activeSalesChannels(CLIENT_CHANNELS, clients().map(channelOf), b2cChannelList());
 
   /* ── ① 월별 매출 집계 ─────────────────────────────────── */
+  /* 그 달 주문을 고르는 것은 여기, 나누는 규칙은 data/b2c-sales `kpiMonthOf` — B2C 카드는 이어진 매출 채널이 없는 주문경로의 B2C 만,
+     채널 카드는 그 채널 거래처의 B2B + 그 채널에 이어진 B2C, 통합은 나누기 전 그대로(두 번 세지 않는다). */
   function monthAgg(off) {
-    const b2c = b2cList().filter((o) => inMonth(o.receivedAt, off) && live(o));
-    const b2b = b2bList().filter((o) => inMonth(o.date, off) && live(o));
-    const sum = (a) => a.reduce((s, o) => s + (Number(o.amount) || 0), 0);
-    const byChannel = {};
-    b2b.forEach((o) => {
-      const ch = channelOf(clientById(o.clientId));
-      (byChannel[ch] = byChannel[ch] || { count: 0, amount: 0 });
-      byChannel[ch].count += 1;
-      byChannel[ch].amount += Number(o.amount) || 0;
+    return kpiMonthOf({
+      b2cOrders: b2cList().filter((o) => inMonth(o.receivedAt, off) && live(o)),
+      b2bOrders: b2bList().filter((o) => inMonth(o.date, off) && live(o)),
+      routes: b2cChannelList(),
+      channelOfB2b: (o) => channelOf(clientById(o.clientId)),
     });
-    return {
-      b2c: { count: b2c.length, amount: sum(b2c) },
-      b2bAll: { count: b2b.length, amount: sum(b2b) },
-      channel: (ch) => byChannel[ch] || { count: 0, amount: 0 },
-      total: { count: b2c.length + b2b.length, amount: sum(b2c) + sum(b2b) },
-    };
   }
 
   /** 그 시각에 받을 돈 — 최근 6개월 귀속 중 util/settlement `isUnpaid`(명세서가 나갔고 입금 전 · 0원·거래 없음·발행 전 제외 —
@@ -426,11 +421,11 @@ export function mount(root, { nav }) {
   /* 탭은 KPI 카드 줄과 같은 나눔이다(2026-12-01 사용자 지시 '전체 | B2B | B2C | 고이' — 예전엔 '전체 | 고이' 였고 전체 = B2B 정산뿐이었다):
        전체 = B2B + B2C + 채널들(건수·금액 모두 — 세 탭을 더하면 전체다)
        B2B  = 매출 채널이 '일반' 인 거래처(KPI 'B2B 통합매출' 과 같은 거래처 — 채널 거래처는 빠진다)
-       B2C  = B2C 주문
-       채널 = '일반' 외 채널 하나씩(지금 '고이' — activeChannels)
+       B2C  = B2C 주문 가운데 이어진 매출 채널이 없는 주문경로의 것(2026-12-02 · 명세 4.8)
+       채널 = '일반' 외 채널 하나씩(지금 '고이' — activeChannels) — 그 채널 거래처의 B2B + 그 채널에 이어진 주문경로의 B2C
      네 탭 모두 **같은 규칙**으로 센다 — 배송완료 주문은 배송일시의 달에 주문금액, 수수료가 붙은 취소는 취소한 달에 '취소 수수료'
-     (data/billing-entries `entriesOfOrder` 하나). B2B·채널 탭은 그 규칙의 정산 집계 usageFor 를 그대로 쓰므로 **B2B + 채널 = 그 달 정산 금액**
-     이다(정산회계·추이와 같은 숫자). B2C 는 정산이 없지만(외부 채널 정산서가 원본) 한 카드 안에서 기준이 갈리면 전체가 합이 되지 않아
+     (data/billing-entries `entriesOfOrder` 하나). B2B·채널 탭의 B2B 몫은 그 규칙의 정산 집계 usageFor 를 그대로 쓰므로 **B2B 탭 + 채널 탭의
+     B2B 몫 = 그 달 정산 금액**이다(정산회계·추이와 같은 숫자 — 채널 탭에 이어진 B2C 가 섞이면 그 탭 전체는 정산 금액보다 크다). B2C 는 정산이 없지만(외부 채널 정산서가 원본) 한 카드 안에서 기준이 갈리면 전체가 합이 되지 않아
      같은 규칙을 쓴다 — 그래서 위 KPI 매출 카드(주문 접수 기준 · 취소 수수료 없음)와는 숫자가 다를 수 있다. */
   const MIX_ALL = "all", MIX_B2B = "b2b", MIX_B2C = "b2c";
   const mixTabs = () => [
@@ -448,10 +443,10 @@ export function mount(root, { nav }) {
     return clients().filter((c) => channelOf(c) === ch);
   };
   /** B2C 주문의 그 달("YYYY-MM") 이용 — { items: { 품목: 금액 }, orders }. 규칙 함수가 거래처 id 를 요구해 그 자리에 표지만 넣는다. */
-  function b2cUsage(ym) {
+  function b2cUsage(ym, keep = () => true) {
     const items = {};
     let orders = 0;
-    b2cList().forEach((o) => entriesOfOrder({ ...o, clientId: MIX_B2C }).forEach((e) => {
+    b2cList().filter(keep).forEach((o) => entriesOfOrder({ ...o, clientId: MIX_B2C }).forEach((e) => {
       if (e.ym !== ym) return;
       items[e.product] = (items[e.product] || 0) + e.amount;
       if (e.kind === "order") orders += 1; // 수수료 줄은 건수에 세지 않는다(usageFor 와 같다)
@@ -473,8 +468,9 @@ export function mount(root, { nav }) {
       orders += u.orders;
       Object.entries(u.items).forEach(([k, v]) => add(k, v.amount));
     });
-    if (tab.key === MIX_ALL || tab.key === MIX_B2C) {
-      const u = b2cUsage(periodOf(DATA_NOW));
+    /* B2C 몫 — 전체 = B2C 전부 · B2C = 이어진 매출 채널이 없는 주문경로 · 채널 = 그 채널에 이어진 주문경로(data/b2c-sales mixB2cKeep) */
+    if (tab.key !== MIX_B2B) {
+      const u = b2cUsage(periodOf(DATA_NOW), mixB2cKeep(tab.key, b2cChannelList()));
       orders += u.orders;
       Object.entries(u.items).forEach(([k, amt]) => add(k, amt));
     }

@@ -1,0 +1,291 @@
+/* ============================================================
+   admin-b2c-channels.css — B2C 영역 > B2C 유입설정(#/admin/b2c-channels · 시안 X-4)
+   뼈대는 다른 관리자 화면과 같다(.page-admin > .admin-inner · pageTitle · tableGrid · .toggle · .tbl-edit/.tbl-del).
+   여기에는 시안에만 있는 조각(개수 줄 · 설명 문단 · 안내 띠 · 순서 칸 · 매출 채널 배지 · 빈 목록 카드)과
+   tableGrid 의 면을 시안처럼 벗기는 규칙만 둔다. 치수 · 간격은 시안 값, 색은 tokens.css 토큰만.
+   화면 규칙은 모두 `.page-b2cch` 스코프다 — `.toggle` · `.tbl-*` · `.table-grid` 는 다른 화면도 쓴다.
+   작은 창 규칙은 아래 `.modal-panel--b2cch` 스코프(창은 document.body 에 붙어 화면 스코프가 닿지 않는다).
+   ============================================================ */
+
+/* ── 열 폭(tableGrid 가 grid-template-columns 를 인라인으로 찍어 미디어쿼리가 못 이긴다 — 변수로 넘긴다 · 폴백은 JS 쪽) ──
+   순서 칸은 내용(손잡이 22 + 6 + 순번 18 + 6 + 30 + 6 + 30 = 118px)보다 좁지 않게 — 시안 1366 값 112px 는 2px 넘쳤다. */
+.page-b2cch {
+  --b2cch-w-ord: 124px;
+  --b2cch-w-name: 1.1fr;
+  --b2cch-w-desc: 1.3fr;
+  --b2cch-w-sc: 210px;
+  --b2cch-w-use: 150px;
+  --b2cch-w-cnt: 100px;
+  --b2cch-w-act: 132px;
+}
+@media (max-width: 1366px) {
+  .page-b2cch {
+    --b2cch-w-ord: 120px;
+    --b2cch-w-name: 1fr;
+    --b2cch-w-desc: 1.1fr;
+    --b2cch-w-sc: 150px;
+    --b2cch-w-use: 126px;
+    --b2cch-w-cnt: 72px;
+    --b2cch-w-act: 120px;
+  }
+}
+/* 1200 이하 — 고정 열을 내용 바닥까지 줄인다(순서 120 은 내용 118 이 바닥). 주문경로 · 설명 칸은 바닥 폭(JS minmax)이 있어
+   그래도 모자라면 표가 넘치고, 그 몫은 표만 감싼 칸(.b2cch-scroll)이 가로로 굴려 받는다(예전엔 1024 에서 두 칸이 7~8px 로 눌렸고
+   768 에서는 '접수 주문' · '수정' · '삭제' 가 잘려 닿을 수 없었다). ⚠️ 굴림 칸은 세로도 스크롤 칸이 되어 머리 줄 sticky 가 그 안에 갇힌다 —
+   그래서 이 폭에서만 켠다(넓은 화면은 .b2cch-table 의 overflow: clip 그대로라 sticky 가 산다). */
+@media (max-width: 1200px) {
+  .page-b2cch {
+    --b2cch-w-sc: 120px;
+    --b2cch-w-use: 112px;
+  }
+  .page-b2cch .b2cch-scroll { overflow-x: auto; }
+  /* 줄 면 · 아래 선이 넘친 칸까지 이어지게 — 열 합(고정 120+120+112+72+120 · 바닥 96+110 · 간격 16×6 · 좌우 20×2 = 886) */
+  .page-b2cch .b2cch-scroll .table-grid { min-width: 886px; }
+}
+
+/* ── 머리글 ─────────────────────────────────────────────── */
+.page-b2cch .page-title { margin-bottom: 0; gap: 12px; flex-wrap: wrap; } /* 아래 간격은 .admin-inner gap 16 하나(시안) */
+.b2cch-hdr { display: flex; align-items: center; gap: 12px; }
+.b2cch-count { font-size: var(--fs-13); color: var(--c-text-4); white-space: nowrap; }
+.b2cch-count:empty { display: none; }
+.b2cch-lead { margin: 0; max-width: 760px; font-size: var(--fs-14); line-height: 1.55; color: var(--c-text-2); }
+
+/* ── 안내 띠(옮기는 중 파랑 · 사용 중인 주문경로 없음 호박) ── */
+.b2cch-bands { display: flex; flex-direction: column; gap: 8px; }
+.b2cch-bands[hidden] { display: none; }
+.b2cch-band {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 16px; border-radius: var(--r-xl);
+  font-size: var(--fs-14); font-weight: var(--fw-medium); line-height: 1.5;
+}
+.b2cch-band > span { flex: 1; min-width: 0; color: var(--c-text); }
+.b2cch-band > .icon { flex: none; }
+.b2cch-band--move { background: var(--c-blue-soft-2); color: var(--c-blue); }
+.b2cch-band--warn { background: var(--c-warn-soft-bg); color: var(--c-amber-ink); }
+
+/* ── 목록: tableGrid 의 면을 시안처럼 벗긴다(.ctc-list 선례) ──
+   테두리 · 모서리는 감싼 칸(.b2cch-table)이 갖는다 — 표 아래 안내 줄도 같은 상자 안이다.
+   `overflow: clip` 은 둥근 모서리를 자르되 스크롤 칸이 되지 않아 머리 줄 sticky 가 산다(hidden 이면 표 자신이 스크롤 칸이 되어 죽는다). */
+.b2cch-table {
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: 12px;
+  overflow: clip;
+}
+.page-b2cch .table-grid { border: 0; border-radius: 0; overflow: visible; background: transparent; }
+.page-b2cch .table-grid__head,
+.page-b2cch .table-grid__row { column-gap: 16px; padding: 0 20px; }
+.page-b2cch .table-grid__head {
+  position: sticky; top: 0; z-index: 2;
+  min-height: 40px; align-items: center;
+  background: var(--c-surface-hover);
+  border-bottom: 1px solid var(--c-border);
+}
+.page-b2cch .table-grid__row { min-height: 56px; padding: 8px 20px; align-items: center; }
+.page-b2cch .table-grid__cell { padding: 0; border-right: 0; }
+.page-b2cch .table-grid__head .table-grid__cell { font-size: var(--fs-12); font-weight: var(--fw-semibold); color: var(--c-text-4); }
+.page-b2cch .table-grid__row .table-grid__cell { color: var(--c-text-2); }
+/* 사용 안 함 줄 — 면은 톤 변수로(단일 클래스로 칠하면 :hover 가 죽는다 · CLAUDE.md) · 글자는 흐리게 */
+.b2cchrow--off { --row-tone: var(--c-surface-2); --row-tone-hv: var(--c-surface-hover-2); }
+.page-b2cch .b2cchrow--off .b2cch-name,
+.page-b2cch .b2cchrow--off .b2cch-desc-t,
+.page-b2cch .b2cchrow--off .b2cch-sc__none { color: var(--c-text-4); }
+/* 옮기는 줄(시안 X04-reorder) — 옅은 파랑 면 + 안쪽 2px 선 + 그림자 */
+.b2cchrow--grab {
+  --row-tone: var(--c-blue-soft-2); --row-tone-hv: var(--c-blue-soft-2);
+  position: relative; z-index: 1;
+  outline: 2px solid var(--c-blue); outline-offset: -2px;
+  box-shadow: var(--sh-pop);
+}
+.b2cchrow--grab .b2cch-grip { color: var(--c-blue); }
+
+/* 칸 글자 */
+.b2cch-name { font-size: var(--fs-15); font-weight: var(--fw-semibold); color: var(--c-text); overflow-wrap: anywhere; line-height: 1.4; }
+/* 낱말 단위로 꺾는다(1280 에서 '쇼핑몰 주\n문' 으로 끊겼다) — 긴 영문 · 띄어쓰기 없는 글은 anywhere 가 받는다 */
+.b2cch-desc-t { font-size: var(--fs-14); color: var(--c-text-2); word-break: keep-all; overflow-wrap: anywhere; line-height: 1.45; }
+.b2cch-cnt { font-size: var(--fs-14); color: var(--c-text-2); }
+
+/* 순서 칸 — 손잡이(버튼) · 순번 · 위 · 아래 */
+.b2cch-ord { display: flex; align-items: center; gap: 6px; }
+.b2cch-grip {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 30px; padding: 0; border: 0; border-radius: var(--r-md);
+  background: transparent; color: var(--c-text-muted); cursor: grab;
+}
+.b2cch-grip:hover { background: var(--c-fill-2); color: var(--c-text-2); }
+.b2cch-grip[aria-pressed="true"] { cursor: grabbing; }
+/* 손잡이 초점 링은 안쪽 — 바깥(2px)이면 옆 순번 숫자(간격 6px)를 덮었다. 손잡이 면(투명 · 옮기는 줄은 옅은 파랑) 위 인디고라 대비는 충분하다 */
+.page-b2cch .b2cch-grip:focus-visible { outline-offset: -2px; }
+.b2cch-no { width: 18px; font-size: var(--fs-13); color: var(--c-text-4); flex: none; }
+.b2cch-mv {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 30px; height: 30px; padding: 0;
+  border: 1px solid var(--c-border-input-2); border-radius: var(--r-md);
+  background: var(--c-surface); color: var(--c-text-2); cursor: pointer;
+}
+.b2cch-mv:hover { background: var(--c-surface-hover); }
+.b2cch-mv[aria-disabled="true"] { color: var(--c-text-faint); cursor: default; }
+.b2cch-mv[aria-disabled="true"]:hover { background: var(--c-surface); }
+
+/* 이어진 매출 채널 — 두 줄(값 · 무엇에 포함되는지) */
+.b2cch-sc { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.b2cch-sc__none { font-size: var(--fs-14); color: var(--c-text-2); }
+.b2cch-sub { font-size: var(--fs-12); color: var(--c-text-4); }
+.b2cch-badge {
+  display: inline-flex; align-self: flex-start; align-items: center; gap: 5px;
+  padding: 2px 8px; border-radius: var(--r-md);
+  background: var(--c-blue-soft-2); color: var(--c-blue);
+  font-size: var(--fs-13); font-weight: var(--fw-bold);
+}
+
+/* 사용 — 공용 스위치 + 상태 글자(상태를 글자로도 말한다 — 요청서) */
+.b2cch-use { display: inline-flex; align-items: center; gap: 8px; }
+.b2cch-use__t { font-size: var(--fs-14); font-weight: var(--fw-semibold); color: var(--c-text); white-space: nowrap; }
+.b2cchrow--off .b2cch-use__t { color: var(--c-text-4); }
+
+/* 관리 — 글자 버튼 '수정' · '삭제'(공용 .tbl-edit/.tbl-del 의 색 · 시안의 글자 모양) */
+.b2cch-act { display: flex; align-items: center; gap: 2px; }
+.page-b2cch .b2cch-act .tbl-edit,
+.page-b2cch .b2cch-act .tbl-del {
+  align-items: center; height: 32px; padding: 0 10px; border-radius: var(--r-lg);
+  font-size: var(--fs-14); font-weight: var(--fw-semibold); white-space: nowrap;
+}
+.page-b2cch .b2cch-act .tbl-del { color: var(--c-danger-ink); }
+
+/* 표 아래 안내 줄 */
+.b2cch-foot {
+  display: flex; align-items: flex-start; gap: 8px; margin: 0;
+  padding: 10px 20px; border-top: 1px solid var(--c-border);
+  background: var(--c-surface-hover);
+  font-size: var(--fs-13); line-height: 1.5; color: var(--c-text-4);
+}
+.b2cch-foot > .icon { flex: none; margin-top: 1px; }
+
+/* 빈 목록(시안 X04-empty) */
+.b2cch-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  padding: 72px 24px; text-align: center;
+  background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 12px;
+}
+.b2cch-empty__ic {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 48px; height: 48px; border-radius: 50%;
+  background: var(--c-fill-2); color: var(--c-text-4);
+}
+.b2cch-empty__t { margin: 0; font-size: var(--fs-16); font-weight: var(--fw-bold); color: var(--c-text); }
+.b2cch-empty__d { margin: 0; font-size: var(--fs-14); color: var(--c-text-2); }
+
+/* ── 키보드 초점 ─────────────────────────────────────────
+   전역 링(인디고 2px · 바깥)을 그대로 쓴다. 켜진 스위치는 **바깥**(안쪽이면 파란 트랙 위 인디고라 1.3:1 — CLAUDE.md 초점 줄 ③ ·
+   .page-staff .toggle 과 같은 처방). scroll-margin 은 Tab 이 표 끝 줄을 화면 끝에 맞춰 굴릴 때 링이 잘리지 않게.
+   손잡이 링만 안쪽(-2px)이다 — 위 '순서 칸' 블록(바깥이면 옆 순번 숫자를 덮었다 · 손잡이는 칸 왼쪽 여백 안이라 옮기는 줄의 안쪽 선과 겹치지 않는다). */
+.page-b2cch .toggle { scroll-margin: 6px; }
+.page-b2cch .toggle:focus-visible { outline: 2px solid var(--c-indigo); outline-offset: 2px; box-shadow: none; }
+.page-b2cch .table-grid__row button { scroll-margin: 52px 6px 6px; } /* 위: sticky 머리 줄(40px) 밑에 서지 않게 */
+
+/* ══ 작은 창(util/b2c-channel-dialogs.js · panelClass modal-panel--b2cch) ══ */
+/* 패널 상한은 오버레이 안쪽 전체(위아래 24px — 거래명세서 동의 창 `.modal-panel--ivagree` · 알림 명단 창 `.modal-panel--ntlist` 와 같은 처방).
+   공용 88vh 면 1440x900 에서 수정 창에 이름 변경 안내가 서는 순간 본문이 26px 넘쳐, 글자를 입력하다 스크롤 막대가 생기며 칸 폭이 줄었다(실측).
+   더 낮은 화면의 넘침은 본문(`.dlg-body`)만 받는다(머리·푸터 고정). */
+.modal-panel--dlg.modal-panel--b2cch { max-height: calc(100vh - 48px); }
+.modal-panel--b2cch .b2cch-dbody { display: flex; flex-direction: column; gap: 18px; }
+/* 푸터 힌트(‘이름’ 주문경로 · 막는 이유)는 낱말 단위로 꺾는다 — '주문경\n로' 로 끊겼다(주문취소 창 .modal-panel--cancelfee 선례) */
+.modal-panel--b2cch .dlg-ft__hint { word-break: keep-all; }
+.modal-panel--b2cch .b2cch-dtext { margin: 0; font-size: var(--fs-15); line-height: 1.6; color: var(--c-text-strong); word-break: keep-all; }
+.modal-panel--b2cch .b2cch-dgap { margin-top: 14px; }
+.modal-panel--b2cch .b2cch-dnote {
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 10px 12px; border-radius: var(--r-lg);
+  background: var(--c-blue-soft-2); color: var(--c-blue);
+  font-size: var(--fs-13); line-height: 1.5;
+}
+.modal-panel--b2cch .b2cch-dnote > .icon { flex: none; margin-top: 1px; }
+.modal-panel--b2cch .b2cch-dnote > span { color: var(--c-text); word-break: keep-all; }
+.modal-panel--b2cch .b2cch-dnote--danger { background: var(--c-danger-bg); color: var(--c-danger-ink); }
+.modal-panel--b2cch .b2cch-dsum {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  padding: 12px 14px; border: 1px solid var(--c-border); border-radius: var(--r-xl);
+}
+.modal-panel--b2cch .b2cch-dsum__n { font-size: var(--fs-14); font-weight: var(--fw-bold); color: var(--c-text-strong); overflow-wrap: anywhere; min-width: 0; }
+.modal-panel--b2cch .b2cch-dsum__v { font-size: var(--fs-14); color: var(--c-text-2); white-space: nowrap; }
+
+/* ── 추가 · 수정 창(openChannelForm) — 공용 dlgRow 줄 안에 입력 + 아래 한 줄(도움말 또는 오류 · 오른쪽 글자 수) ──
+   라벨은 dlg-row--top 이라 위에 붙는다 — 38px 입력의 가운데에 맞춰 한 줄 내린다. */
+.modal-panel--b2cch .b2cch-frows .dlg-row__k { padding-top: 9px; }
+.modal-panel--b2cch .b2cch-opt { font-size: var(--fs-13); color: var(--c-text-4); }
+.modal-panel--b2cch .b2cch-fld { display: flex; flex-direction: column; gap: 4px; width: 100%; min-width: 0; }
+.modal-panel--b2cch .b2cch-fld__meta { display: flex; align-items: flex-start; gap: 12px; padding: 0 10px; }
+.modal-panel--b2cch .b2cch-fld__help,
+.modal-panel--b2cch .b2cch-fld__err { flex: 1; min-width: 0; font-size: var(--fs-13); line-height: 1.5; word-break: keep-all; }
+.modal-panel--b2cch .b2cch-fld__help { color: var(--c-text-4); }
+.modal-panel--b2cch .b2cch-fld__err { color: var(--c-danger-ink); font-weight: var(--fw-medium); }
+.modal-panel--b2cch .b2cch-fld__help[hidden],
+.modal-panel--b2cch .b2cch-fld__err[hidden] { display: none; }
+.modal-panel--b2cch .b2cch-fld__cnt { flex: none; margin-left: auto; font-size: var(--fs-12); line-height: 1.6; color: var(--c-text-4); white-space: nowrap; }
+.modal-panel--b2cch .b2cch-fld__cnt.is-over { color: var(--c-danger-ink); font-weight: var(--fw-semibold); }
+/* 이름 변경 안내 · 긴 이름 미리보기 — 줄 사이(구분선 아래)에 끼는 조각 */
+.modal-panel--b2cch .b2cch-fextra { padding: 2px 0 10px; }
+.modal-panel--b2cch .b2cch-fextra[hidden] { display: none; }
+.modal-panel--b2cch .b2cch-pv {
+  display: flex; flex-direction: column; gap: 8px; margin: 2px 0 10px;
+  padding: 12px 14px; border: 1px solid var(--c-border); border-radius: var(--r-xl);
+}
+.modal-panel--b2cch .b2cch-pv[hidden] { display: none; }
+.modal-panel--b2cch .b2cch-pv__h { font-size: var(--fs-12); font-weight: var(--fw-semibold); color: var(--c-text-4); }
+/* 줄은 넘치면 꺾는다 — 견본 폭(108 · 168)은 실제 칸을 흉내 내는 값이라 줄이지 않는다. 창이 좁으면(뷰포트 480 이하) 라벨을 견본 위 한 줄로
+   올린다(375 에서 본문이 64px 가로로 넘쳐 '말줄임됩니다' · 카드 견본이 잘렸다) */
+.modal-panel--b2cch .b2cch-pv__r { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.modal-panel--b2cch .b2cch-pv__k { flex: none; width: 108px; font-size: var(--fs-12); line-height: 1.4; color: var(--c-text-4); word-break: keep-all; }
+.modal-panel--b2cch .b2cch-pv__list {
+  flex: none; width: 108px; box-sizing: border-box; padding: 4px 8px;
+  border: 1px solid var(--c-border-input-2); border-radius: var(--r-md);
+  font-size: var(--fs-13); font-weight: var(--fw-semibold); color: var(--c-text-strong);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.modal-panel--b2cch .b2cch-pv__card {
+  flex: none; width: 168px; box-sizing: border-box; padding: 8px 10px;
+  border: 1px solid var(--c-border-input-2); border-radius: var(--r-lg);
+  font-size: var(--fs-13); font-weight: var(--fw-bold); line-height: 1.35; color: var(--c-text-strong);
+  overflow-wrap: anywhere;
+}
+.modal-panel--b2cch .b2cch-pv__t { min-width: 0; font-size: var(--fs-12); color: var(--c-text-4); word-break: keep-all; }
+.modal-panel--b2cch .b2cch-pv__t.is-warn { font-weight: var(--fw-semibold); color: var(--c-amber-ink); }
+/* ⚠️ 위 기본 규칙(같은 특이도)보다 뒤에 둔다 — 앞에 두면 width: 108px 이 이긴다 */
+@media (max-width: 480px) {
+  .modal-panel--b2cch .b2cch-pv__r { row-gap: 6px; }
+  .modal-panel--b2cch .b2cch-pv__k { width: 100%; }
+}
+/* 이어진 매출 채널 — 공용 dlgPick 줄(두 줄: 이름 · 무엇에 포함되는지) */
+.modal-panel--b2cch .b2cch-scf { display: flex; flex-direction: column; gap: 8px; margin-top: -8px; }
+.modal-panel--b2cch .b2cch-scf__k { font-size: var(--fs-14); color: var(--c-text-4); }
+.modal-panel--b2cch .b2cch-picks { display: flex; flex-direction: column; gap: 4px; }
+.modal-panel--b2cch .b2cch-picks .dlg-pick { border: 1px solid var(--c-border); }
+.modal-panel--b2cch .b2cch-picks .dlg-pick.is-sel { border-color: var(--c-text-strong); }
+.modal-panel--b2cch .b2cch-picks .dlg-pick__sub { white-space: normal; word-break: keep-all; line-height: 1.5; font-weight: var(--fw-normal); }
+.modal-panel--b2cch .b2cch-picks .dlg-pick:focus-visible { outline: 2px solid var(--c-indigo); outline-offset: 2px; }
+.modal-panel--b2cch .b2cch-scf__note { margin: 0; font-size: var(--fs-13); line-height: 1.55; color: var(--c-text-4); word-break: keep-all; }
+/* 사용 — 공용 .pf-set 카드 + 스위치 옆 상태 글자(상태를 글자로도 말한다) */
+.modal-panel--b2cch .b2cch-use-set { margin-top: -4px; }
+.modal-panel--b2cch .b2cch-dsw { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.modal-panel--b2cch .b2cch-dsw .toggle { scroll-margin: 6px; }
+.modal-panel--b2cch .b2cch-dsw .toggle:focus-visible { outline: 2px solid var(--c-indigo); outline-offset: 2px; box-shadow: none; }
+.modal-panel--b2cch .b2cch-dsw__t { min-width: 56px; font-size: var(--fs-14); font-weight: var(--fw-semibold); color: var(--c-text-strong); white-space: nowrap; }
+.modal-panel--b2cch .b2cch-fail .dlg-box__b { margin: 4px 0 0; }
+
+/* ── 매출 채널 변경 확인(시안 ch-to-goi · ch-to-none) ── */
+.modal-panel--b2cch .b2cch-imp__line { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.modal-panel--b2cch .b2cch-imp__lk { font-size: var(--fs-13); font-weight: var(--fw-semibold); color: var(--c-text-2); }
+.modal-panel--b2cch .b2cch-imp__arr { display: inline-flex; color: var(--c-text-4); }
+.modal-panel--b2cch .b2cch-pill {
+  display: inline-flex; align-items: center; padding: 3px 10px; border-radius: var(--r-md);
+  background: var(--c-fill-2); color: var(--c-text-2); font-size: var(--fs-14); font-weight: var(--fw-bold);
+}
+.modal-panel--b2cch .b2cch-pill--new { background: var(--c-blue-soft-2); color: var(--c-blue); }
+.modal-panel--b2cch .b2cch-imp { display: flex; gap: 10px; }
+.modal-panel--b2cch .b2cch-imp__c {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;
+  padding: 12px 14px; border: 1px solid var(--c-border); border-radius: var(--r-xl);
+}
+.modal-panel--b2cch .b2cch-imp__k { font-size: var(--fs-12); color: var(--c-text-4); }
+.modal-panel--b2cch .b2cch-imp__v { font-size: var(--fs-18); font-weight: var(--fw-bold); color: var(--c-text-strong); }
+.modal-panel--b2cch .b2cch-imp__s { font-size: var(--fs-12); font-weight: var(--fw-semibold); color: var(--c-text-2); }

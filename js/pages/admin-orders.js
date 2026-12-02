@@ -46,8 +46,6 @@ import { sharedBizKeys, displayName } from "../util/biz.js";
 import { store, ALL_PRODUCTS, productKey, priceNum, receivingContacts, MSG_RECEIVE } from "../store.js";
 import { invoiceDayOf, periodOf, periodLabel, fmtKoShortTime, fmtAt } from "../data/settlement-rules.js";
 import { readWonInput, settleWonInput, parseWon, MAX_ORDER_AMOUNT, DELIVER_AT_OK, dtpMarkup } from "../util/order-fields.js";
-/* 추가 배송비 — 지역 규칙 단일 엔진(관리자 B2B 등록의 금액 다시 채움 · 시안 O-01 · 포털 4단계와 같은 표). */
-import { evaluateAddress } from "../data/intake-rules.js";
 import { settlementOf, settlementImpactOf, intakeBlockOf, withUnbilled, unbilledLine, unbilledWhy } from "../util/settlement.js";
 /* 잠긴 달·발행이 지난 거래 없는 달의 배송 전 주문을 다른 달로 옮길 때(E1) · 그 밖의 달의 배송 전 주문을 그런 달로 옮길 때(F1) — 막지
    않고 경고(2026-10-23 운영자 결정 · settlementImpactOf `closedMove`). 배송일시 줄·저장 줄·처리 이력이 같은 판정의 문장을 쓴다. 낱말은
@@ -929,8 +927,10 @@ export function mount(root, { nav }) {
   const profileText = (p) => (p ? (p.greeting && p.greeting.trim()) || `${p.role} ${p.name}` : "");
 
   /* ── 금액 = 적용 단가 + 배송지의 추가 배송비(M42 · N15 ①ⓐ · 명세 3.6) ──
-     추가 배송비는 지역 규칙 엔진(intake-rules `evaluateAddress`)에서 — 포털 4단계와 같은 표다. */
-  const cFeeOf = (addr) => { const r = evaluateAddress(String(addr || "")); return r.fee > 0 ? { fee: r.fee, region: r.region } : { fee: 0, region: "" }; };
+     추가 배송비는 `store.surchargeOf`(지역 규칙 엔진 intake-rules 의 금액 + 거래처의 '추가 배송비를 주문 금액에 더하지 않음' 분기 —
+     시안 A-12 · 운영자 답 R6 ①) — 포털 4단계와 같은 함수다. 켜진 거래처는 늘 { fee: 0 } 이라 '단가 기준' 줄에서 추가 배송비 조각이 빠지고
+     배송지를 바꿔도 다시 채우지 않는다(그 사실을 알리는 모양은 요청서 O-11 시안 몫 — 새 문구를 넣지 않았다). */
+  const cFeeOf = (addr) => { const s = store.surchargeOf(cDraft.clientId, addr); return s.fee > 0 ? { fee: s.fee, region: s.region } : { fee: 0, region: "" }; };
   const cUnitOf = (product) => (product ? priceFor(cDraft.clientId, product) : 0);
   const basePriceOf = (product) => priceNum((ALL_PRODUCTS.find((p) => p.product === product) || {}).price);
   /** 계약단가가 걸린 상품인가 — 정가와 같은 값은 계약으로 치지 않는다(단가 화면·contractCount 와 같은 규칙). */
