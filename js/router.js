@@ -34,6 +34,12 @@ const routes = [
   { hash: "#/admin/settlement", load: () => import("./pages/admin-settlement.js"), shell: true, nav: "#/admin/settlement", variant: "admin", requiresRole: "admin" },
   { hash: "#/admin/pricing",    load: () => import("./pages/admin-pricing.js"),    shell: true, nav: "#/admin/pricing",    variant: "admin", requiresRole: "admin" },
   { hash: "#/admin/staff",      load: () => import("./pages/admin-staff.js"),      shell: true, nav: "#/admin/staff",      variant: "admin", requiresRole: "admin" },
+  // 시안 X-3 '지역별 반입설정'(2026-12-02)
+  { hash: "#/admin/region-rules", load: () => import("./pages/admin-region-rules.js"), shell: true, nav: "#/admin/region-rules", variant: "admin", requiresRole: "admin" },
+  // 시안 X-5 커스텀 제휴기업(2026-12-02) — 기업마다 주소 하나 · 같은 모듈이 주소로 기업을 고른다(legal.js 선례). 라우터는 해시 완전 일치라
+  // 기업마다 한 줄이다 — 주소 꼴은 data/partner-seed.js `partnerHash` 와 같아야 한다(라우터가 data 모듈을 끌어오지 않게 손으로 적는다).
+  { hash: "#/admin/partner/p1", load: () => import("./pages/admin-partner.js"), shell: true, nav: "#/admin/partner/p1", variant: "admin", requiresRole: "admin" },
+  { hash: "#/admin/partner/p2", load: () => import("./pages/admin-partner.js"), shell: true, nav: "#/admin/partner/p2", variant: "admin", requiresRole: "admin" },
 ];
 
 let appRoot = null;

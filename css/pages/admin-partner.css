@@ -1,0 +1,238 @@
+/* ============================================================
+   admin-partner.css — 관리자 '커스텀 제휴기업' 기업 화면(#/admin/partner/{기업 id} · 시안 X-5 · js/pages/admin-partner.js).
+   화면 규칙은 `.page-partner` 스코프, 작은 창 규칙은 `.modal-panel--partner` 스코프(창은 body 에 붙어 화면 스코프가 닿지 않는다).
+   색은 tokens.css 토큰만. 작은 창의 칸 도움말 · 오류 줄 · 글자 수는 공용 `.dlg-fld*`(components.css)를 쓴다.
+   뼈대는 다른 관리자 화면과 같다(.page-admin > .admin-inner · pageTitle · tableGrid · .pill · .tbl-edit/.tbl-del · .btn).
+   여기에는 시안에만 있는 조각(나눔 줄 · 카드 머리 번호 표 · 계정 · 계약 · 다른 점 줄 · 가는 길 버튼 · 읽기 표 · 이어진 주문경로)과
+   tableGrid 의 면을 시안처럼 벗기는 규칙만 둔다. 치수 · 간격은 시안 값(1366 배치 — .admin-inner 상한 1300px 안이라 늘 이 배치).
+   ============================================================ */
+
+/* ── 읽기 표 열 폭(tableGrid 가 grid-template-columns 를 인라인으로 찍어 미디어쿼리가 못 이긴다 — 변수로 넘긴다 · 폴백은 JS 쪽) ──
+   '수정하는 곳' 은 링크 둘을 세로로 쌓는다(가장 긴 '거래처 상품단가에서 수정' 버튼 ≈ 172px). */
+.page-partner {
+  --ptn-w-acc: 150px;
+  --ptn-w-note: minmax(0, 1fr);
+  --ptn-w-price: 112px;
+  --ptn-w-fee: 100px;
+  --ptn-w-go: 188px;
+}
+
+.page-partner .page-title { margin-bottom: 0; flex-wrap: wrap; gap: 12px; } /* 아래 간격은 .admin-inner gap 16 하나 */
+.page-partner .page-title__main { flex-wrap: wrap; row-gap: 4px; }
+
+/* ── '공통 구역' 나눔 줄(라벨 · 캡션 · 선) ── */
+.ptn-sep { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.ptn-sep__t { flex: none; font-size: var(--fs-12); font-weight: var(--fw-bold); letter-spacing: 0.04em; color: var(--c-text); }
+.ptn-sep__c { flex: none; font-size: var(--fs-13); color: var(--c-text-4); }
+.ptn-sep__line { flex: 1; min-width: 24px; height: 1px; align-self: center; background: var(--c-border-input-2); }
+
+/* ── 배치: ① · ② 두 장 나란히(높이는 내용대로 — 시안 align-items:flex-start) · 그 아래 전폭 카드들 ── */
+.ptn-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.page-partner [data-slot][hidden] { display: none; }
+
+/* ── 카드 껍데기 + 머리 ── */
+.ptn-card {
+  display: flex; flex-direction: column; min-width: 0;
+  background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 12px;
+  overflow: clip; /* 둥근 모서리를 자르되 스크롤 칸이 되지 않는다 */
+}
+.ptn-card__hd {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; box-sizing: border-box;
+  padding: 12px 16px; border-bottom: 1px solid var(--c-border);
+}
+.ptn-num {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: var(--r-md);
+  background: var(--c-dark); color: var(--c-surface);
+  font-size: var(--fs-12); font-weight: var(--fw-bold);
+}
+.ptn-card__t { margin: 0; flex: none; font-size: var(--fs-15); font-weight: var(--fw-bold); color: var(--c-text); }
+.ptn-card__cap { flex: 1; min-width: 0; font-size: var(--fs-13); color: var(--c-text-4); word-break: keep-all; }
+/* 머리 추가 버튼(흰 면 · 회색 테두리 · 34px) · 빈 몸의 버튼(40px) */
+.page-partner .ptn-add { gap: 6px; height: 34px; padding: 0 16px; border-radius: var(--r-lg); color: var(--c-text); flex: none; }
+.page-partner .ptn-add.btn-secondary { color: var(--c-surface); }
+.page-partner .ptn-add--lg { height: 40px; }
+
+/* 빈 몸(시안 empty · B) */
+.ptn-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 22px 16px; }
+.ptn-empty p { margin: 0; font-size: var(--fs-14); line-height: 1.55; color: var(--c-text-2); word-break: keep-all; }
+
+/* ── 줄 목록(계정 · 계약 · 다른 점 공통) ── */
+.ptn-list { list-style: none; margin: -1px 0 0; padding: 0; }
+.ptn-list > li { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--c-border); min-width: 0; }
+.ptn-row__top, .ptn-acc__top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.ptn-row__top--nowrap { flex-wrap: nowrap; }
+.ptn-fill { flex: 1; min-width: 0; }
+/* 줄 끝 글자 버튼 '끊기' · '수정' · '삭제'(공용 .tbl-edit/.tbl-del 의 색 · 시안의 글자 모양 — X-4 .b2cch-act 와 같은 처방) */
+.page-partner .ptn-txtbtn {
+  display: inline-flex; align-items: center; flex: none; height: 30px; padding: 0 10px; border-radius: var(--r-lg);
+  font-size: var(--fs-14); font-weight: var(--fw-semibold); white-space: nowrap;
+}
+.page-partner .tbl-del.ptn-txtbtn { color: var(--c-danger-ink); }
+/* 승인대기 · 곧 끝남 칩 글자 — 공용 --c-warn-soft-ink 는 옅은 호박 면 위 12px 글자에 AA 미달이라 시안 색 짝(--c-amber-ink)으로 */
+.page-partner .pill--warn { color: var(--c-amber-ink); }
+
+/* ① 계정 줄 */
+.ptn-acc__name { font-size: var(--fs-15); font-weight: var(--fw-bold); color: var(--c-text); overflow-wrap: anywhere; min-width: 0; }
+.ptn-acc__dept { font-size: var(--fs-13); color: var(--c-text-4); }
+.ptn-note { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: var(--fs-12); font-weight: var(--fw-semibold); line-height: 1.5; color: var(--c-text-2); word-break: keep-all; }
+.ptn-note > .icon { flex: none; margin-top: 2px; }
+.ptn-note--strong { font-size: var(--fs-13); color: var(--c-text); }
+.ptn-note--strong > .icon { color: var(--c-text-2); }
+.ptn-note--warn > .icon { color: var(--c-amber-ink); }
+
+/* 가는 길 버튼(작은 테두리 버튼 + 오른쪽 화살표) */
+.ptn-gos { display: flex; flex-wrap: wrap; gap: 6px; }
+.ptn-gos--col { flex-direction: column; align-items: flex-start; }
+.ptn-go {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  height: 32px; padding: 0 10px; box-sizing: border-box;
+  border: 1px solid var(--c-border-input-2); border-radius: var(--r-md);
+  background: var(--c-surface); color: var(--c-text);
+  font-size: var(--fs-13); font-weight: var(--fw-semibold); white-space: nowrap; cursor: pointer;
+}
+.ptn-go:hover { background: var(--c-surface-hover); }
+.ptn-go > .icon { flex: none; }
+.ptn-go[aria-disabled="true"] { background: var(--c-surface-2); color: var(--c-text-muted); cursor: not-allowed; }
+.ptn-go[aria-disabled="true"]:hover { background: var(--c-surface-2); }
+
+/* ② 계약 줄 */
+.ptn-list > .ptn-con { gap: 6px; }
+.ptn-con__name { font-size: var(--fs-15); font-weight: var(--fw-bold); color: var(--c-text); overflow-wrap: anywhere; min-width: 0; }
+.ptn-con__period { margin: 0; font-size: var(--fs-14); color: var(--c-text-2); }
+.ptn-memo { margin: 0; font-size: var(--fs-13); line-height: 1.5; color: var(--c-text-2); white-space: pre-line; overflow-wrap: anywhere; }
+.ptn-con.is-ended { background: var(--c-surface-hover); }
+.ptn-con.is-ended .ptn-con__name { color: var(--c-text-4); }
+
+/* ③ 다른 점 줄 */
+.ptn-list > .ptn-dif { gap: 4px; }
+.ptn-dif__name { font-size: var(--fs-15); font-weight: var(--fw-bold); color: var(--c-text); overflow-wrap: anywhere; min-width: 0; }
+.ptn-url {
+  display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; max-width: 100%;
+  font-size: var(--fs-14); font-weight: var(--fw-semibold); color: var(--c-blue); text-decoration: underline;
+}
+.ptn-url > span { overflow-wrap: anywhere; min-width: 0; }
+.ptn-url > .icon { flex: none; }
+.ptn-dif__memo { margin: 0; font-size: var(--fs-14); line-height: 1.55; color: var(--c-text-2); white-space: pre-line; overflow-wrap: anywhere; }
+.ptn-dif__log { margin: 0; font-size: var(--fs-12); color: var(--c-text-4); }
+
+/* ③ 읽기 표 — tableGrid 의 면을 시안처럼 벗긴다(X-4 .page-b2cch 와 같은 처방 · 스코프만 다르다) */
+.page-partner .ptn-read .table-grid { border: 0; border-radius: 0; overflow: visible; background: transparent; }
+.page-partner .ptn-read .table-grid__head,
+.page-partner .ptn-read .table-grid__row { column-gap: 16px; padding: 0 16px; }
+.page-partner .ptn-read .table-grid__head { min-height: 36px; align-items: center; background: var(--c-surface-hover); border-bottom: 0; }
+.page-partner .ptn-read .table-grid__row { padding: 12px 16px; align-items: start; border-top: 1px solid var(--c-border); border-bottom: 0; }
+.page-partner .ptn-read .table-grid__row:hover { background: transparent; }
+.page-partner .ptn-read .table-grid__cell { padding: 0; border-right: 0; min-width: 0; }
+.page-partner .ptn-read .table-grid__head .table-grid__cell { font-size: var(--fs-12); font-weight: var(--fw-semibold); color: var(--c-text-4); }
+.ptn-rd__acc { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ptn-rd__acc b { font-size: var(--fs-14); font-weight: var(--fw-bold); color: var(--c-text); overflow-wrap: anywhere; }
+.ptn-rd__acc span { font-size: var(--fs-12); color: var(--c-text-4); }
+.ptn-rd__note { display: block; font-size: var(--fs-14); line-height: 1.55; color: var(--c-text); white-space: pre-line; overflow-wrap: anywhere; }
+.ptn-rd__v { font-size: var(--fs-14); font-weight: var(--fw-bold); color: var(--c-text); }
+.ptn-none { font-size: var(--fs-14); color: var(--c-text-4); }
+
+/* ④ 이어진 B2C 주문경로 */
+.ptn-rt { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 16px; min-width: 0; }
+.ptn-rt + .ptn-rt { border-top: 1px solid var(--c-border); }
+.ptn-rt__k { font-size: var(--fs-13); color: var(--c-text-4); white-space: nowrap; }
+.ptn-chip {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: var(--r-md);
+  background: var(--c-blue-soft-2); color: var(--c-blue); font-size: var(--fs-12); font-weight: var(--fw-bold); white-space: nowrap;
+}
+.ptn-rt__ic { display: inline-flex; color: var(--c-text-4); }
+.ptn-rt__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ptn-rt__item { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.ptn-rt__name { font-size: var(--fs-15); font-weight: var(--fw-bold); color: var(--c-text); overflow-wrap: anywhere; min-width: 0; }
+.ptn-rt__warn {
+  flex: 1; min-width: 200px; display: flex; align-items: flex-start; gap: 6px;
+  font-size: var(--fs-14); font-weight: var(--fw-semibold); line-height: 1.5; color: var(--c-text); word-break: keep-all;
+}
+.ptn-rt__warn > .icon { flex: none; margin-top: 2px; color: var(--c-amber-ink); }
+
+/* ── 키보드 초점 — 전역 링(인디고 2px · 바깥) 그대로. 카드가 overflow: clip 이라 카드 끝에 닿는 버튼이 없도록 안쪽 여백(16px)이 있다.
+   scroll-margin 은 Tab 이 화면 끝 버튼으로 굴릴 때 링이 잘리지 않게. */
+.page-partner button { scroll-margin: 8px; }
+.page-partner .ptn-url:focus-visible { outline-offset: 2px; }
+
+/* 강제 색(Windows 고대비)에서는 면 · 글자색이 시스템 색으로 바뀌어 잠긴 가는 길(aria-disabled)이 열린 것과 같아진다 — GrayText 로 가른다
+   (진짜 disabled 는 브라우저가 칠하지만 aria-disabled 는 아니다 · 아이콘은 currentColor 라 따라간다). */
+@media (forced-colors: active) {
+  .page-partner .ptn-go[aria-disabled="true"] { color: GrayText; border-color: GrayText; }
+}
+
+/* ── 좁은 폭(브라우저 확대 포함 — 1280 창 150% = 853px · 1440 창 200% = 720px) ──
+   카드는 overflow: clip 이라 넘친 것은 굴림 없이 잘린다. 그래서 ① 넘칠 수 있는 읽기 표는 표만 감싼 칸(.ptn-read)이 가로로 굴려 받고
+   (X-4 .b2cch-scroll 과 같은 처방 · 열 합 = 고정 150+112+100+188 · '거래 조건' 바닥 80 · 간격 16×4 · 좌우 16×2 = 726 — 1024 창에서는 아직 굴리지 않는다),
+   ② 두 장 나란히(.ptn-pair)는 한 칸으로 쌓고 카드 머리는 줄을 꺾어 추가 버튼이 다음 줄로 내려가게 한다.
+   1100px 위 · 900px 위에서는 넓은 화면 배치 그대로다. */
+@media (max-width: 1100px) {
+  .page-partner .ptn-read { overflow-x: auto; }
+  .page-partner .ptn-read .table-grid { min-width: 726px; }
+}
+@media (max-width: 900px) {
+  .ptn-pair { grid-template-columns: minmax(0, 1fr); }
+  .ptn-card__hd { flex-wrap: wrap; row-gap: 8px; }
+}
+
+/* ══ 작은 창(util/partner-dialogs.js · panelClass modal-panel--partner) ══ */
+/* 패널 상한은 오버레이 안쪽 전체(위아래 24px — X-4 .modal-panel--b2cch 와 같은 처방). 더 낮은 화면의 넘침은 본문만 받는다. */
+.modal-panel--dlg.modal-panel--partner { max-height: calc(100vh - 48px); }
+.modal-panel--partner .ptn-dbody { display: flex; flex-direction: column; gap: 18px; }
+/* 푸터 힌트는 낱말 단위로 꺾는다(주문취소 창 · B2C 유입설정 창 선례) */
+.modal-panel--partner .dlg-ft__hint { word-break: keep-all; }
+.modal-panel--partner .ptn-dtext { margin: 0; font-size: var(--fs-15); line-height: 1.6; color: var(--c-text-strong); word-break: keep-all; }
+.modal-panel--partner .ptn-dlast { display: flex; align-items: flex-start; gap: 8px; color: var(--c-amber-ink); }
+.modal-panel--partner .ptn-dlast > .icon { flex: none; margin-top: 2px; }
+.modal-panel--partner .ptn-dsum {
+  display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-top: 14px;
+  padding: 12px 14px; border: 1px solid var(--c-border); border-radius: var(--r-xl);
+}
+.modal-panel--partner .ptn-dsum__n { font-size: var(--fs-14); font-weight: var(--fw-bold); color: var(--c-text-strong); overflow-wrap: anywhere; min-width: 0; }
+.modal-panel--partner .ptn-dsum__v { font-size: var(--fs-14); color: var(--c-text-2); white-space: nowrap; }
+
+/* 계정 잇기 — 찾기 줄(칸 + 버튼) · 결과 줄 · 잠긴 줄 */
+.modal-panel--partner .ptn-srch { display: flex; flex-direction: column; gap: 6px; }
+.modal-panel--partner .ptn-srch__k { font-size: var(--fs-13); font-weight: var(--fw-semibold); color: var(--c-text-2); }
+.modal-panel--partner .ptn-srch__row { display: flex; gap: 8px; }
+/* 칸 하나로 선 검색 칸 — 자동작성 창의 링크 칸(.dlg-auto .ord-in)과 같은 꼴(옅은 면 · 42px — 무테 .ord-in 만 두면 칸이 보이지 않는다) · 찾기 버튼도 42px(시안) */
+.modal-panel--partner .ptn-srch__row .ord-in {
+  flex: 1; min-width: 0; height: 42px; padding: 0 12px;
+  font-size: var(--fs-15); font-weight: var(--fw-normal);
+  background: var(--c-surface-2); border-radius: var(--r-xl);
+}
+.modal-panel--partner .ptn-srch__row .ord-in:hover { background: var(--c-fill-1); }
+.modal-panel--partner .ptn-srch__row .ord-in:focus { background: var(--c-surface); }
+.modal-panel--partner .ptn-srch__row .hm-btn { flex: none; height: 42px; }
+.modal-panel--partner .ptn-hit__go { height: 34px; padding: 0 14px; }
+.modal-panel--partner .ptn-srch__help { margin: 0; font-size: var(--fs-13); line-height: 1.5; color: var(--c-text-4); word-break: keep-all; }
+.modal-panel--partner .ptn-hits[hidden] { display: none; }
+.modal-panel--partner .ptn-hits__zero { margin: 0; font-size: var(--fs-14); line-height: 1.55; color: var(--c-text-2); word-break: keep-all; overflow-wrap: anywhere; }
+.modal-panel--partner .ptn-hits__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.modal-panel--partner .ptn-hit {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0;
+  padding: 10px 14px; border: 1px solid var(--c-border-input-2); border-radius: var(--r-xl);
+}
+.modal-panel--partner .ptn-hit__name { font-size: var(--fs-15); font-weight: var(--fw-bold); color: var(--c-text-strong); overflow-wrap: anywhere; min-width: 0; }
+.modal-panel--partner .ptn-hit__id { font-size: var(--fs-13); color: var(--c-text-4); overflow-wrap: anywhere; }
+.modal-panel--partner .ptn-hit__fill { flex: 1; min-width: 0; }
+.modal-panel--partner .ptn-hit .pill--warn { color: var(--c-amber-ink); }
+.modal-panel--partner .ptn-hit--locked {
+  flex-direction: column; align-items: stretch; gap: 4px;
+  padding: 12px 14px; border-color: var(--c-border); background: var(--c-surface-2);
+}
+.modal-panel--partner .ptn-hit__top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.modal-panel--partner .ptn-hit--locked .ptn-hit__name { color: var(--c-text-4); }
+.modal-panel--partner .ptn-hit__why { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: var(--fs-13); font-weight: var(--fw-semibold); line-height: 1.5; color: var(--c-text-2); word-break: keep-all; }
+.modal-panel--partner .ptn-hit__why > .icon { flex: none; margin-top: 2px; }
+
+/* 계약 · 다른 점 추가 · 수정 창(.ptn-form) — 칸 줄은 공용 dlgRow + `.dlg-frows` · 도움말 · 오류 줄 · 글자 수는 공용 `.dlg-fld*`.
+   ⚠️ 등장 애니메이션은 transform 없는 hmPopOrd — 날짜 고르기 패널이 position:fixed 라 공용 hmPop(scale) 이 도는 0.18초 동안 패널에 갇힌다(CLAUDE.md). */
+.modal-panel--partner.ptn-form { animation: hmPopOrd 0.18s ease; }
+/* 메모 — 2줄에서 시작해 내용만큼 자라고(growMemo) 약 8줄을 넘으면 칸 안에서 굴린다(본문 굴림과 겹치지 않게).
+   공용 `.dlg-row .ord-in`(38px · 위아래 여백 0)이 textarea 에도 걸려 줄이 칸 테두리에 붙었다 — 여기서 다시 준다. */
+.modal-panel--partner .dlg-row textarea.ptn-memo-in {
+  height: auto; min-height: 38px; max-height: 220px; padding: 7px 10px;
+  line-height: 1.5; font-weight: var(--fw-normal); overflow-y: auto;
+}
+.modal-panel--partner .ptn-dfoot { margin: 0; font-size: var(--fs-13); line-height: 1.55; color: var(--c-text-4); word-break: keep-all; }

@@ -10,7 +10,8 @@ import { currentClient } from "../util/client.js";
 import { pageTitle, makeDropdown, makeDatepicker } from "../ui.js";
 import { openDialog, dlgRule, dlgRow, dlgActions } from "../util/dialog.js";
 import { openRowPicker } from "../util/order-dialogs.js";
-import { evaluateAddress, matchesProduct } from "../data/intake-rules.js";
+import { evaluateAddress, matchesProduct, regionSentences } from "../data/intake-rules.js";
+import { portalProductsOf } from "../data/portal-products.js";
 import { ensurePostcode, openPostcode } from "../util/postcode.js";
 import { BIZ, hourOptions, minOptions } from "../util/date.js";
 import { fmtPhone, phoneOk } from "../util/phone.js";
@@ -50,8 +51,8 @@ const OCC = {
   wed:  { label: "축하 · 행사", cat: "경조화환",
     urlTitle: "청첩장 또는 초대장 링크가 있다면 붙여넣어주세요!", urlPh: "https:// 청첩장 · 초대장 링크 붙여넣기" },
 };
-/* 해당 경조사 3단화환 (기존 카탈로그 재사용 — 기본/고급/특대) */
-const occProducts = (occ) => ALL_PRODUCTS.filter((p) => p.category === OCC[occ].cat && p.product.includes("3단화환"));
+/* 해당 경조사 3단화환 (기존 카탈로그 재사용 — 기본/고급/특대). 정의는 data/portal-products.js 한 곳(지역 규칙 경고도 같은 정의를 쓴다). */
+const occProducts = (occ) => portalProductsOf(ALL_PRODUCTS, OCC[occ].cat);
 
 /* 배송 가능 시간 규정(09:00~18:30)은 관리자 주문 모달의 배송일시 피커와 공유한다
    → util/date.js. 한쪽만 고치면 포털에서 받은 시각을 관리자가 못 고른다. */
@@ -799,17 +800,14 @@ export function mount(root, { nav }) {
     /* 한 주소에 세 가지 규칙이 동시에 걸릴 수 있다 — 배송불가 / 반입 가능 상품 제한 /
        추가 배송비. 우선순위대로 한 번에 판정해 붙여 보여준다(intake-rules). */
     const r = evaluateAddress(state.addr);
-    const lines = [];
     let tone = "";
+    /* 문장은 intake-rules `regionSentences` 한 곳에서 짓는다(관리자 '주소로 미리 확인' 과 같은 글). 추가 배송비 줄은 금액에 더하는
+       값으로 말한다 — '추가 배송비를 더하지 않음' 거래처는 더하지 않으므로(feeOf 의 fee 0) 그 줄을 내지 않는다(대신할 문구는
+       포털 요청서 몫이라 넣지 않았다 · 시안 A-12 · 명세 3.2). 배송 불가 · 반입 제한 줄은 그대로다. */
+    const lines = regionSentences(r, r.blocked ? null : feeOf(state.addr));
     if (r.blocked) {
-      lines.push(r.notice + " 다른 배송지를 입력해 주세요.");
       tone = "deliv-fee-note--block";
     } else {
-      if (r.allowOnly.length) lines.push(r.notice);
-      /* 금액에 더하는 값으로 말한다 — '추가 배송비를 더하지 않음' 거래처는 더하지 않으므로 이 줄을 내지 않는다(대신할 문구는
-         포털 요청서 몫이라 넣지 않았다 · 시안 A-12 · 명세 3.2). 배송 불가 · 반입 제한 줄은 그대로다. */
-      const sf = feeOf(state.addr);
-      if (sf.fee > 0) lines.push(`${sf.region} 지역은 추가 배송비 +${won(sf.fee)}이 적용됩니다.`);
       /* 이미 고른 상품이 허용 목록 밖이면 그 사실을 분명히 알린다 — 상품은 1단계에서
          골랐고 주소는 2단계라 순서상 뒤늦게 드러난다. */
       if (r.allowOnly.length && state.product && !matchesProduct(r.allowOnly, state.product.product)) {

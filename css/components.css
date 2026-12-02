@@ -987,19 +987,20 @@
   box-shadow: var(--sh-pop); padding: 14px;
 }
 .page-ordscr .ord-dp.open .dd-panel { display: block; }
-.page-ordscr .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.page-ordscr .cal-title { font-size: 14px; font-weight: var(--fw-bold); color: var(--c-text-strong); }
-.page-ordscr .cal-nav { width: 30px; height: 30px; border-radius: var(--r-md); display: grid; place-items: center; color: var(--c-text-3); font-size: 15px; }
-.page-ordscr .cal-nav:hover { background: var(--c-surface-2); }
-.page-ordscr .cal-nav:disabled { color: var(--c-border-strong); cursor: default; background: none; }
-.page-ordscr .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
-.page-ordscr .cal-dow { font-size: 11px; color: var(--c-text-faint); text-align: center; padding: 4px 0; font-weight: var(--fw-semibold); }
-.page-ordscr .cal-day { height: 32px; border-radius: var(--r-md); font-size: 13px; color: var(--c-text-2); display: grid; place-items: center; transition: background 0.1s; }
-.page-ordscr .cal-day:hover { background: var(--c-surface-2); }
-.page-ordscr .cal-day.dis { color: var(--c-border-input-2); cursor: default; }
-.page-ordscr .cal-day.dis:hover { background: none; }
-.page-ordscr .cal-day.sel { background: var(--c-blue); color: var(--c-surface); font-weight: var(--fw-bold); }
-.page-ordscr .cal-day.sel:hover { background: var(--c-blue); }
+/* 달력 안쪽 — 관리자 주문 목록 필터 · 작은 창 안 날짜 칸(.dlg-dp — 2026-12-02 커스텀 제휴기업 계약 창 · 창은 body 에 붙어 화면 스코프가 닿지 않는다)이 함께 쓴다 */
+.page-ordscr .cal-head, .dlg-dp .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.page-ordscr .cal-title, .dlg-dp .cal-title { font-size: 14px; font-weight: var(--fw-bold); color: var(--c-text-strong); }
+.page-ordscr .cal-nav, .dlg-dp .cal-nav { width: 30px; height: 30px; border-radius: var(--r-md); display: grid; place-items: center; color: var(--c-text-3); font-size: 15px; }
+.page-ordscr .cal-nav:hover, .dlg-dp .cal-nav:hover { background: var(--c-surface-2); }
+.page-ordscr .cal-nav:disabled, .dlg-dp .cal-nav:disabled { color: var(--c-border-strong); cursor: default; background: none; }
+.page-ordscr .cal-grid, .dlg-dp .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.page-ordscr .cal-dow, .dlg-dp .cal-dow { font-size: 11px; color: var(--c-text-faint); text-align: center; padding: 4px 0; font-weight: var(--fw-semibold); }
+.page-ordscr .cal-day, .dlg-dp .cal-day { height: 32px; border-radius: var(--r-md); font-size: 13px; color: var(--c-text-2); display: grid; place-items: center; transition: background 0.1s; }
+.page-ordscr .cal-day:hover, .dlg-dp .cal-day:hover { background: var(--c-surface-2); }
+.page-ordscr .cal-day.dis, .dlg-dp .cal-day.dis { color: var(--c-border-input-2); cursor: default; }
+.page-ordscr .cal-day.dis:hover, .dlg-dp .cal-day.dis:hover { background: none; }
+.page-ordscr .cal-day.sel, .dlg-dp .cal-day.sel { background: var(--c-blue); color: var(--c-surface); font-weight: var(--fw-bold); }
+.page-ordscr .cal-day.sel:hover, .dlg-dp .cal-day.sel:hover { background: var(--c-blue); }
 
 /* ── 목록 셀 ────────────────────────────────────────────── */
 .ord-dim { color: var(--c-text-muted); }
@@ -1150,7 +1151,8 @@
    ⚠️ 올려도 그 변은 이웃 면 위에 그려진다 — 검정 위 인디고는 보이지만 **파랑(고른 날 · 필터 달력·포털 주문 달력) 위는 1.3:1** 이라
    거의 안 보인다(나머지 세 변은 흰 면 6.29:1). 고른 날 색·칸 간격은 디자인 몫이다(검토 실측). */
 .ord-dtp .cal-day:focus-visible,
-.page-ordscr .cal-day:focus-visible { position: relative; z-index: 1; }
+.page-ordscr .cal-day:focus-visible,
+.dlg-dp .cal-day:focus-visible { position: relative; z-index: 1; }
 
 /* 배송 시간 — 시/분 드롭다운. 여는 **방향은 파일 끝**에서 한 번에 정하고
    여기서는 크기만 잡는다(두 곳에서 방향을 쓰면 반드시 어긋난다). */
@@ -3345,6 +3347,49 @@ label.ordnew-clisrch { cursor: text; }
 /* 되돌릴 수 없는 주 버튼(입금 확인 · 발급완료로 저장 — 거래처에 알림이 나간다)은 검정(시안). 주황 주 버튼과 구분된다. */
 .hm-btn--ink { background: var(--c-dark); color: var(--c-surface); }
 .hm-btn--ink:hover:not(:disabled) { background: var(--c-dark-hover); }
+
+/* ══ 작은 창의 입력 칸 조각 — 칸 묶음 · 도움말 · 오류 줄 · 글자 수 · 넘침 표시(2026-12-02 · 시안 X-3 · X-5 공용) ══
+   B2C 유입설정 창의 `.b2cch-fld*`(admin-b2c-channels.css)와 같은 꼴을 공용으로 올렸다(그 화면은 돌아가는 화면이라 이번엔 그대로 둔다).
+   마크업: dlgRow({ top: true, … }) 의 값 칸에
+     <div class="dlg-fld">
+       <input class="ord-in" … aria-describedby="{도움말 id}" />          ← 넘치거나 틀리면 `.ord-in.is-bad`(공용 빨간 테두리)
+       <div class="dlg-fld__meta">
+         <span class="dlg-fld__help" id="…">도움말</span>
+         <span class="dlg-fld__err" role="alert" hidden></span>        ← 칸을 수정한 뒤부터 보인다 · 보이는 동안 도움말은 hidden
+         <span class="dlg-fld__cnt">0/20</span>                         ← 넘치면 `.is-over`
+       </div>
+     </div>
+   라벨 줄은 `.dlg-frows`(dlgRow 묶음) 안이면 38px 입력의 가운데에 맞춰 한 줄 내린다 · 라벨 옆 '(선택)' 은 `.dlg-opt`.
+   ⚠️ `.modal-panel--dlg` 스코프 — 창은 document.body 에 붙어 페이지 스코프가 닿지 않는다. */
+.modal-panel--dlg .dlg-frows .dlg-row__k { padding-top: 9px; }
+.modal-panel--dlg .dlg-opt { font-size: var(--fs-13); color: var(--c-text-4); }
+.modal-panel--dlg .dlg-fld { display: flex; flex-direction: column; gap: 4px; width: 100%; min-width: 0; }
+.modal-panel--dlg .dlg-fld__meta { display: flex; align-items: flex-start; gap: 12px; padding: 0 10px; }
+.modal-panel--dlg .dlg-fld__help,
+.modal-panel--dlg .dlg-fld__err { flex: 1; min-width: 0; font-size: var(--fs-13); line-height: 1.5; word-break: keep-all; }
+.modal-panel--dlg .dlg-fld__help { color: var(--c-text-4); }
+.modal-panel--dlg .dlg-fld__err { color: var(--c-danger-ink); font-weight: var(--fw-medium); }
+.modal-panel--dlg .dlg-fld__help[hidden],
+.modal-panel--dlg .dlg-fld__err[hidden] { display: none; }
+.modal-panel--dlg .dlg-fld__cnt { flex: none; margin-left: auto; font-size: var(--fs-12); line-height: 1.6; color: var(--c-text-4); white-space: nowrap; }
+.modal-panel--dlg .dlg-fld__cnt.is-over { color: var(--c-danger-ink); font-weight: var(--fw-semibold); }
+/* 칸 아래 줄이 비면(도움말 · 글자 수 없는 칸의 오류 줄이 숨을 때) 줄째 감춘다 — display:flex 가 UA 의 [hidden] 을 이긴다 */
+.modal-panel--dlg .dlg-fld__meta[hidden] { display: none; }
+
+/* ── 작은 창 안 날짜 칸(ui.js makeDatepicker({ fixed: true, refocus: true, markEmpty: true }) · 2026-12-02 커스텀 제휴기업 계약 창) ──
+   마크업은 order-screen dpMarkup 꼴에 뿌리 클래스 `dlg-dp` 를 더한 것. 트리거 모양은 위 `.modal-panel--dlg .dlg-row .dd-trigger`
+   (무테 칸) 그대로 · 달력 안쪽은 `.page-ordscr .cal-*` 목록에 `.dlg-dp` 를 더해 같이 쓴다(새 사본을 만들지 않는다).
+   패널은 position:fixed + JS 좌표(본문 .dlg-body 가 스크롤 칸이라 absolute 면 잘린다) — 공용 `.modal-panel .dd-panel`(0,2,0 · 위로 ·
+   240px 상한)을 (0,3,0)으로 덮는다. ⚠️ 담는 패널의 등장 애니메이션은 transform 이 없어야 한다(hmPopOrd). */
+.modal-panel--dlg .dlg-dp { display: block; width: 100%; }
+.modal-panel--dlg .dlg-dp .dd-panel {
+  position: fixed; top: 0; left: 0; right: auto; bottom: auto; width: 278px;
+  max-height: none; overflow: visible; padding: 14px;
+}
+.modal-panel--dlg .dlg-dp .dd-trigger.is-empty { font-weight: var(--fw-normal); color: var(--c-text-faint); }
+.modal-panel--dlg .dlg-dp .dd-trigger.is-bad,
+.modal-panel--dlg .dlg-dp .dd-trigger.is-bad:focus { border-color: var(--c-danger); box-shadow: var(--ring-error); }
+.modal-panel--dlg .dlg-dp .cal-day.today:not(.sel) { box-shadow: inset 0 0 0 1.5px var(--c-text-strong); font-weight: var(--fw-bold); }
 
 /* ============================================================
    사이트 정보 칸 — 서비스 운영사 사업자 정보 · 이용약관 · 개인정보 처리방침(시안 'K-01 사이트 아래 사업자 정보' 2026-11-11 ·

@@ -42,6 +42,8 @@ import {
 /* 주문경로는 'B2C 유입설정' 의 목록이다(시안 X-4 · 명세 5.6a) — 주문은 번호(channelId)를 갖고 화면은 번호로 지금 이름을 찾는다.
    등록 창 1단계 카드는 '사용' 인 주문경로가 목록 순서대로. */
 import { b2cChannelList, b2cChannelById, b2cChannelName } from "../data/b2c-channels.js";
+/* 다른 화면이 넘겨주는 '이 주문경로의 주문'(커스텀 제휴기업 화면 ④ 'B2C 주문 보기' — "route:chN") 1회 받기 */
+import { takeFocusSection } from "../session.js";
 /* 취소 수수료 규칙(B2B·B2C 공통 · import 0 — 쓰기 함수가 같은 함수로 한 번 더 막는다). */
 import { cancelFeeError, orderFeeError } from "../data/order-rules.js";
 
@@ -73,6 +75,10 @@ export function mount(root, { nav }) {
     detailOpen: true,    // 상세 필터(사진·알림·검색 4종) 펼침 상태
     dateBasis: "received", dateQuick: "전체", dateStart: "", dateEnd: "",
     qOrderer: "", qRecipient: "", qChannel: "", qOrderNo: "", qAddress: "",
+    /* 주문경로 **정확히** 하나로 거르기 — 다른 화면이 '이 주문경로의 주문' 을 넘겨줄 때만 켠다(아래 takeFocus).
+       글자 검색(qChannel)은 같은 글자를 포함하는 다른 주문경로까지 걸려서 따로 둔다. 사람이 주문경로 검색칸을 고치면 풀린다
+       (거래처 주문관리 state.clientId 와 같은 약속). */
+    channelId: "",
   };
   const DP_MIN = new Date(2000, 0, 1);
   const DP_MAX = new Date(new Date().getFullYear() + 2, 11, 31);
@@ -111,6 +117,7 @@ export function mount(root, { nav }) {
       }
       if (!match(o.ordererName, state.qOrderer)) return false;
       if (!match(o.recipientName, state.qRecipient)) return false;
+      if (state.channelId && o.channelId !== state.channelId) return false;
       if (!match(b2cChannelName(o.channelId), state.qChannel)) return false; // 주문경로 글자 검색은 지금 이름으로
       if (!match(o.orderNo, state.qOrderNo)) return false;
       if (!match(o.address, state.qAddress)) return false;
@@ -628,6 +635,14 @@ export function mount(root, { nav }) {
       return;
     }
     state.tab = "all"; state.dateQuick = "전체"; state.dateStart = ""; state.dateEnd = "";
+    /* 다른 화면이 켜 준 주문경로 정확 조건(channelId — 제휴기업 'B2C 주문 보기')도 푼다. 그때 검색칸에 함께 넣은 이름도 비운다
+       (B2B ensureVisible 이 거래처 검색칸을 비우는 선례) — 안 풀면 '필터를 초기화했습니다' 라고 하고 새 주문은 그대로 걸러졌다.
+       사람이 직접 입력한 주문경로 검색어는 예전처럼 둔다(그 경우 channelId 는 이미 비어 있다). */
+    if (state.channelId) {
+      state.channelId = ""; state.qChannel = "";
+      const inp = qs(root, "[data-search='qChannel']");
+      if (inp) inp.value = "";
+    }
     /* 화면을 통째로 다시 그리지 않는다 — 등록 창이 닫히며 초점을 돌려준 '신규 주문 등록' 이 갈려 초점이 body 로 빠졌고, 예전 render()
        뒤에는 기간 피커를 다시 붙이지 않아 시작일·종료일 트리거가 빈 글자로 눌러도 열리지 않았다(2026-10-19 실측). */
     refreshFilters();
@@ -842,6 +857,20 @@ export function mount(root, { nav }) {
     if (!editing.manager) openManagerModal();
   }
 
+  /* ── 다른 화면이 넘겨준 '이 주문경로의 주문'(커스텀 제휴기업 ④ 'B2C 주문 보기') ──
+     takeFocusSection("b2c") = "route:chN". 주문경로는 정확히 그 하나로(state.channelId — 검색칸에도 지금 이름을 보인다),
+     상태 탭 '전체' · 날짜는 기본값('접수일' · '전체')이라 그 주문경로 주문 전부다. 지운 주문경로면 평소 화면.
+     꺼내면 지워지므로 새로고침하면 평소 화면이다. */
+  (function takeFocus() {
+    const m = /^route:(ch\d+)$/.exec(takeFocusSection("b2c") || "");
+    const r = m ? b2cChannelById(m[1]) : null;
+    if (!r) return;
+    state.channelId = r.id;
+    state.qChannel = r.name;
+    state.detailOpen = true; // 주문경로 검색칸이 상세 필터 안에 있다 — 무엇으로 걸렀는지 보이게 편다
+    state.tab = "all";
+  })();
+
   render();
   dateRange.bind(); // 초기 렌더 후 기간 datepicker 연결
 
@@ -879,6 +908,7 @@ export function mount(root, { nav }) {
   const offRow = onRowOpen(root, (id) => { const o = findOrder(id); if (o) openEditor(o, false); });
   const offSearch = on(root, "input", "[data-search]", (e, t) => {
     state[t.dataset.search] = t.value;
+    if (t.dataset.search === "qChannel") state.channelId = ""; // 사람이 주문경로 검색칸을 고치면 정확 조건은 풀린다
     const sum = qs(root, "[data-slot='summary']");
     const tbl = qs(root, "[data-slot='table']");
     if (sum) setHTML(sum, summaryBody());

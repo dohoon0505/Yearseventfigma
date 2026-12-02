@@ -479,27 +479,76 @@ export function makeDropdown(root, { unit = "", options, get, set, label, optHtm
    makeDatepicker(rootEl, { get, set, min, max }) → { renderTrigger, close, destroy }
    rootEl: .dd-trigger + .cal-panel(.cal-title/.cal-prev/.cal-next/.cal-grid).
    get()/set(v) 는 "YYYY-MM-DD" 문자열. min/max 는 00:00 기준 Date (선택 범위).
-   범위 밖 날짜·월이동 화살표는 자동 비활성. 드롭다운과 .dd/.open 을 공유해 상호 배타적. */
-export function makeDatepicker(root, { get, set, min, max, placeholder } = {}) {
+   범위 밖 날짜·월이동 화살표는 자동 비활성. 드롭다운과 .dd/.open 을 공유해 상호 배타적.
+
+   선택 인자(2026-12-02 · 작은 창 안 날짜 칸 — 커스텀 제휴기업 계약 창). **안 넘기면 예전과 한 글자도 다르지 않다**(필터 기간 · 포털 주문 4단계):
+     fixed      true 면 패널을 position:fixed 로 띄우고 좌표를 직접 잰다(아래 → 위 → 화면 안으로 당기기 — makeDateTimePicker.place() 와 같은
+                순서 · 같은 근거). 작은 창 본문(.dlg-body)은 스크롤 칸이라 absolute 패널이 잘린다(CLAUDE.md '모달 안 팝오버는 fixed').
+                달을 옮기면(6주 ↔ 5주 달) 다시 재고, 창 크기 · 조상 스크롤을 따라가며, 트리거가 스크롤 칸 밖으로 나가면 닫는다.
+                ⚠️ 담는 모달 패널은 transform 없는 등장 애니메이션(hmPopOrd)이어야 한다 — 아니면 그 0.18초 동안 fixed 가 다시 갇힌다.
+     refocus    true 면 날짜를 고른 뒤 초점이 패널 안에 있었으면 트리거로 돌려준다(패널이 닫히며 누른 날 칸이 숨어 body 로 빠졌다 —
+                작은 창에서는 다음 Tab 이 창 처음으로 갔다).
+     today      'YYYY-MM-DD' — 오늘 표시를 붙일 날(기본은 예전처럼 min 날짜에 붙는다 · min 이 오늘인 호출부의 약속).
+     openAt()   값이 비었을 때 달력을 열 달의 날 'YYYY-MM-DD' | ""(기본은 오늘).
+     markEmpty  true 면 값이 없을 때 트리거에 `is-empty` 를 단다(자리표시처럼 흐리게 칠할 고리).
+   fixed 나 refocus 를 넘기면 둘이 더해진다: 열린 채 Tab 으로 초점이 달력 밖으로 나가면 닫고, 다른 열린 달력을 닫을 때 그 트리거의
+   aria-expanded 도 'false' 로 내린다.
+   돌려주는 값에 isOpen() 이 더해졌고, close({ focus: true }) 는 닫은 뒤 트리거로 초점을 준다(작은 창의 onEsc 가 쓴다). */
+export function makeDatepicker(root, { get, set, min, max, placeholder, fixed = false, refocus = false, today = null, openAt = null, markEmpty = false } = {}) {
   const DOW = ["일", "월", "화", "수", "목", "금", "토"];
   const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const trigger = root.querySelector(".dd-trigger");
+  const panel = root.querySelector(".dd-panel");
   const title = root.querySelector(".cal-title");
   const grid = root.querySelector(".cal-grid");
   const prev = root.querySelector(".cal-prev");
   const next = root.querySelector(".cal-next");
   const view = { y: 0, m: 0 };
+  const todayYmd = today || null;
   const renderTrigger = () => {
     const v = get();
+    if (markEmpty) trigger.classList.toggle("is-empty", !v);
     if (!v) { trigger.textContent = placeholder || "날짜 선택"; return; } // 미선택 시 플레이스홀더
     const d = new Date(v + "T00:00:00");
     trigger.textContent = `${d.getFullYear()}. ${String(d.getMonth() + 1).padStart(2, "0")}. ${String(d.getDate()).padStart(2, "0")} (${DOW[d.getDay()]})`;
   };
-  const close = () => {
+  const isOpen = () => root.classList.contains("open");
+  const close = (opts) => {
     if (!root.classList.contains("open")) return;
     root.classList.remove("open");
     trigger.setAttribute("aria-expanded", "false");
+    if (opts && opts.focus && trigger.isConnected) trigger.focus();
   };
+
+  /* ── fixed 배치(선택 인자 fixed) — makeDateTimePicker.place() 와 같은 3단 ── */
+  const GAP = 6, EDGE = 8;
+  let clip = null; // 트리거를 잘라 내는 스크롤 조상 — 열 때 한 번만 찾는다(스크롤마다 getComputedStyle 을 부르지 않게)
+  function findClip(el) {
+    for (let p = el && el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const ov = getComputedStyle(p).overflowY;
+      if (ov === "auto" || ov === "scroll") return p;
+    }
+    return null;
+  }
+  function place() {
+    if (!fixed || !panel || !isOpen()) return;
+    const t = trigger.getBoundingClientRect();
+    if (!root.isConnected || (!t.width && !t.height)) { close(); return; }
+    if (clip) {
+      const c = clip.getBoundingClientRect();
+      if (t.bottom <= c.top || t.top >= c.bottom) { close(); return; }
+    }
+    const h = panel.offsetHeight, w = panel.offsetWidth;
+    const vh = document.documentElement.clientHeight;
+    const vw = document.documentElement.clientWidth;
+    let top = t.bottom + GAP;
+    if (top + h > vh - EDGE) {
+      const up = t.top - GAP - h;
+      top = up >= EDGE ? up : Math.max(EDGE, Math.min(top, vh - EDGE - h));
+    }
+    panel.style.top = Math.round(top) + "px";
+    panel.style.left = Math.round(Math.max(EDGE, Math.min(t.left, vw - EDGE - w))) + "px";
+  }
   function renderGrid() {
     title.textContent = `${view.y}년 ${view.m + 1}월`;
     const first = new Date(view.y, view.m, 1);
@@ -510,39 +559,67 @@ export function makeDatepicker(root, { get, set, min, max, placeholder } = {}) {
       const d = new Date(view.y, view.m, day);
       const ymd = fmt(d);
       const dis = d < min || d > max;
-      const cls = "cal-day" + (dis ? " dis" : "") + (ymd === get() ? " sel" : "") + (ymd === fmt(min) ? " today" : "");
+      const cls = "cal-day" + (dis ? " dis" : "") + (ymd === get() ? " sel" : "") + (ymd === (todayYmd || fmt(min)) ? " today" : "");
       h += `<button type="button" class="${cls}" ${dis ? "disabled" : `data-d="${ymd}"`}>${day}</button>`;
     }
     grid.innerHTML = h;
     prev.disabled = new Date(view.y, view.m, 1) <= new Date(min.getFullYear(), min.getMonth(), 1);
     next.disabled = new Date(view.y, view.m + 1, 1) > new Date(max.getFullYear(), max.getMonth(), 1);
+    if (fixed) place(); // 달을 옮기면 주차 수가 바뀌어 패널 높이가 바뀐다 — 그려 놓고 곧바로 다시 잰다
   }
+  const smallDlg = fixed || refocus; // 작은 창용 선택 인자를 넘긴 호출부 — 아래 두 동작은 그때만(기본 동작은 예전 그대로)
   function open() {
-    document.querySelectorAll(".dd.open").forEach((d) => { if (d !== root) d.classList.remove("open"); });
+    document.querySelectorAll(".dd.open").forEach((d) => {
+      if (d === root) return;
+      d.classList.remove("open");
+      /* 다른 달력을 닫을 때 그 트리거의 aria-expanded 도 함께 내린다(남겨 두면 닫힌 칸이 '펼침' 으로 읽힌다) */
+      const tg = smallDlg && d.querySelector(".dd-trigger");
+      if (tg && tg.hasAttribute("aria-expanded")) tg.setAttribute("aria-expanded", "false");
+    });
     const v = get();
-    const d0 = v ? new Date(v + "T00:00:00") : new Date(); // 미선택이면 오늘 기준 월 표시
+    const at = !v && openAt ? openAt() : "";
+    const d0 = v ? new Date(v + "T00:00:00") : at ? new Date(at + "T00:00:00") : new Date(); // 미선택이면 오늘 기준 월 표시
     view.y = d0.getFullYear();
     view.m = d0.getMonth();
     renderGrid();
     root.classList.add("open");
     trigger.setAttribute("aria-expanded", "true");
+    if (fixed) { clip = findClip(trigger); place(); } // display 가 켜진 뒤라야 offsetHeight 가 나온다
   }
   const onTrigger = () => (root.classList.contains("open") ? close() : open());
   const onPrev = () => { view.m--; if (view.m < 0) { view.m = 11; view.y--; } renderGrid(); };
   const onNext = () => { view.m++; if (view.m > 11) { view.m = 0; view.y++; } renderGrid(); };
-  const onGrid = (e) => { const b = e.target.closest("[data-d]"); if (!b) return; set(b.dataset.d); renderTrigger(); close(); };
+  const onGrid = (e) => {
+    const b = e.target.closest("[data-d]");
+    if (!b) return;
+    const inside = refocus && root.contains(document.activeElement) && document.activeElement !== trigger;
+    set(b.dataset.d); renderTrigger(); close();
+    if (inside || (refocus && document.activeElement === document.body)) trigger.focus();
+  };
   const onDoc = (e) => { if (!root.contains(e.target)) close(); };
   const onKey = (e) => { if (e.key === "Escape") close(); };
+  /* 작은 창용: 달력이 열린 채 Tab 으로 초점이 달력 · 트리거 밖으로 나가면 닫는다(열린 패널이 다음 칸을 가렸다).
+     relatedTarget 이 없거나 조상인 focusout(창 전환 · 패널 빈 곳 누름 — 초점이 tabindex=-1 인 모달 패널로 간다)은 건드리지 않는다
+     — 바깥 누름은 onDoc 이 닫는다. */
+  const onFocusOut = (e) => { const to = e.relatedTarget; if (isOpen() && to && !root.contains(to) && !to.contains(root)) close(); };
+  const onResize = () => place();
+  const onScroll = (e) => { if (panel && e.target.nodeType === 1 && panel.contains(e.target)) return; place(); };
   trigger.addEventListener("click", onTrigger);
   prev.addEventListener("click", onPrev);
   next.addEventListener("click", onNext);
   grid.addEventListener("click", onGrid);
   document.addEventListener("click", onDoc);
   document.addEventListener("keydown", onKey);
+  if (smallDlg) root.addEventListener("focusout", onFocusOut);
+  if (fixed) {
+    window.addEventListener("resize", onResize);
+    document.addEventListener("scroll", onScroll, true); // scroll 은 버블링하지 않는다 — capture
+  }
   renderTrigger();
   return {
     renderTrigger,
     close,
+    isOpen,
     destroy() {
       trigger.removeEventListener("click", onTrigger);
       prev.removeEventListener("click", onPrev);
@@ -550,6 +627,11 @@ export function makeDatepicker(root, { get, set, min, max, placeholder } = {}) {
       grid.removeEventListener("click", onGrid);
       document.removeEventListener("click", onDoc);
       document.removeEventListener("keydown", onKey);
+      if (smallDlg) root.removeEventListener("focusout", onFocusOut);
+      if (fixed) {
+        window.removeEventListener("resize", onResize);
+        document.removeEventListener("scroll", onScroll, true);
+      }
     },
   };
 }

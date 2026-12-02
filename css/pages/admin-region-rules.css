@@ -1,0 +1,393 @@
+/* ============================================================
+   admin-region-rules.css — 관리자 '지역별 반입설정'(#/admin/region-rules · 시안 X-3 · js/pages/admin-region-rules.js).
+   화면 규칙은 `.page-regrule` 스코프, 작은 창 규칙은 `.modal-panel--regrule` 스코프(창은 body 에 붙어 화면 스코프가 닿지 않는다).
+   색은 tokens.css 토큰만. 작은 창의 칸 도움말 · 오류 줄 · 글자 수는 공용 `.dlg-fld*`(components.css)를 쓴다.
+   뼈대는 다른 관리자 화면과 같다(.page-admin > .admin-inner · pageTitle · .bf-* · tableGrid · .toggle · .tbl-edit).
+   여기에는 시안에만 있는 조각(2단 배치 · 카드 둘 · 미리 확인 결과 · 묶음 머리 · 칩 · 끈 줄)과 tableGrid 의 면을 벗기는 규칙만 둔다.
+   치수 · 간격은 시안 값(1366 열 폭 — .admin-inner 상한 1300px 안이라 표는 늘 이 폭 안팎이다).
+   ============================================================ */
+
+/* ── 열 폭(tableGrid 가 grid-template-columns 를 인라인으로 찍어 미디어쿼리가 못 이긴다 — 변수로 넘긴다 · 폴백은 JS 쪽) ──
+   사용 칸은 스위치 40 + 8 + '사용 안 함'(14px ≈ 64) = 112 가 바닥이다(시안 1366 의 92px 는 '사용 안 함' 이 두 줄로 꺾였다). */
+.page-regrule {
+  --rgr-w-use: 116px;
+  --rgr-w-where: 104px;
+  --rgr-w-place: 124px;
+  --rgr-w-goods: 156px;
+  --rgr-min-notice: 160px;
+  --rgr-w-last: 112px;
+  --rgr-w-act: 52px;
+}
+
+/* ── 머리글 ─────────────────────────────────────────────── */
+.page-regrule .page-title { margin-bottom: 0; gap: 12px; flex-wrap: wrap; } /* 아래 간격은 .admin-inner gap 하나 */
+.page-regrule .page-title__desc { font-size: var(--fs-13); }
+/* 제목은 낱말 가운데서 꺾이지 않고 줄지 않는다(768 에서 개수 줄에 밀려 '지역별 반입설 / 정' 으로 꺾였다) */
+.page-regrule .page-title h1 { white-space: nowrap; flex-shrink: 0; }
+.page-regrule .rgr-add { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+
+/* ── 배치: 좁으면 [카드 둘 한 줄] 위 · [찾기 + 표] 아래(시안 1366 · 1280) ── */
+.rgr-layout { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.rgr-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.rgr-side { display: flex; align-items: stretch; gap: 12px; min-width: 0; }
+.rgr-side .rgr-pv { flex: 1.3 1 0; }
+.rgr-side .rgr-wh { flex: 1 1 0; }
+
+/* 카드 공통 */
+.rgr-card {
+  display: flex; flex-direction: column; gap: 12px; min-width: 0;
+  padding: 16px; box-sizing: border-box;
+  background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 12px;
+}
+.rgr-card__t { margin: 0; font-size: var(--fs-15); font-weight: var(--fw-bold); color: var(--c-text-strong); }
+.rgr-card__d { margin: 0; font-size: var(--fs-13); line-height: 1.55; color: var(--c-text-4); word-break: keep-all; }
+.rgr-card__d[hidden] { display: none; }
+
+/* 카드 A '주소로 미리 확인' */
+.rgr-pv__f { display: flex; gap: 8px; margin: 0; }
+.page-regrule .rgr-pv__in { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border-radius: var(--r-lg); }
+.rgr-pv__btn { flex: none; height: 40px; white-space: nowrap; }
+/* 결과 칸(role=status)은 늘 두고 안쪽만 바꾼다 — 비었을 때 display:none 으로 감추면 접근성 트리에서 빠져 첫 결과를 읽지 않는
+   화면낭독기가 있다(A-12 선례 · 아래 창의 .rgr-fnotes 와 같은 수법) · 빈 칸이 먹는 카드 gap 은 음수 여백으로 상쇄한다 */
+.rgr-pv__out:empty { margin-top: -12px; }
+
+/* 카드 B '규칙이 적용되는 곳' — 좁은 배치는 이름만 한 문단(시안 1366), 넓은 배치는 이름 + 설명 목록(시안 1920) */
+.rgr-wh__list { display: none; margin: 0; padding: 0; list-style: none; flex-direction: column; gap: 10px; }
+.rgr-wh__list li { display: flex; flex-direction: column; gap: 2px; }
+.rgr-wh__n { font-size: var(--fs-14); font-weight: var(--fw-semibold); color: var(--c-text-strong); }
+.rgr-wh__d { font-size: var(--fs-12); color: var(--c-text-4); word-break: keep-all; }
+.rgr-wh__inline { margin: 0; font-size: var(--fs-13); line-height: 1.55; color: var(--c-text-2); word-break: keep-all; }
+.rgr-side .rgr-wh { gap: 6px; padding: 12px 16px; }
+.rgr-side .rgr-wh .rgr-card__t { font-size: var(--fs-14); }
+.rgr-wh__lead { display: none; }
+.rgr-side .rgr-pv__help { display: none; } /* 좁은 배치는 도움말 없음(시안 1366) */
+
+/* ── 찾기 카드(.bf-*) — 종류 탭 줄 + 시·도 · 글자 · 사용 여부 줄 ── */
+.rgr-filter__main { gap: 10px; }
+.page-regrule .rgr-sido { width: auto; height: 36px; padding: 0 34px 0 12px; border-radius: var(--r-lg); font-size: var(--fs-13); background-position: right 10px center; }
+.page-regrule .rgr-srch { flex: 1 1 220px; min-width: 180px; max-width: 320px; cursor: text; }
+.page-regrule .rgr-useseg { margin-left: auto; }
+
+/* ── 규칙 표: 머리 줄 하나 + 묶음(묶음 머리 + tableGrid) ──
+   테두리 · 모서리는 감싼 칸(.rgr-table)이 갖는다. `overflow: clip` 은 둥근 모서리를 자르되 스크롤 칸이 되지 않아 머리 줄 sticky 가 산다
+   (hidden 이면 표 자신이 스크롤 칸이 되어 죽는다 — X-4 선례). 묶음마다의 tableGrid 머리 줄은 감춘다(머리 줄은 맨 위 하나). */
+.rgr-table {
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: 12px;
+  overflow: clip;
+}
+.page-regrule .table-grid { border: 0; border-radius: 0; overflow: visible; background: transparent; }
+.page-regrule .rgr-grp .table-grid__head { display: none; }
+.page-regrule .table-grid__head,
+.page-regrule .table-grid__row { column-gap: 12px; padding: 0 16px; }
+.page-regrule .rgr-headgrid { position: sticky; top: 0; z-index: 2; }
+.page-regrule .rgr-headgrid .table-grid__head {
+  min-height: 38px; align-items: center;
+  background: var(--c-surface-hover);
+  border-bottom: 1px solid var(--c-border);
+}
+.page-regrule .table-grid__row { min-height: 44px; padding: 6px 16px; align-items: center; border-top: 1px solid var(--c-border); border-bottom: 0; }
+.page-regrule .table-grid__cell { padding: 0; border-right: 0; min-width: 0; }
+.page-regrule .table-grid__head .table-grid__cell { font-size: var(--fs-12); font-weight: var(--fw-semibold); color: var(--c-text-4); }
+.page-regrule .table-grid__row .table-grid__cell { color: var(--c-text-2); font-size: var(--fs-13); }
+
+/* 묶음 머리 줄 — 번호 원 · 이름 · 건수 · 설명(④ 는 오른쪽 끝 '금액을 더하지 않는 거래처 N곳') */
+.rgr-grp__hd {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px;
+  padding: 9px 16px; border-top: 1px solid var(--c-border);
+  background: var(--c-surface-hover-2);
+}
+.rgr-grp:first-of-type .rgr-grp__hd { border-top: 0; }
+.rgr-grp__t { margin: 0; font-size: var(--fs-14); font-weight: var(--fw-bold); color: var(--c-text-strong); }
+.rgr-grp__n { font-size: var(--fs-13); font-weight: var(--fw-semibold); color: var(--c-text-2); }
+.rgr-grp__d { font-size: var(--fs-13); color: var(--c-text-4); word-break: keep-all; }
+.rgr-no {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--c-dark); color: var(--c-surface);
+  font-size: var(--fs-12); font-weight: var(--fw-bold);
+}
+.rgr-no--sm { width: 20px; height: 20px; }
+.rgr-no--line { background: var(--c-surface); color: var(--c-text-4); border: 1px solid var(--c-border-input-2); box-sizing: border-box; }
+.rgr-excl {
+  display: inline-flex; align-items: center; gap: 5px; margin-left: auto;
+  padding: 2px 8px; border-radius: var(--r-md);
+  background: var(--c-warn-soft-bg); color: var(--c-amber-ink);
+  font-size: var(--fs-12); font-weight: var(--fw-semibold); white-space: nowrap;
+}
+.rgr-excl > .icon { flex: none; }
+
+/* 칸 글자 */
+.rgr-use { display: inline-flex; align-items: center; gap: 8px; }
+.rgr-use__t { font-size: var(--fs-14); font-weight: var(--fw-semibold); color: var(--c-text-strong); white-space: nowrap; }
+.rgr-where { font-size: var(--fs-14); color: var(--c-text-strong); line-height: 1.4; word-break: keep-all; }
+.rgr-where__s { font-weight: var(--fw-bold); }
+.rgr-where__r { font-weight: var(--fw-medium); }
+.rgr-dim { font-size: var(--fs-13); color: var(--c-text-4); }
+.rgr-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.rgr-chip {
+  display: inline-flex; align-items: center; padding: 1px 8px; border-radius: var(--r-md);
+  background: var(--c-fill-2); color: var(--c-text-strong);
+  font-size: var(--fs-13); font-weight: var(--fw-semibold); white-space: nowrap;
+}
+.rgr-more { font-size: var(--fs-13); font-weight: var(--fw-semibold); color: var(--c-text-4); white-space: nowrap; }
+.rgr-block { font-size: var(--fs-13); font-weight: var(--fw-bold); color: var(--c-danger-ink); }
+.rgr-fee { font-size: var(--fs-15); font-weight: var(--fw-bold); color: var(--c-text-strong); white-space: nowrap; }
+.rgr-ncell { display: block; min-width: 0; width: 100%; }
+.rgr-subs { display: block; }
+.rgr-notice { display: block; font-size: var(--fs-13); line-height: 1.5; color: var(--c-text-2); word-break: keep-all; overflow-wrap: anywhere; }
+.rgr-subs:empty { display: none; }
+.rgr-sub { display: block; margin-top: 2px; font-size: var(--fs-12); font-weight: var(--fw-semibold); line-height: 1.45; word-break: keep-all; }
+.rgr-sub--rel { color: var(--c-indigo); }
+.rgr-sub--off { color: var(--c-text-4); }
+.rgr-last { font-size: var(--fs-12); line-height: 1.45; color: var(--c-text-4); }
+.rgr-nw { white-space: nowrap; }
+.page-regrule .table-grid__row .tbl-edit {
+  align-items: center; height: 30px; padding: 0 10px; border-radius: var(--r-lg);
+  font-size: var(--fs-14); font-weight: var(--fw-semibold); white-space: nowrap;
+}
+
+/* 사용 안 함 줄 — 면은 톤 변수로(단일 클래스로 칠하면 :hover 가 죽는다 · CLAUDE.md) · 글자 · 금액 · '주문 막음' · 칩은 흐리게(시안 X03-offmix) */
+.rgrrow--off { --row-tone: var(--c-surface-2); --row-tone-hv: var(--c-surface-hover-2); }
+.page-regrule .rgrrow--off .rgr-use__t,
+.page-regrule .rgrrow--off .rgr-where,
+.page-regrule .rgrrow--off .rgr-block,
+.page-regrule .rgrrow--off .rgr-fee,
+.page-regrule .rgrrow--off .rgr-notice,
+.page-regrule .rgrrow--off .rgr-chip { color: var(--c-text-4); }
+/* 고치는 줄(창이 떠 있는 동안 — 시안 X03-edit-page) */
+.rgrrow--edit { --row-tone: var(--c-blue-soft-2); --row-tone-hv: var(--c-blue-soft-2); }
+
+/* 빈 카드(찾기 0건 · 규칙 0건 — 시안 X03-find0) */
+.rgr-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 40px 24px; text-align: center;
+  background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 12px;
+}
+.rgr-empty__t { margin: 0; font-size: var(--fs-16); font-weight: var(--fw-bold); color: var(--c-text-strong); }
+.rgr-empty__d { margin: 0; font-size: var(--fs-14); color: var(--c-text-2); word-break: keep-all; }
+
+/* ── 미리 확인 결과(시안 pv-* 6종) ── */
+.rgr-pvr { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; border-top: 1px solid var(--c-border); }
+.rgr-pvr__empty { margin: 0; font-size: var(--fs-13); color: var(--c-text-4); }
+.rgr-pvr__v {
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--r-lg);
+  font-size: var(--fs-15);
+}
+.rgr-pvr__v b { font-weight: var(--fw-bold); color: var(--c-text-strong); }
+.rgr-pvr__v > .icon { flex: none; }
+.rgr-pvr__v--ok { background: var(--c-success-bg); color: var(--c-success-ink); }
+.rgr-pvr__v--no { background: var(--c-danger-bg); color: var(--c-danger-ink); }
+.rgr-pvr__kv { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; margin: 0; align-items: baseline; }
+.rgr-pvr__kv dt { font-size: var(--fs-13); color: var(--c-text-4); }
+.rgr-pvr__kv dd { margin: 0; font-size: var(--fs-14); font-weight: var(--fw-semibold); color: var(--c-text-strong); min-width: 0; }
+.rgr-pvr__kv dd.rgr-pvr__txt { font-weight: var(--fw-medium); line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+.rgr-pvr__rules { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px dashed var(--c-border-input-2); }
+.rgr-pvr__h { margin: 0; font-size: var(--fs-12); font-weight: var(--fw-bold); color: var(--c-text-4); }
+.rgr-pvr__list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rgr-pvr__rule { display: flex; align-items: flex-start; gap: 8px; }
+.rgr-pvr__rule .rgr-no { margin-top: 0; }
+.rgr-pvr__lbl { flex: 1; min-width: 0; font-size: var(--fs-13); font-weight: var(--fw-semibold); line-height: 1.5; color: var(--c-text-strong); word-break: keep-all; }
+.rgr-pvr__rule.is-shadow .rgr-pvr__lbl { color: var(--c-text-4); }
+.rgr-pvr__lbl del { display: block; font-weight: var(--fw-medium); }
+.rgr-pvr__why { display: block; font-weight: var(--fw-bold); }
+.rgr-pvr__none { margin: 0; font-size: var(--fs-13); color: var(--c-text-4); }
+.rgr-pvr__foot { margin: 0; font-size: var(--fs-12); color: var(--c-text-4); word-break: keep-all; }
+.rgr-link {
+  display: inline; padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; color: var(--c-indigo); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap;
+}
+.rgr-link:hover { color: var(--c-text-strong); }
+
+/* ── 넓은 배치(.admin-inner 상한 1300px 가 다 쓰이는 창 — 시안 1920): 표 | 오른쪽 380px 열(sticky) ──
+   ⚠️ 기본(좁은) 규칙보다 뒤에 둔다(미디어쿼리는 특이도를 올리지 않는다 · CLAUDE.md). */
+@media (min-width: 1600px) {
+  /* 표 칸이 904px(1300 − 380 − 16)뿐이라 고정 열을 줄인다(고정 합 616 · 간격 10×6 · 좌우 32 → 안내 문구 196px) —
+     기본 열 그대로면 안내 문구가 바닥 160px 에 걸려 줄이 24px 넘쳐 잘렸다(실측) */
+  .page-regrule {
+    --rgr-w-use: 112px; --rgr-w-where: 96px; --rgr-w-place: 112px; --rgr-w-goods: 140px;
+    --rgr-w-last: 104px; --rgr-w-act: 52px; --rgr-min-notice: 150px;
+  }
+  .page-regrule .table-grid__head,
+  .page-regrule .table-grid__row { column-gap: 10px; }
+  .rgr-layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; align-items: start; }
+  .rgr-main { grid-column: 1; grid-row: 1; }
+  .rgr-side {
+    grid-column: 2; grid-row: 1;
+    flex-direction: column; position: sticky; top: 24px; /* 굴림 칸(.shell__main) 위 여백 = .page-admin 패딩 */
+    /* 열이 굴림 칸보다 높으면(세로가 짧은 넓은 창 + 미리 확인 결과 — 1680x768 실측 55px) sticky 로 붙은 채 아래가 표 끝까지
+       굴리기 전에는 보이지 않았다 — 열 높이를 굴림 칸(100vh − 머리 줄) − 위아래 24px 로 묶고 넘칠 때만 열이 스스로 굴린다 */
+    max-height: calc(100vh - var(--header-h) - 48px);
+    overflow-y: auto; overscroll-behavior: contain;
+  }
+  .rgr-side .rgr-pv,
+  .rgr-side .rgr-wh { flex: none; }
+  .rgr-side .rgr-wh { gap: 10px; padding: 16px; }
+  .rgr-side .rgr-wh .rgr-card__t { font-size: var(--fs-15); }
+  .rgr-wh__list { display: flex; }
+  .rgr-wh__lead { display: block; }
+  .rgr-wh__inline { display: none; }
+  .rgr-side .rgr-pv__help { display: block; }
+  .rgr-side .rgr-pv__help[hidden] { display: none; }
+}
+/* 1200 이하(시안 밖 폭) — 고정 열을 그대로 두고 표만 가로로 굴린다(X-4 선례 · 이 폭에서는 머리 줄 sticky 가 굴림 칸에 갇힌다).
+   카드 둘은 세로로 쌓는다. 열 합(116+104+124+156+160+112+52 · 간격 12×6 · 좌우 16×2) = 928 */
+@media (max-width: 1200px) {
+  .rgr-side { flex-direction: column; }
+  .page-regrule .rgr-table { overflow-x: auto; }
+  .page-regrule .rgr-table > * { min-width: 928px; }
+  /* 개수 줄이 길어 제목 옆에 들지 않으면 다음 줄로 내린다(말줄임 없이 — 찾기 조건을 따라 바뀌는 건수가 잘렸다 · 제휴기업 화면 선례) */
+  .page-regrule .page-title__main { flex-wrap: wrap; row-gap: 4px; }
+  .page-regrule .page-title__desc { white-space: normal; }
+}
+
+/* ── 키보드 초점 ─────────────────────────────────────────
+   전역 링(인디고 2px · 바깥)을 그대로 쓴다. 켜진 스위치는 **바깥**(안쪽이면 파란 트랙 위 인디고라 1.3:1 — CLAUDE.md 초점 줄 ③).
+   줄 버튼의 scroll-margin 위 48px 는 sticky 머리 줄(38px) 밑에 서지 않게. 탭 · 세그먼트 링은 공용 .bf-* 그대로. */
+.page-regrule .toggle { scroll-margin: 48px 6px 6px; }
+.page-regrule .toggle:focus-visible { outline: 2px solid var(--c-indigo); outline-offset: 2px; box-shadow: none; }
+.page-regrule .table-grid__row button { scroll-margin: 48px 6px 6px; }
+.page-regrule .rgr-sido:focus-visible { outline: none; }
+.page-regrule .rgr-link:focus-visible { outline: 2px solid var(--c-indigo); outline-offset: 2px; border-radius: 2px; }
+
+/* ══ 작은 창(util/region-rule-dialogs.js · panelClass modal-panel--regrule) ══
+   패널 상한은 오버레이 안쪽 전체(위아래 24px — B2C 유입설정 `.modal-panel--b2cch` · 거래명세서 동의 창과 같은 처방).
+   더 낮은 화면의 넘침은 본문(`.dlg-body`)만 받는다(머리 · 푸터 고정). */
+.modal-panel--dlg.modal-panel--regrule { max-height: calc(100vh - 48px); }
+.modal-panel--regrule .rgr-dbody { display: flex; flex-direction: column; gap: 16px; }
+.modal-panel--regrule .dlg-ft__hint { word-break: keep-all; } /* 규칙 이름(ruleLabel)을 낱말 단위로 꺾는다 */
+.modal-panel--regrule .rgr-dtext { margin: 0; font-size: var(--fs-15); line-height: 1.6; color: var(--c-text-strong); word-break: keep-all; }
+/* 맨 위 상자(시안 A 호박 경고 · B 파랑 정보 · C 빨강 위험) — ruleNote() · warnBoxes() 가 그린다(추가 · 수정 · 확인 · 삭제 창 공용) */
+.modal-panel--regrule .rgr-dnotes { display: flex; flex-direction: column; gap: 10px; }
+.modal-panel--regrule .rgr-dnote {
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 10px 12px; border-radius: var(--r-lg);
+  font-size: var(--fs-13); line-height: 1.5;
+}
+.modal-panel--regrule .rgr-dnote > .icon { flex: none; margin-top: 2px; }
+.modal-panel--regrule .rgr-dnote__c { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.modal-panel--regrule .rgr-dnote__t { font-size: var(--fs-14); font-weight: var(--fw-bold); color: var(--c-text-strong); }
+.modal-panel--regrule .rgr-dnote__l { margin: 0; color: var(--c-text); word-break: keep-all; overflow-wrap: anywhere; }
+.modal-panel--regrule .rgr-dnote--warn { background: var(--c-warn-soft-bg); color: var(--c-amber-ink); }
+.modal-panel--regrule .rgr-dnote--info { background: var(--c-blue-soft-2); color: var(--c-blue); }
+.modal-panel--regrule .rgr-dnote--danger { background: var(--c-danger-bg); color: var(--c-danger-ink); }
+
+/* ── 규칙 추가 · 수정 창(openRuleForm · 시안 X03-add-* · edit-* · err-* · warn-*) ──
+   줄은 공용 dlgRow(라벨 100px 왼쪽) + 공용 .dlg-fld(도움말 · 오류 줄 · 글자 수) — X-4 와 같은 선택(시안의 라벨 위 세로 쌓기는 옮기지 않았다).
+   ⚠️ 상자 칸(.rgr-fnotes · role=status)은 늘 두고 안쪽만 바꾼다 — 비었을 때 display:none 으로 감추면 접근성 트리에서 빠진다(A-12 선례).
+      빈 칸이 먹는 본문 gap 은 :empty 의 음수 여백으로 상쇄한다(안쪽은 setHTML 로만 써서 공백 글자가 남지 않는다). */
+.modal-panel--regrule .rgr-fbody { display: flex; flex-direction: column; gap: 12px; }
+.modal-panel--regrule .rgr-fnotes { display: flex; flex-direction: column; gap: 10px; }
+.modal-panel--regrule .rgr-fnotes:empty { margin-top: -12px; }
+.modal-panel--regrule .rgr-fmore { display: flex; flex-direction: column; gap: 14px; }
+.modal-panel--regrule .rgr-fmore[hidden] { display: none; }
+/* 규칙 종류 — 공용 .seg-pill 세 칸을 값 칸 폭에 나눈다(시안 각 flex 1) */
+.modal-panel--regrule .rgr-fkind { display: flex; flex-direction: column; gap: 6px; width: 100%; min-width: 0; }
+.modal-panel--regrule .rgr-kind .seg-pill__btn { flex: 1 1 0; min-width: 0; padding: 0 8px; white-space: nowrap; }
+.modal-panel--regrule .rgr-kind .seg-pill__btn:focus-visible { outline: 2px solid var(--c-indigo); outline-offset: 2px; box-shadow: none; }
+.modal-panel--regrule .rgr-fkind__help { margin: 0; padding: 0 10px; font-size: var(--fs-13); line-height: 1.5; color: var(--c-text-4); word-break: keep-all; }
+.modal-panel--regrule .rgr-fkind__help[hidden] { display: none; }
+/* 시·도 — 네이티브 select(본문 첫머리라 위로 여는 공용 드롭다운은 잘린다) · 고르기 전 글은 자리표시처럼 흐리게 */
+.modal-panel--regrule .rgr-fsel { cursor: pointer; }
+.modal-panel--regrule .rgr-fsel.is-empty { font-weight: var(--fw-normal); color: var(--c-text-4); }
+.modal-panel--regrule .rgr-fsel option { font-weight: var(--fw-normal); color: var(--c-text-strong); }
+/* 금액 + '원' */
+.modal-panel--regrule .rgr-fee { display: flex; align-items: center; gap: 8px; width: 100%; }
+.modal-panel--regrule .rgr-fee .ord-in { flex: 1; min-width: 0; }
+/* 안내 문구 — 두 줄부터 · 내용만큼 자란다(autosize) */
+.modal-panel--regrule .dlg-row textarea.rgr-fnotice { min-height: 64px; padding: 8px 10px; font-size: var(--fs-15); line-height: 1.5; }
+/* 칸 아래 경고 줄(시안 D — 호박 아이콘 + 글 · 칸 테두리는 그대로) — 늘 있는 role=status 칸 · 비면 자리를 먹지 않는다 */
+.modal-panel--regrule .rgr-fwarn { display: flex; align-items: flex-start; gap: 6px; padding: 0 10px; font-size: var(--fs-13); font-weight: var(--fw-medium); line-height: 1.5; color: var(--c-text); word-break: keep-all; overflow-wrap: anywhere; }
+.modal-panel--regrule .rgr-fwarn:empty { display: block; height: 0; }
+.modal-panel--regrule .rgr-fwarn > .icon { flex: none; margin-top: 3px; color: var(--c-amber-ink); }
+.modal-panel--regrule .rgr-fwarn__l { display: block; }
+.modal-panel--regrule .rgr-fwarn__l + .rgr-fwarn__l { margin-top: 2px; }
+
+/* 칩 입력(util/chip-input.js) — 칸은 공용 .ord-in 과 같은 언어(평소 테두리 없음 · 마우스 올림 면 · 초점은 인디고 테두리 + 그림자 ·
+   거부는 .is-bad 빨강). 글자칸이라 전역 초점 링은 그리지 않고 상자의 :focus-within 이 말한다(CLAUDE.md 초점 줄). */
+.modal-panel--regrule .chipin {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  width: 100%; min-width: 0; min-height: 38px; padding: 5px 8px; box-sizing: border-box;
+  border: 1px solid transparent; border-radius: var(--r-lg); background: transparent; cursor: text;
+  transition: background 0.15s, border-color 0.15s;
+}
+.modal-panel--regrule .chipin:hover { background: var(--c-fill-1); }
+.modal-panel--regrule .chipin:focus-within { background: var(--c-surface); border-color: var(--c-indigo); box-shadow: var(--ring-field); }
+.modal-panel--regrule .chipin.is-bad,
+.modal-panel--regrule .chipin.is-bad:focus-within { border-color: var(--c-danger); box-shadow: var(--ring-error); }
+.modal-panel--regrule .chipin__in {
+  flex: 1 1 120px; min-width: 120px; height: 26px; padding: 0 2px; border: 0; background: transparent;
+  font: inherit; font-size: var(--fs-15); font-weight: var(--fw-semibold); color: var(--c-text-strong);
+}
+.modal-panel--regrule .chipin__in:focus { outline: none; }
+.modal-panel--regrule .chipin__in::placeholder { font-weight: var(--fw-normal); color: var(--c-text-faint); }
+.modal-panel--regrule .chipin__chip {
+  display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-width: 0;
+  padding: 2px 3px 2px 8px; border: 1px solid transparent; border-radius: 6px;
+  background: var(--c-fill-2); font-size: var(--fs-14); font-weight: var(--fw-semibold); line-height: 1.5; color: var(--c-text-strong);
+  cursor: default;
+}
+.modal-panel--regrule .chipin__t { min-width: 0; overflow-wrap: anywhere; }
+.modal-panel--regrule .chipin__x {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--c-text-2); cursor: pointer;
+}
+.modal-panel--regrule .chipin__x:hover { background: var(--c-fill-hover); color: var(--c-text-strong); }
+.modal-panel--regrule .chipin__x:focus-visible { outline: 2px solid var(--c-indigo); outline-offset: 1px; }
+.modal-panel--regrule .chipin__chip.is-bad { background: var(--c-danger-bg); border-color: var(--c-danger-ink); color: var(--c-danger-ink); }
+.modal-panel--regrule .chipin__chip.is-bad .chipin__x { color: var(--c-danger-ink); }
+
+/* 지금 상품 목록에서 맞는 상품(허용상품 칩이 1개 이상일 때) */
+.modal-panel--regrule .rgr-match {
+  display: flex; flex-direction: column; gap: 6px; width: 100%; box-sizing: border-box; margin-top: 8px;
+  padding: 10px 12px; border: 1px solid var(--c-divider); border-radius: var(--r-lg); background: var(--c-surface-hover);
+}
+.modal-panel--regrule .rgr-match[hidden] { display: none; }
+.modal-panel--regrule .dlg-row__v:has(> .rgr-match) { flex-direction: column; align-items: stretch; gap: 0; }
+.modal-panel--regrule .rgr-match__h { margin: 0; font-size: var(--fs-12); font-weight: var(--fw-bold); color: var(--c-text-4); }
+.modal-panel--regrule .rgr-match__list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.modal-panel--regrule .rgr-match__r { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs-13); line-height: 1.5; color: var(--c-text-strong); }
+.modal-panel--regrule .rgr-match__r > .icon { flex: none; margin-top: 3px; color: var(--c-text-4); }
+.modal-panel--regrule .rgr-match__r > .icon:first-child { color: var(--c-text-2); }
+.modal-panel--regrule .rgr-match__w { flex: none; max-width: 40%; overflow-wrap: anywhere; }
+.modal-panel--regrule .rgr-match__t { flex: 1; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.modal-panel--regrule .rgr-match__r.is-bad > .icon:first-child,
+.modal-panel--regrule .rgr-match__r.is-bad .rgr-match__t { color: var(--c-danger-ink); font-weight: var(--fw-semibold); }
+.modal-panel--regrule .rgr-match__r.is-warn > .icon:first-child,
+.modal-panel--regrule .rgr-match__r.is-warn .rgr-match__t { color: var(--c-amber-ink); font-weight: var(--fw-semibold); }
+
+/* 거래처에게 그대로 보이는 문장(추가 · 수정 창 · 저장 전 확인) */
+.modal-panel--regrule .rgr-fpv { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--c-border-input-2); border-radius: var(--r-xl); background: var(--c-surface); }
+.modal-panel--regrule .rgr-fpv__h { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-12); font-weight: var(--fw-bold); color: var(--c-text-4); }
+.modal-panel--regrule .rgr-fpv__b { margin: 0; font-size: var(--fs-15); line-height: 1.55; color: var(--c-text-strong); word-break: keep-all; overflow-wrap: anywhere; }
+.modal-panel--regrule .rgr-fpv__b.is-empty { font-size: var(--fs-14); color: var(--c-text-4); }
+/* 사용 — 공용 .pf-set 카드 + 스위치 옆 상태 글자 · 켜진 스위치 초점 링은 바깥(파란 트랙 위 안쪽 링은 1.3:1) */
+.modal-panel--regrule .rgr-use-set { margin-top: 0; }
+.modal-panel--regrule .rgr-dsw { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.modal-panel--regrule .rgr-dsw .toggle { scroll-margin: 6px; }
+.modal-panel--regrule .rgr-dsw .toggle:focus-visible { outline: 2px solid var(--c-indigo); outline-offset: 2px; box-shadow: none; }
+.modal-panel--regrule .rgr-dsw__t { min-width: 72px; font-size: var(--fs-14); font-weight: var(--fw-semibold); color: var(--c-text-strong); white-space: nowrap; }
+.modal-panel--regrule .rgr-flast { margin: -4px 0 0; font-size: var(--fs-12); color: var(--c-text-4); }
+/* 푸터 '규칙 삭제'(수정 창만 · 취소 왼쪽) — 빨간 글자 버튼(공용에 글 버튼 변형이 없다) */
+.modal-panel--regrule .dlg-ft .rgr-delbtn { padding: 0 10px; background: transparent; color: var(--c-danger-ink); }
+.modal-panel--regrule .dlg-ft .rgr-delbtn:hover { background: var(--c-danger-bg); }
+.modal-panel--regrule .dlg-ft__hint { flex: 1 1 auto; }
+
+/* 저장 전 확인 — 변경 내용 카드 · 금액 '전 → 뒤' · 오름/내림 알약 · 실패 상자(맨 위) */
+.modal-panel--regrule .rgr-cfail .dlg-box__b { margin: 4px 0 0; }
+.modal-panel--regrule .rgr-chg { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--c-divider); border-radius: var(--r-xl); }
+.modal-panel--regrule .rgr-chg__h { margin: 0; font-size: var(--fs-12); font-weight: var(--fw-bold); color: var(--c-text-4); word-break: keep-all; }
+.modal-panel--regrule .rgr-chg__amt { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0; }
+.modal-panel--regrule .rgr-chg__from { font-size: var(--fs-18); font-weight: var(--fw-semibold); color: var(--c-text-4); }
+.modal-panel--regrule .rgr-chg__arr { display: inline-flex; color: var(--c-text-4); }
+.modal-panel--regrule .rgr-chg__to { font-size: var(--fs-22); font-weight: var(--fw-bold); color: var(--c-text-strong); }
+.modal-panel--regrule .rgr-chg__pill { padding: 2px 8px; border-radius: 6px; background: var(--c-warn-soft-bg); color: var(--c-amber-ink); font-size: var(--fs-13); font-weight: var(--fw-bold); white-space: nowrap; }
+.modal-panel--regrule .rgr-chg__note { margin: 0; font-size: var(--fs-13); color: var(--c-text-2); word-break: keep-all; }
+.modal-panel--regrule .rgr-dbody .dlg-check { margin-top: 0; }
+/* 좁은 창(뷰포트 480 이하 · 시안 없음) — 라벨을 값 위 한 줄로 올린다. ⚠️ 위 기본 규칙(같은 특이도)보다 뒤에 둔다 */
+@media (max-width: 480px) {
+  .modal-panel--regrule .dlg-frows .dlg-row { grid-template-columns: minmax(0, 1fr); row-gap: 6px; }
+  .modal-panel--regrule .dlg-frows .dlg-row__k { padding-top: 0; }
+  .modal-panel--regrule .rgr-kind .seg-pill__btn { font-size: var(--fs-13); padding: 0 4px; }
+}
