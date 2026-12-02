@@ -799,7 +799,8 @@ export function historyBody(order) {
     /* 빈 마디(' · ' 로 끝나거나 시작하는 글 · 공백뿐인 취소 사유 '주문취소 ·    · 수수료 …')는 그리지 않는다 — 그리면 남는 '·' 가
        보이거나(끝) 빈 첫 마디가 숨김 칸을 차지해 첫 마디의 '·' 가 줄 첫머리에 섰다. 화면에서만 거르고 sr-only 는 저장된 글 그대로다. */
     const [head = "", ...rest] = label.split(" · ").filter((t) => t.trim());
-    return html`<div class="ord-hist__row ${i === list.length - 1 ? "is-latest" : ""}" role="listitem"><span class="ord-hist__dot" aria-hidden="true" style="background:${HIST_DOT[h.type] || "var(--c-text-faint)"}"></span><div class="ord-hist__txt" aria-hidden="true"><span class="ord-hist__at">${at}</span><div class="ord-hist__line"><span class="ord-hist__head">${head}</span>${rest.map((t) => html`<span class="ord-hist__unit">${t}</span>`)}</div></div><span class="sr-only">${[label, at].filter(Boolean).join(", ")}</span></div>`;
+    /* 종류 클래스는 지역 규칙 줄(type "region" — 시안 O-11 호박 면)에만 단다 — 다른 줄의 마크업은 예전과 한 글자도 다르지 않다. */
+    return html`<div class="ord-hist__row ${i === list.length - 1 ? "is-latest" : ""}${h.type === "region" ? " is-region" : ""}" role="listitem"><span class="ord-hist__dot" aria-hidden="true" style="background:${HIST_DOT[h.type] || "var(--c-text-faint)"}"></span><div class="ord-hist__txt" aria-hidden="true"><span class="ord-hist__at">${at}</span><div class="ord-hist__line"><span class="ord-hist__head">${head}</span>${rest.map((t) => html`<span class="ord-hist__unit">${t}</span>`)}</div></div><span class="sr-only">${[label, at].filter(Boolean).join(", ")}</span></div>`;
   };
   return html`<div class="ord-hist" role="list" aria-label="처리 이력 ${list.length}건" tabindex="-1">${list.map(row)}</div>`;
 }
