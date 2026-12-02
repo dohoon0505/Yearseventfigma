@@ -8,6 +8,8 @@ import { clearRole } from "./session.js";
 import { currentClientName } from "./util/client.js";
 import { mountSiteSection } from "./util/site-info-ui.js";
 import { makeToast } from "./toast.js";
+/* 커스텀 제휴기업 메뉴 이름의 유일한 출처(import 0) — 첫 줄은 실제 거래처 이름이라 글자를 그 파일 한 곳에만 둔다. */
+import { PARTNER_SEED, partnerHash } from "./data/partner-seed.js";
 
 const MENU = [
   {
@@ -42,9 +44,12 @@ const MENU = [
    거래처를 한 줄로 더했다(P11 '올린다' · 글자는 거래처 정보 창 · 대시보드가 이미 쓰는 채널 이름 그대로).
    첫 줄은 **실제 거래처 이름**이다 — '실제 회사를 데모에 넣지 않는다' 규칙(2026-09-29)의 예외로 사용자가 2026-12-01 확인하고
    정했다('적어 주신 이름 그대로'). 이름 말고 사업자번호·연락처·사람 이름 같은 실제 정보는 여전히 넣지 않는다.
+   두 줄은 data/partner-seed.js 의 `PARTNER_SEED` 에서 만든다(이름의 유일한 출처 — 그 글자는 그 파일에만 있다). 시안 X-5 이식(2026-12-02)으로
+   화면이 생겨 기업마다 주소 `#/admin/partner/{기업 id}` 를 갖는다(같은 화면 모듈 admin-partner.js 가 주소로 기업을 고른다).
+   '지역별 반입설정' 도 같은 날 시안 X-3 이식으로 화면(`#/admin/region-rules`)이 생겼다 — 지금은 준비 중 메뉴가 없다.
    `hash` 가 없는 항목(`soon`)은 **아직 화면이 없는 메뉴**다 — 화면은 디자인 요청서 → 시안을 받아 만든다(Claude 가 화면을 지어내지 않는다).
    그때까지는 같은 모양의 버튼으로 두고, 누르면 '준비 중' 토스트만 띄운다(눌러도 아무 일 없는 메뉴를 두지 않는다 — 예전 사이트 정보 칸의
-   약관 링크가 화면이 생기기 전에 쓰던 방식). 화면이 생기면 `soon` 을 지우고 `hash` 와 router.js 의 줄을 더한다. */
+   약관 링크가 화면이 생기기 전에 쓰던 방식). 화면이 생기면 `soon` 을 지우고 `hash` 와 router.js 의 줄을 더한다. 이 장치는 다음 메뉴를 위해 남겨 둔다. */
 const ADMIN_MENU = [
   /* 대시보드는 그룹 없이 최상단 단독 — 진입 기본 화면이라 분류 아래 묻히면 안 된다. */
   {
@@ -68,16 +73,14 @@ const ADMIN_MENU = [
   },
   {
     group: "커스텀 제휴기업",
-    items: [
-      { label: "(주)늘푸른바다", soon: true, icon: "company.png" },
-      { label: "고이", soon: true, icon: "company.png" },
-    ],
+    // 시안 X-5 이식(2026-12-02) — 이름 · 순서는 data/partner-seed.js(첫 줄 = 제휴기업 첫 줄 · 둘째 줄 = 고이)
+    items: PARTNER_SEED.map((p) => ({ label: p.name, hash: partnerHash(p.id), icon: "company.png" })),
   },
   {
     group: "시스템 관리",
     items: [
       { label: "관리자 담당설정", hash: "#/admin/staff", icon: "nav-profile.png" },
-      { label: "지역별 반입설정", soon: true, icon: "nav-invoice.png" },
+      { label: "지역별 반입설정", hash: "#/admin/region-rules", icon: "nav-invoice.png" }, // 시안 X-3 이식(2026-12-02)
     ],
   },
 ];

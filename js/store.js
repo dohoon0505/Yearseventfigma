@@ -17,6 +17,15 @@ import { SEED_ACTOR } from "./data/staff-mock.js";
 import { contactPhoneOk } from "./util/phone.js";
 /* 추가 배송비 금액(거래처의 excludeSurcharge 분기 · 시안 A-12) — delivery-fees 는 intake-rules(import 0)만 부른다. 순환이 없다. */
 import { surchargeFor } from "./data/delivery-fees.js";
+/* 지역 규칙 목록(시안 X-3 '지역별 반입설정' · 명세 5.6) — 시드 · 엔진 모두 import 0 이라 순환이 없다. 엔진은 store 를 부를 수 없어
+   store 가 '지금 목록' 을 출처로 등록한다(아래 setRegionRuleSource · state 선언 바로 뒤). */
+import { seedRegionRules, REGION_RULE_SEED, REGION_RULE_SEED_MAX, sidoNameOf } from "./data/region-rule-seed.js";
+import { setRegionRuleSource } from "./data/intake-rules.js";
+/* 커스텀 제휴기업(시안 X-5 · 명세 5.11) — 기업 목록 · 처음 값 · 글자 수 한도. import 0 이라 순환이 없다. 읽기·쓰기 함수는 data/partners.js 가 갖는다. */
+import {
+  PARTNER_IDS, seedPartners, seedPartnerEntry, isYmd, isPartnerUrl,
+  PARTNER_CONTRACT_NAME_MAX, PARTNER_CONTRACT_MEMO_MAX, PARTNER_NOTE_NAME_MAX, PARTNER_NOTE_URL_MAX, PARTNER_NOTE_MEMO_MAX,
+} from "./data/partner-seed.js";
 
 /** @typedef {{category:string,product:string,price:string,description:string,icon:string}} Product */
 /** @typedef {{no:string,name:string,role:string,phone:string,greeting:string}} Profile */
@@ -121,12 +130,28 @@ function bumpSeqsFrom(data) {
   pfSeq = Math.max(pfSeq, maxOf(listOf(data.profilesByClient, data.profiles), /^pf(\d+)$/));
   chSeq = Math.max(chSeq, maxOf(Array.isArray(data.b2cChannels) ? data.b2cChannels : [], /^ch(\d+)$/),
     Number.isFinite(data.b2cChannelSeq) ? data.b2cChannelSeq : 0);
+  ruleSeq = Math.max(ruleSeq, maxOf(Array.isArray(data.regionRules) ? data.regionRules : [], /^r(\d+)$/),
+    Number.isFinite(data.regionRuleSeq) ? data.regionRuleSeq : 0);
+  const pt = data.partners && typeof data.partners === "object" && !Array.isArray(data.partners) ? Object.values(data.partners) : [];
+  const ptRows = pt.flatMap((p) => (p && typeof p === "object" ? [
+    ...(Array.isArray(p.contracts) ? p.contracts : []), ...(Array.isArray(p.notes) ? p.notes : []),
+  ] : []));
+  ptSeq = Math.max(ptSeq, maxOf(ptRows, /^p[cn](\d+)$/), Number.isFinite(data.partnerSeq) ? data.partnerSeq : 0);
 }
 /* B2C 주문경로 id — 시드는 ch1~ch6 이고 새 줄은 그 뒤(ch7 …). **지운 주문경로의 번호도 다시 쓰지 않는다** — 마지막으로 내준 번호를
    저장(`b2cChannelSeq`)하고 저장된 줄의 최댓값과 함께 본다(위 bumpSeqsFrom). 같은 번호가 되살아나면 그 번호를 가리키던 주문이 새
    주문경로 이름으로 읽힌다(B2B 주문번호 lastNo 와 같은 생각). */
 let chSeq = seedB2cChannels().reduce((m, c) => Math.max(m, Number(/^ch(\d+)$/.exec(c.id)?.[1] || 0)), 0);
 export const newB2cChannelId = () => `ch${++chSeq}`;
+/* 지역 규칙 id — 시드는 r1~r38 이고 새 규칙은 그 뒤(r39 …). 주문경로와 같이 **지운 번호를 다시 쓰지 않는다**(`regionRuleSeq` 저장 ·
+   저장된 줄의 최댓값과 함께 본다 — bumpSeqsFrom). 번호 = 등록 순서라 같은 단계 안의 적용 순서와도 맞는다. */
+let ruleSeq = REGION_RULE_SEED_MAX;
+export const newRegionRuleId = () => `r${++ruleSeq}`;
+/* 제휴기업의 계약(pcN) · 다른 점 줄(pnN) id — 한 순번을 같이 쓴다. **지운 번호를 다시 쓰지 않는다**(`partnerSeq` 저장 · 저장된 줄의
+   최댓값과 함께 본다 — bumpSeqsFrom). 시드에는 계약 · 다른 점이 없어 0 에서 시작한다. */
+let ptSeq = 0;
+export const newPartnerContractId = () => `pc${++ptSeq}`;
+export const newPartnerNoteId = () => `pn${++ptSeq}`;
 
 /* ── Reactive store ─────────────────────────────────────── */
 /* ⚠️ 키는 함부로 올리지 않는다. 올리면 담당자뿐 아니라 거래처 편집·단가·프로필까지 **전부** 버려진다.
@@ -195,7 +220,22 @@ let state = {
      읽기·쓰기·검사는 data/b2c-channels.js 가 한다 — 페이지가 store 를 직접 부르지 말 것(orderOps 와 같은 약속).
      ⚠️ 빈 배열은 빈 목록 그대로다(다 지운 목록이 새로고침에 시드로 되살아나면 안 된다). 칸이 없는 옛 저장본만 시드. */
   b2cChannels: seedB2cChannels(),
+  /* 지역 규칙 목록(시안 X-3 '지역별 반입설정' · 명세 5.6 · 줄 모양은 data/region-rule-seed.js 머리 주석) — 배열 순서 = 등록 순서(= 같은 단계 안의 적용 순서).
+     ⚠️ **null = 시드를 읽는다**(아직 이 화면으로 고친 적 없음). 처음 고칠 때부터(setRegionRules) 배열이 되어 저장된다 — persist 는 상태
+        전체를 쓰므로 b2cChannels 처럼 늘 배열로 두면 담당자 하나만 고쳐도 시드 38건이 그 브라우저에 굳고, 나중에 코드의 시드(실데이터)를
+        바로잡아도 닿지 않는다. 빈 배열은 빈 목록 그대로다(다 지운 목록이 시드로 되살아나지 않게). 판정 엔진은 아래 등록한 출처로 읽는다. */
+  regionRules: null,
+  /* 커스텀 제휴기업(시안 X-5 · 명세 5.11 · 6.11) — { [기업 id]: { clients, contracts, notes } }. 기업 목록 · 이름은 data/partner-seed.js(저장하지 않는다).
+       clients   = [{ id(거래처 id), at("YYYY-MM-DD HH:mm" | null — 시드), by({type,id,name,dept} | null) }] · 배열 순서 = 이은 순서 ·
+                   **한 계정은 한 제휴기업에만**(명세 UNIQUE) · 0개도 받는다
+       contracts = [{ id("pcN"), name(1~50자), startsOn · endsOn("YYYY-MM-DD" · startsOn ≤ endsOn), memo(0~200자), updatedAt, updatedBy }]
+       notes     = [{ id("pnN"), name(1~30자), url("" | https:// 주소 500자까지), memo(0~500자), updatedAt, updatedBy }]
+     읽기·쓰기·검사는 data/partners.js 가 한다 — 페이지가 store 를 직접 부르지 말 것(b2cChannels 와 같은 약속).
+     칸이 없는 옛 저장본은 시드 · 저장소에 없는 거래처 id 는 읽는 쪽이 거른다(removeClient 는 저장본에서도 걷는다). */
+  partners: seedPartners(),
 };
+/* 판정 엔진(intake-rules — import 0)의 출처 — 지금 목록(null 이면 시드). 이 줄 뒤로는 evaluateAddress · surchargeFor 가 저장된 규칙으로 판정한다. */
+setRegionRuleSource(() => state.regionRules || REGION_RULE_SEED);
 
 /* ── 정산 기록 시드 — DATA_NOW 상대(늘 같은 모양으로 보이게) ──────────────────
    ⚠️ 실제 회사·사람이 아니다(가상 거래처). 오류 문구도 예시다. */
@@ -382,6 +422,134 @@ function hydrateB2cChannels(v) {
   return out;
 }
 
+/* 저장본의 지역 규칙 목록 — 배열이 아니면 null(→ 시드 · 옛 저장본 · 아직 고친 적 없는 브라우저). 줄마다 모양을 보고 **깨진 줄만** 버린다:
+   id "rN"(같은 id 는 뒤 줄 버림) · 종류 셋 가운데 하나 · 시도 별칭 · 시군구는 글자 배열 1개 이상(앞뒤 공백을 덜고 빈 값은 뺀다) ·
+   장소는 상품 제한 규칙에만(배송 불가 · 추가 배송비에 장소가 있으면 버림) · 상품 제한은 허용 상품 1개 이상 · 배송 불가 · 상품 제한은 안내
+   문구 필수 · 추가 배송비는 금액(1~10,000,000 정수)과 지역 표시명 필수 · 표시용 sido 는 17개 짧은 이름으로 읽고(옛 표기 '전라남도' ·
+   '경기/인천' 도) 그래도 모르면 시도 별칭에서 찾고 그래도 없으면 버림 · 사용은 boolean(아니면 true) · 수정 기록은 모양이 맞을 때만.
+   규칙이 사라지는 것은 정책 변화라 버린 줄이 있으면 console.warn 한다. ⚠️ 빈 배열은 빈 배열 그대로 돌려준다. */
+const REGION_RULE_TYPES = ["blocked", "allowlist", "surcharge"];
+function hydrateRegionRules(v) {
+  if (!Array.isArray(v)) return null;
+  const words = (x) => (Array.isArray(x) ? x.filter((k) => typeof k === "string").map((k) => k.trim()).filter(Boolean) : null);
+  const ids = new Set();
+  const out = [];
+  let dropped = 0;
+  v.forEach((r) => {
+    const row = (() => {
+      if (!r || typeof r !== "object") return null;
+      const id = typeof r.id === "string" ? r.id : "";
+      if (!/^r\d+$/.test(id) || ids.has(id)) return null;
+      const type = REGION_RULE_TYPES.includes(r.type) ? r.type : "";
+      if (!type) return null;
+      const sidoKw = words(r.sidoKw);
+      const regionKw = words(r.regionKw);
+      if (!sidoKw || !sidoKw.length || !regionKw || !regionKw.length) return null;
+      const placeKw = r.placeKw == null ? [] : words(r.placeKw);
+      if (!placeKw || (placeKw.length && type !== "allowlist")) return null;
+      const allow = type === "allowlist" ? words(r.allow) : [];
+      if (!allow || (type === "allowlist" && !allow.length)) return null;
+      const notice = type === "surcharge" ? "" : typeof r.notice === "string" ? r.notice.trim() : "";
+      if (type !== "surcharge" && !notice) return null;
+      const fee = type === "surcharge" ? r.fee : null;
+      if (type === "surcharge" && !(Number.isInteger(fee) && fee >= 1 && fee <= 10000000)) return null;
+      const region = type === "surcharge" && typeof r.region === "string" ? r.region.trim() : "";
+      if (type === "surcharge" && !region) return null;
+      const sido = sidoNameOf(r.sido) || sidoKw.map(sidoNameOf).find(Boolean) || "";
+      if (!sido) return null;
+      const by = r.updatedBy;
+      return {
+        id, type, sido, sidoKw, regionKw, placeKw, allow, notice, fee, region,
+        enabled: typeof r.enabled === "boolean" ? r.enabled : true,
+        updatedBy: by && typeof by === "object" && !Array.isArray(by) && typeof by.name === "string" ? { ...by } : null,
+        updatedAt: parseAt(r.updatedAt) ? r.updatedAt : null,
+      };
+    })();
+    if (!row) { dropped++; return; }
+    ids.add(row.id);
+    out.push(row);
+  });
+  if (dropped) console.warn(`[store] 저장된 지역 규칙 ${dropped}건의 모양이 맞지 않아 읽지 않았습니다.`);
+  return out;
+}
+
+/* 저장본의 제휴기업 칸 — 객체가 아니면 null(→ 시드 · 옛 저장본). **시드에 있는 기업 id 만** 읽는다(개발이 뺀 기업의 저장값은 버리고,
+   새로 넣은 기업은 시드 값으로 채운다). 깨진 줄만 버린다:
+   계정 = 거래처 id 문자열(옛 모양 대비로 문자열 하나도 받는다) · 같은 계정이 두 기업에 있으면 **앞 기업이 갖는다**(UNIQUE) · 이은 때 · 사람은 모양이 맞을 때만 ·
+   계약 = id "pcN" · 이름 1~50자 · 시작일 · 끝나는 날은 달력에 있는 'YYYY-MM-DD' 이고 시작일 ≤ 끝나는 날(아니면 그 줄을 버린다) · 메모가 200자를 넘으면 메모만 비운다 ·
+   다른 점 = id "pnN" · 이름 1~30자(아니면 버린다) · 주소는 https:// 주소이고 500자까지가 아니면 주소만 비운다(이름이 살아 있어야 한다) · 메모 500자.
+   같은 id 는 뒤 줄을 버린다(계약 · 다른 점이 한 순번을 쓴다). 버린 줄이 있으면 console.warn. */
+function hydratePartners(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const by = (x) => (x && typeof x === "object" && !Array.isArray(x) && typeof x.name === "string" ? { ...x } : null);
+  const at = (x) => (parseAt(x) ? x : null);
+  const str = (x) => (typeof x === "string" ? x.trim() : "");
+  const taken = new Set();
+  const ids = new Set();
+  let dropped = 0;
+  const out = {};
+  PARTNER_IDS.forEach((pid) => {
+    const p = v[pid];
+    if (!p || typeof p !== "object" || Array.isArray(p)) {
+      /* 새로 넣은 기업(저장본에 칸이 없다) — 시드 값. 시드 계정이 이미 앞 기업에 있으면 앞 기업이 갖는다. */
+      const s = seedPartnerEntry(pid);
+      s.clients = s.clients.filter((c) => !taken.has(c.id));
+      s.clients.forEach((c) => taken.add(c.id));
+      out[pid] = s;
+      return;
+    }
+    const clients = [];
+    (Array.isArray(p.clients) ? p.clients : []).forEach((c) => {
+      const row = typeof c === "string" ? { id: c } : c;
+      const id = row && typeof row === "object" && typeof row.id === "string" ? row.id.trim() : "";
+      if (!id || taken.has(id)) { dropped++; return; }
+      taken.add(id);
+      clients.push({ id, at: at(row.at), by: by(row.by) });
+    });
+    const contracts = [];
+    (Array.isArray(p.contracts) ? p.contracts : []).forEach((c) => {
+      if (!c || typeof c !== "object") { dropped++; return; }
+      const id = typeof c.id === "string" ? c.id : "";
+      const name = str(c.name);
+      const ok = /^pc\d+$/.test(id) && !ids.has(id) && name && charLen(name) <= PARTNER_CONTRACT_NAME_MAX
+        && isYmd(c.startsOn) && isYmd(c.endsOn) && c.startsOn <= c.endsOn;
+      if (!ok) { dropped++; return; }
+      ids.add(id);
+      const memo = str(c.memo);
+      contracts.push({
+        id, name, startsOn: c.startsOn, endsOn: c.endsOn,
+        memo: charLen(memo) <= PARTNER_CONTRACT_MEMO_MAX ? memo : "",
+        updatedAt: at(c.updatedAt), updatedBy: by(c.updatedBy),
+      });
+    });
+    const notes = [];
+    (Array.isArray(p.notes) ? p.notes : []).forEach((n) => {
+      if (!n || typeof n !== "object") { dropped++; return; }
+      const id = typeof n.id === "string" ? n.id : "";
+      const name = str(n.name);
+      if (!/^pn\d+$/.test(id) || ids.has(id) || !name || charLen(name) > PARTNER_NOTE_NAME_MAX) { dropped++; return; }
+      ids.add(id);
+      const url = str(n.url);
+      const memo = str(n.memo);
+      notes.push({
+        id, name,
+        url: url && charLen(url) <= PARTNER_NOTE_URL_MAX && isPartnerUrl(url) ? url : "",
+        memo: charLen(memo) <= PARTNER_NOTE_MEMO_MAX ? memo : "",
+        updatedAt: at(n.updatedAt), updatedBy: by(n.updatedBy),
+      });
+    });
+    out[pid] = { clients, contracts, notes };
+  });
+  if (dropped) console.warn(`[store] 저장된 제휴기업 기록 ${dropped}건의 모양이 맞지 않아 읽지 않았습니다.`);
+  return out;
+}
+/* 제휴기업 칸의 깊은 사본 — 읽기 · 쓰기 모두 이것을 지난다(호출부가 받은 객체를 고쳐도 상태가 바뀌지 않게). */
+const copyPartners = (v) => Object.fromEntries(Object.entries(v || {}).map(([pid, p]) => [pid, {
+  clients: (p.clients || []).map((c) => ({ ...c, by: c.by ? { ...c.by } : null })),
+  contracts: (p.contracts || []).map((c) => ({ ...c, updatedBy: c.updatedBy ? { ...c.updatedBy } : null })),
+  notes: (p.notes || []).map((n) => ({ ...n, updatedBy: n.updatedBy ? { ...n.updatedBy } : null })),
+}]));
+
 /* 저장에 성공했는지 돌려준다 — 실패를 아는 쪽은 `setOrderOps`(주문 + 정산 금액 변경 기록)와 정산 기록 세 쓰기
    (`agreeInvoice` · `issueEinvoice` · `confirmPayment` — 2026-10-16, 되돌리고 { error: "STORAGE_FULL" })다.
    다른 쓰기(담당자·거래처·단가 …)는 예전처럼 메모리로 계속 돈다. */
@@ -404,6 +572,10 @@ function persist() {
         amountLog: state.amountLog,
         b2cChannels: state.b2cChannels,
         b2cChannelSeq: chSeq, // 마지막으로 내준 주문경로 번호 — 지운 번호를 다시 쓰지 않게(newB2cChannelId)
+        regionRules: state.regionRules, // null = 아직 고친 적 없음(시드) — 시드를 굳혀 저장하지 않는다
+        regionRuleSeq: ruleSeq, // 마지막으로 내준 지역 규칙 번호 — 지운 번호를 다시 쓰지 않게(newRegionRuleId)
+        partners: state.partners, // 제휴기업의 딸린 계정 · 계약 · 다른 점(이름은 저장하지 않는다 — partner-seed)
+        partnerSeq: ptSeq, // 마지막으로 내준 계약 · 다른 점 번호 — 지운 번호를 다시 쓰지 않게(newPartnerContractId · newPartnerNoteId)
       })
     );
     return true;
@@ -442,6 +614,10 @@ function hydrate() {
       amountLog: hydrateLines(data.amountLog),
       /* 주문경로 목록 — 칸이 없거나 배열이 아니면 시드(옛 저장본) · 빈 배열은 그대로 */
       b2cChannels: hydrateB2cChannels(data.b2cChannels) || seedB2cChannels(),
+      /* 지역 규칙 — 칸이 없거나 null(아직 고친 적 없음)이면 null = 시드 · 빈 배열은 그대로 · 깨진 줄만 버린다 */
+      regionRules: hydrateRegionRules(data.regionRules),
+      /* 제휴기업 — 칸이 없는 옛 저장본은 시드 · 시드에 있는 기업 id 만 · 같은 계정이 두 기업에 있으면 앞 기업이 갖는다 */
+      partners: hydratePartners(data.partners) || seedPartners(),
     };
     state.payments = hydrateByClient(data.payments, okAt)
       || seedPayments(state.clients, state.einvoiceFail, state.invoiceAgreed);
@@ -786,6 +962,52 @@ export const store = {
     persist();
     return false;
   },
+  /* ── 지역 규칙 목록 (시안 X-3 '지역별 반입설정' — 화면은 자료 모듈을 거친다) ──────────────
+     ⚠️ 검사(빈 값 · 종류별 칸 · 금액 범위 …)는 이 함수들에 없다 — 화면 쪽 자료 모듈의 쓰기 함수가 검사한 뒤 부른다(b2cChannels 와 같은 약속).
+     판정은 이 목록을 출처로 한다(모듈 머리의 setRegionRuleSource) — 쓰는 순간부터 evaluateAddress · surchargeOf · autoAmount 가 새 규칙이다. */
+  /** 지금 목록(등록 순서) — 줄마다 새 객체 · 배열 칸도 사본. 아직 고친 적 없으면 시드 사본. */
+  regionRules() {
+    if (!state.regionRules) return seedRegionRules();
+    return state.regionRules.map((r) => ({
+      ...r, sidoKw: [...r.sidoKw], regionKw: [...r.regionKw], placeKw: [...r.placeKw], allow: [...r.allow],
+      updatedBy: r.updatedBy ? { ...r.updatedBy } : null,
+    }));
+  },
+  /** 아직 시드를 읽고 있는가(한 번도 고친 적 없음 — 저장본에 목록이 없다). */
+  regionRulesIsSeed() { return state.regionRules === null; },
+  /** 목록을 통째로 바꾼다(함수를 넘기면 지금 목록 사본을 받는다). 처음 부르는 순간부터 목록이 저장된다.
+   *  저장에 성공하면 true, **실패하면(저장 공간) 되돌리고 false**(판정 출처도 되돌린 목록을 읽는다 · setB2cChannels 와 같은 약속). */
+  setRegionRules(next) {
+    const prev = state.regionRules;
+    const list = typeof next === "function" ? next(this.regionRules()) : next;
+    const copy = (Array.isArray(list) ? list : []).map((r) => ({
+      ...r,
+      sidoKw: [...(r.sidoKw || [])], regionKw: [...(r.regionKw || [])], placeKw: [...(r.placeKw || [])], allow: [...(r.allow || [])],
+      updatedBy: r.updatedBy ? { ...r.updatedBy } : null,
+    }));
+    state = { ...state, regionRules: copy };
+    if (persist()) { emit(); return true; }
+    state = { ...state, regionRules: prev };
+    persist();
+    return false;
+  },
+  /* ── 커스텀 제휴기업 (시안 X-5 — 화면은 data/partners.js 를 거친다) ──────────────
+     ⚠️ 검사(한 계정은 한 기업에만 · 탈퇴/감춘 계정 · 계약 날짜 · 주소 꼴 …)는 이 함수들에 없다 — 자료 모듈의 쓰기 함수가 검사한 뒤 부른다. */
+  /** 지금 값 { [기업 id]: { clients, contracts, notes } } — 깊은 사본. 기업 이름은 data/partner-seed.js 에서 읽는다. */
+  partners() { return copyPartners(state.partners); },
+  /** 통째로 바꾼다(함수를 넘기면 지금 값 사본을 받는다). 시드에 없는 기업 id 는 버린다. 저장에 성공하면 true,
+   *  **실패하면(저장 공간) 되돌리고 false**(setB2cChannels 와 같은 약속 — 화면은 창을 닫지 않는다). */
+  setPartners(next) {
+    const prev = state.partners;
+    const val = typeof next === "function" ? next(this.partners()) : next;
+    const copy = copyPartners(val);
+    const kept = Object.fromEntries(PARTNER_IDS.map((pid) => [pid, copy[pid] || { clients: [], contracts: [], notes: [] }]));
+    state = { ...state, partners: kept };
+    if (persist()) { emit(); return true; }
+    state = { ...state, partners: prev };
+    persist();
+    return false;
+  },
   setFavorites(next) {
     state = { ...state, favorites: resolve(next, state.favorites) };
     persist();
@@ -834,6 +1056,14 @@ export const store = {
       const cp = { ...state.clientPrices };
       delete cp[id];
       state = { ...state, clientPrices: cp };
+      persist();
+      emit();
+    }
+    /* 제휴기업에 딸린 계정 연결도 걷는다(지운 계정이 제휴기업 화면에 유령으로 남지 않게 · 목록에서 감추기는 걷지 않는다 — 명세 6.11) */
+    if (Object.values(state.partners).some((p) => p.clients.some((c) => c.id === id))) {
+      const pt = copyPartners(state.partners);
+      Object.values(pt).forEach((p) => { p.clients = p.clients.filter((c) => c.id !== id); });
+      state = { ...state, partners: pt };
       persist();
       emit();
     }
