@@ -24,7 +24,8 @@ import { pageTitle, tableGrid, openModal, makeDropdown, makeDateTimePicker, rowT
 import { getDateRange, formatDateLabel, orderRowTone, byToneRank } from "../util/date.js";
 import { openCancelModal } from "../util/cancel-modal.js";
 import { onPhoneInput } from "../util/phone.js";
-import { readWonInput, settleWonInput, DELIVER_AT_OK } from "../util/order-fields.js";
+import { readWonInput, settleWonInput, DELIVER_AT_OK, deliverAtState, dtpMarkup } from "../util/order-fields.js";
+import { immButton, dtNoteSlot, bindImmDeliver } from "../util/imm-deliver.js";
 import { openOrderCreate } from "../util/order-create.js";
 import { openAutofill } from "../util/order-dialogs.js";
 import { bindRadioGroup, linkReason } from "../util/dialog.js";
@@ -48,7 +49,7 @@ import { b2cChannelList, b2cChannelById, b2cChannelName } from "../data/b2c-chan
 /* 다른 화면이 넘겨주는 '이 주문경로의 주문'(커스텀 제휴기업 화면 ④ 'B2C 주문 보기' — "route:chN") 1회 받기 */
 import { takeFocusSection } from "../session.js";
 /* 취소 수수료 규칙(B2B·B2C 공통 · import 0 — 쓰기 함수가 같은 함수로 한 번 더 막는다). */
-import { cancelFeeError, orderFeeError } from "../data/order-rules.js";
+import { cancelFeeError, orderFeeError, notiStateOf } from "../data/order-rules.js";
 /* 지역 규칙 알림 · 금액 구성('단가 기준') · 다시 채움 · 처리 이력(시안 O-11 · 운영자 답 R3 ② · R4 ①) — 판정 · 글은 data/region-alert.js
    하나(세 주문 창 공용)이고 이 화면은 그 결과를 그리기만 한다. B2C 금액 = 정가 + 추가 배송비(store.autoAmount(null, …) — B2C 에는
    '더하지 않음' 거래처가 없다). 관리자 창은 배송 불가 · 상품 제한에 걸려도 **막지 않고 알린다** — 필수 · 막는 이유 · 푸터 글에 넣지 않는다. */
@@ -117,7 +118,7 @@ export function mount(root, { nav }) {
       /* 토글 칩: 켜진 항목이 있으면 그 항목들만 통과(빈 배열 = 전체) */
       const hasImg = !!o.image;
       if (state.photo.length && !state.photo.includes(hasImg ? "has" : "no")) return false;
-      if (state.noti.length && !state.noti.includes(o.notified ? "on" : "off")) return false;
+      if (state.noti.length && !state.noti.includes(notiStateOf(o))) return false; // 해당 없음(배송완료 아님 · 취소)은 칩이 없어 빠진다(시안 O-5)
       if (startD || endD) {
         const d = parseFlexDate(state.dateBasis === "deliver" ? o.deliverAt : o.receivedAt);
         if (!d) return false;
@@ -187,8 +188,8 @@ export function mount(root, { nav }) {
     { label: "메모", width: "1fr", render: (r) => html`<div class="ellipsis ord-dim" title="${r.memo}">${r.memo || "-"}</div>` },
     { label: "현황", width: "92px", align: "center", render: (r) => statusBadge(r.status) },
     { label: "사진", width: "52px", align: "center", render: (r) => photoFlag(r.image) },
-    { label: "알림", width: "52px", align: "center", render: (r) => notiFlag(r.notified) },
-    { label: "관리", width: "56px", align: "center", render: (r) => editBtn(r.id) },
+    { label: "알림", width: "52px", align: "center", render: (r) => notiFlag(r) },
+    { label: "관리", width: "56px", align: "center", render: (r) => editBtn(r.id, { noti: true }) },
   ];
   function tableBody() {
     const rows = filtered();
@@ -290,6 +291,15 @@ export function mount(root, { nav }) {
   const ADDR_AT = DELIVER_FIELDS.findIndex((d) => d.k === "address") + 1;
   const deliverBody = (o, slotId, view) =>
     html`${renderFields(DELIVER_FIELDS.slice(0, ADDR_AT), o)}${regionAlertSlot(slotId, view, "row")}${renderFields(DELIVER_FIELDS.slice(ADDR_AT), o)}`;
+  /* 등록 2단계의 발주정보 — 배송일시 줄만 직접 그린다(시안 O-3 · 즉시배송 버튼 + 칸 아래 한 줄 #cb2c-dtnote). 공유 renderFields 와 상세 창이
+     함께 쓰는 서술자(DELIVER_FIELDS)는 고치지 않고 첫 서술자(배송일시)만 건너뛴다 — 상세 창은 deliverBody 그대로(버튼 없음 · N28 ⓖ). */
+  const createDeliverBody = (o, slotId, view) => html`
+    <div class="ord-row ord-row--full">
+      <span class="ord-k" id="cb2c-dt-k">배송일시</span>
+      <div class="ordnew-dtbox">${dtpMarkup()}${immButton()}</div>
+    </div>
+    ${dtNoteSlot("cb2c-dtnote")}
+    ${renderFields(DELIVER_FIELDS.slice(1, ADDR_AT), o)}${regionAlertSlot(slotId, view, "row")}${renderFields(DELIVER_FIELDS.slice(ADDR_AT), o)}`;
   /* 라벨은 묶을 컨트롤이 없어 span(규격 — 다이얼로그 라벨 줄). 칸 안에 공백 글자를 두지 않는다(:empty 가 맞도록). */
   const basisRow = (id, body) =>
     html`<div class="ord-row ord-row--full ord-basisrow"><span class="ord-k">단가 기준</span><div class="ord-basis" id="${id}" data-slot="basis" role="status" aria-live="polite">${body}</div></div>`;
@@ -464,6 +474,9 @@ export function mount(root, { nav }) {
   /* 등록 창 — 직원이 입력한 금액을 상품 · 배송지 변경이 덮었을 때 { from, to, cause }(B2B 등록 창과 같은 규칙 · data/region-alert regionRefillOf).
      '단가 기준' 줄이 그 사실과 '직접 입력한 X원으로 되돌리기' 를 보인다. 금액 칸을 손대면 걷는다. */
   let cOver = null;
+  /* 배송일시 칸의 즉시배송 버튼(시안 O-3) — 버튼으로 채운 사실(창이 열린 동안만 · 저장하지 않는다)과 지금 바인더. B2B 등록 창과 같다. */
+  let cImmKeep = { filled: null };
+  let cImm = null;
   const cDds = [];
   const cDestroy = () => { cDds.forEach((d) => d.destroy()); cDds.length = 0; };
 
@@ -506,6 +519,7 @@ export function mount(root, { nav }) {
     if (createModal) return;   /* 두 번 눌러 등록 모달이 겹쳐 열리지 않게 */
     cDraft = draftOrder();
     cOver = null;
+    cImmKeep = { filled: null }; cImm = null;
 
     /* 주문 담당자 — 내부 직원은 5명뿐이다. 작은 '선택' 버튼으로 다이얼로그를 열 이유가
        없어 칩으로 펼친다(B2B 등록 모달과 같은 마크업 · `.ordnew-mgr`).
@@ -571,7 +585,7 @@ export function mount(root, { nav }) {
     const step2Body = () => html`
       ${card({ title: "주문자 · 결제", cap: payCap(), cls: "ordnew-paycard",
                body: html`${renderFields(ORDER_FIELDS, cDraft)}${basisRow("cb2c-basis", cBasisBody())}` })}
-      ${card({ title: "발주정보", cap: "화원 전달 내용", body: deliverBody(cDraft, "cb2c-ralert", cAlertView()) })}`;
+      ${card({ title: "발주정보", cap: "화원 전달 내용", body: createDeliverBody(cDraft, "cb2c-ralert", cAlertView()) })}`;
 
     /* ── 레일 ── */
     const railBody = (i) => {
@@ -605,7 +619,8 @@ export function mount(root, { nav }) {
                     ["recipientName", "받는분"], ["ribbonPhrase", "리본문구"]];
       const out = need.filter(([k]) => !String(cDraft[k] ?? "").trim()).map(([, l]) => l);
       /* 배송일시는 필수다 — 날짜와 시각 모두(명세 4.3 · M32, B2B 등록 모달과 같은 규칙) */
-      if (!DELIVER_AT_OK.test(String(cDraft.deliverAt || ""))) out.splice(2, 0, "배송일시");
+      /* 날짜만 있으면 남은 필수는 '배송 시각'(시안 O-3) · 둘 다 없으면 '배송일시' */
+      if (!DELIVER_AT_OK.test(String(cDraft.deliverAt || ""))) out.splice(2, 0, deliverAtState(cDraft.deliverAt) === "date" ? "배송 시각" : "배송일시");
       return out;
     };
 
@@ -627,7 +642,7 @@ export function mount(root, { nav }) {
       rail: railBody,
       submitLabel: "주문 등록",
       onSubmit: submitCreate,
-      onClose: () => { cDestroy(); createModal = null; cDraft = null; cOver = null; },
+      onClose: () => { cDestroy(); createModal = null; cDraft = null; cOver = null; cImm = null; cImmKeep = { filled: null }; },
     });
     bindCreateDelegates(createModal.panel);
   }
@@ -759,11 +774,23 @@ export function mount(root, { nav }) {
     const addrIn = qs(pane, "textarea[data-f='address']");
     if (addrIn) addrIn.setAttribute("aria-describedby", "cb2c-ralert");
     const dtp = qs(pane, "[data-dtp]");
-    if (dtp) cDds.push(makeDateTimePicker(dtp, {
-      get: () => cDraft.deliverAt,
-      set: (v) => { cDraft.deliverAt = v; createModal && createModal.syncFooter(); },
-      min: DP_MIN, max: DP_MAX,
-    }));
+    if (dtp) {
+      /* 칸 이름 + 값을 함께 읽힌다(라벨이 span 이라 묶을 수 없다) · 칸 아래 한 줄(시안 O-3)을 설명으로. */
+      const tr = qs(dtp, ".ord-dtp__trigger");
+      if (tr) { tr.id = "cb2c-dt"; tr.setAttribute("aria-labelledby", "cb2c-dt-k cb2c-dt"); tr.setAttribute("aria-describedby", "cb2c-dtnote"); }
+      const dtSet = (v) => { cDraft.deliverAt = v; createModal && createModal.syncFooter(); if (cImm) cImm.sync(); };
+      /* 칸 아래 한 줄은 피커가 닫힌 뒤에 맞춘다(onClose — B2B 등록 창과 같은 고침 A1). */
+      const picker = makeDateTimePicker(dtp, { get: () => cDraft.deliverAt, set: dtSet, min: DP_MIN, max: DP_MAX, onClose: () => { if (cImm) cImm.sync(); } });
+      cDds.push(picker);
+      /* 즉시배송 버튼 — B2B 등록 창과 같은 조각(util/imm-deliver.js). 1분 타이머는 destroy 가 푼다. */
+      const reqEl = qs(pane, "textarea[data-f='request']");
+      cImm = bindImmDeliver(pane, {
+        slot: qs(pane, "#cb2c-dtnote"), keep: cImmKeep, picker, set: dtSet, watch: reqEl,
+        get: () => cDraft.deliverAt,
+        request: () => (reqEl ? reqEl.value : cDraft.request),
+      });
+      cDds.push(cImm);
+    }
     qsa(pane, "textarea.ord-in").forEach(autosize);
     return cDds.slice();
   }

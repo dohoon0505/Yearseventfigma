@@ -42,7 +42,7 @@
 .page-order .reveal.show { display: block; animation: po-reveal 0.38s cubic-bezier(0.2, 0.7, 0.3, 1); }
 @keyframes po-reveal { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
 
-/* ── URL 간편입력 ── */
+/* ── URL 간편입력 ── (링크 자동작성 스위치 `LINK_AUTOFILL_ON` 을 켤 때만 쓰인다 — 감춘 동안(시안 O-9)도 지우지 말 것 · 2단계 `.auto-chip` 도 같다) */
 .page-order .urlbox { margin-top: 28px; background: var(--c-surface-2); border: 1px solid var(--c-border); border-radius: var(--r-xl); padding: 22px 24px; }
 .page-order .ub-title { font-size: 15px; font-weight: 600; color: var(--c-text-2); display: flex; align-items: center; gap: 8px; }
 .page-order .ub-title .obadge { font-size: 11px; font-weight: 700; color: var(--c-orange-ink); background: var(--c-orange-soft); padding: 2px 8px; border-radius: 999px; }
@@ -301,7 +301,16 @@
 .page-order .nt-in--phone { flex: 1 1 44%; }
 .page-order .nt-in::placeholder { color: var(--c-text-faint); }
 .page-order .nt-in:focus { outline: none; border-color: var(--c-indigo); box-shadow: var(--ring-field); }
-.page-order .nt-row--warn .nt-in { border-color: var(--c-warn-border); }
+/* 추가 수신자의 번호 형식 오류(시안 O07-extra) — 칸을 떠난 뒤부터 빨간 테두리(시안 2px — 1px 테두리 + 1px 그림자) + 줄 아래 오류 한 줄.
+   예전 호박 테두리 `.nt-row--warn`(이름만 · 형식 오류)은 지웠다 — 이름만 줄은 꼬리표 '번호 없음 · 발송 안 함' 이 말한다. */
+.page-order .nt-in[aria-invalid="true"] { border-color: var(--c-danger-ink); box-shadow: 0 0 0 1px var(--c-danger-ink); }
+.page-order .nt-row--x { flex-wrap: wrap; row-gap: 6px; }
+/* 추가 수신자 줄 — 두 칸이 남는 폭을 나눠 쓰고(바탕 0) 꼬리표 · 스위치 · 삭제는 제 폭. 줄을 넘기는 것은 오류 한 줄(100%)뿐이다. */
+.page-order .nt-row--x .nt-in--name { flex: 4 1 0; }
+.page-order .nt-row--x .nt-in--phone { flex: 5 1 0; }
+/* 들임은 margin 이 아니라 padding — 100% 폭에 margin 86px 를 더하면 줄 오른쪽 밖으로 86px 삐져나갔다(긴 BAD_PHONE_TEXT 가 줄 안에서 꺾이게). */
+.page-order .nt-err { flex: 1 0 100%; margin: 0; padding-left: 86px; font-size: 12px; font-weight: 600; color: var(--c-danger-ink); word-break: keep-all; }
+.page-order .nt-err:empty { display: none; } /* live 칸이 아니다(오류는 연락처 칸의 aria-invalid · aria-describedby 가 말한다) */
 .page-order .nt-del { flex: 0 0 auto; width: 34px; height: 34px; display: grid; place-items: center; border-radius: var(--r-md); color: var(--c-text-faint); transition: color 0.13s, background 0.13s; }
 .page-order .nt-del svg { width: 16px; height: 16px; }
 .page-order .nt-del:hover { color: var(--c-danger-ink); background: var(--c-danger-bg); }
@@ -321,6 +330,9 @@
 .page-order .btn-next { flex: 1; height: 56px; border-radius: var(--r-lg); background: var(--c-orange); color: var(--c-surface); font-size: 16px; font-weight: 700; box-shadow: var(--sh-btn); transition: background 0.15s; }
 .page-order .btn-next:hover { background: var(--c-orange-hover); }
 .page-order .btn-next:disabled { background: var(--c-divider); color: var(--c-text-faint); box-shadow: none; cursor: not-allowed; }
+/* 4단계 '주문 접수하기' 는 알림 0명이면 aria-disabled(초점은 가고 누르면 명단으로 — 시안 O07-zero) — 잠긴 모양은 :disabled 와 같다(hover 뒤에 둔다). */
+.page-order .btn-next[aria-disabled="true"],
+.page-order .btn-next[aria-disabled="true"]:hover { background: var(--c-divider); color: var(--c-text-faint); box-shadow: none; cursor: not-allowed; }
 .page-order .cta-hint { margin-top: 12px; font-size: 13px; color: var(--c-text-muted); text-align: center; }
 
 /* ── 완료 화면 ── */
@@ -351,13 +363,48 @@
    받는분·보내는분·담당자(자동 편입)·추가 수신자를 같은 행 목록으로 보여준다.
    실제 번호가 보여야 오발송을 주문 전에 잡을 수 있다. */
 .page-order .nt-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+/* 제목 아래 설명 — `.opt-row .ol small` 규칙이 닿지 않아 '배송완료 알림배송이 끝나면…' 이 한 줄로 붙어 보였다(2026-12-03 · 시안은 두 줄). */
+.page-order .nt-head .ol { font-size: 14px; color: var(--c-text-2); }
+.page-order .nt-head .ol small { display: block; font-size: 12px; color: var(--c-text-muted); }
 .page-order .nt-count { font-size: 13px; font-weight: 600; color: var(--c-blue); white-space: nowrap; }
+.page-order .nt-count.is-zero { color: var(--c-danger-ink); }
+/* 줄 짜임(시안 O-07): 줄 이름 76px('추가 수신자' 다섯 글자) · 이름 위 / 번호(없으면 '번호 없음') 아래 두 줄 · 꼬리표 · 스위치.
+   보낼 수 없거나 끈 줄은 이름을 흐리게(시안은 줄 면도 칠했지만 이미 회색 .opt-box 안이라 글자만). */
 .page-order .nt-row--fixed { gap: 12px; }
-.page-order .nt-kind { flex: 0 0 52px; font-size: 12px; color: var(--c-text-faint); }
-.page-order .nt-who { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.page-order .nt-who b { font-size: 14px; font-weight: 600; color: var(--c-text); }
-.page-order .nt-who span { font-size: 13px; color: var(--c-text-faint); }
-.page-order .nt-auto { font-style: normal; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--c-blue-soft); color: var(--c-blue); }
+.page-order .nt-kind { flex: 0 0 76px; font-size: 12px; color: var(--c-text-4); word-break: keep-all; }
+.page-order .nt-who { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.page-order .nt-who b { font-size: 14px; font-weight: 600; color: var(--c-text); overflow-wrap: anywhere; }
+.page-order .nt-who span { font-size: 13px; color: var(--c-text-4); }
+.page-order .nt-row.is-dim .nt-who b { color: var(--c-text-4); }
+/* 상태 꼬리표 — 보냄 '발송'(초록 글자) · 발송 안 함 · 끔(회색 알약) · 같은 번호(파란 알약). 낱말은 data/notify-roster.js(관리자 레일과 같은 글). */
+.page-order .nt-tag { flex: 0 0 auto; padding: 2px 8px; border-radius: 6px; background: var(--c-fill-hover); color: var(--c-text-2); font-size: 12px; font-weight: 700; line-height: 1.5; white-space: nowrap; }
+.page-order .nt-tag:empty { display: none; }
+.page-order .nt-tag.is-send { padding: 0; background: none; color: var(--c-success-ink); }
+.page-order .nt-tag.is-dup { background: var(--c-blue-soft-2); color: var(--c-blue); white-space: normal; word-break: keep-all; max-width: 220px; }
+/* 보낼 수 없는 줄의 스위치 — 꺼진 모양으로 잠근다(aria-disabled · 초점은 간다 · 저장 on 은 사람의 의사 그대로). 공용 :disabled 와 같은 값. */
+.page-order .toggle[aria-disabled="true"] { background: var(--c-fill-3); cursor: not-allowed; }
+.page-order .toggle[aria-disabled="true"] .toggle__knob { box-shadow: none; }
+/* 강제 색(고대비)에서는 aria-disabled 를 브라우저가 칠하지 않아 잠긴 '주문 접수하기' · 잠긴 스위치가 열린 것과 똑같이 보였다 — GrayText 로 가른다(X-5 선례). */
+@media (forced-colors: active) {
+  .page-order .btn-next[aria-disabled="true"],
+  .page-order .toggle[aria-disabled="true"] { color: GrayText; border: 1px solid GrayText; }
+}
+/* 0명 막힘(시안 O07-zero) — 명단 묶음 빨간 2px 테두리(outline 이라 자리를 밀지 않는다) · 이유 줄 두 곳(명단 아래 role=alert · 버튼 위). */
+.page-order .nt-extra.is-zero { outline: 2px solid var(--c-danger-ink); outline-offset: 10px; border-radius: var(--r-md); border-top-color: transparent; }
+.page-order .nt-why { display: flex; align-items: flex-start; gap: 6px; margin-top: 12px; font-size: 13px; font-weight: 700; color: var(--c-danger-ink); word-break: keep-all; }
+.page-order .nt-why:empty { margin-top: 0; } /* role=alert 칸은 늘 둔다(비었을 때 display:none 금지) — 빈 칸의 여백만 걷는다 */
+.page-order .nt-why__ic { flex: 0 0 auto; margin-top: 2px; }
+.page-order .nt-why--cta { margin-top: 28px; }
+.page-order .nt-why--cta:empty { margin-top: 0; }
+.page-order .nt-why--cta:not(:empty) + .cta-row { margin-top: 12px; }
+.page-order .nt-note { margin-top: 4px; font-size: 12px; color: var(--c-text-muted); text-align: center; }
+/* 주문 담당자 목록 — 알림 수신을 꺼 둔 담당자 줄 오른쪽 '알림 수신 꺼짐'(시안 O07-drop). */
+.page-order .dd--mgr .dd-opt { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.page-order .dd--mgr .dd-opt__r { flex: 0 0 auto; font-size: 12px; font-weight: 400; color: var(--c-text-muted); }
+.page-order .dd--mgr .dd-opt.sel .dd-opt__r { color: inherit; }
+/* 그 표시가 들어갈 폭 — 트리거(200px)보다 넓게 왼쪽으로 펼친다(오른쪽 끝은 트리거에 맞춤 · 줄은 꺾지 않는다). */
+.page-order .dd--mgr .dd-panel { left: auto; min-width: 100%; width: max-content; max-width: 360px; }
+.page-order .dd--mgr .dd-opt__l { white-space: nowrap; }
 
 /* 주소 입력 + 주소검색 버튼 — 버튼은 스크립트 로드 성공 시에만 나타난다. */
 .page-order .addr-row { display: flex; gap: 8px; align-items: stretch; }

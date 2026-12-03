@@ -20,6 +20,7 @@ import { html, raw, escapeHtml, setHTML, on, qs, qsa } from "../dom.js";
 import { icon } from "../icons.js";
 import { makeDatepicker, openLightbox } from "../ui.js";
 import { HIST_DOT } from "../data/order-history.js";
+import { notiStateOf } from "../data/order-rules.js";
 import { won, pad2, dash, fmtFull, parseFlexDate, dtpMarkup, card, renderFields, autosize } from "./order-fields.js";
 import { openRowPicker } from "./order-dialogs.js";
 import { attachmentOf } from "./image.js";
@@ -53,7 +54,12 @@ export const tabDefs = (statuses) => [{ v: "all", label: "전체" }, ...statuses
 
 /* ── 필터 상수 ─────────────────────────────────────────── */
 export const PHOTO_FILTERS = [{ v: "has", label: "사진 있음" }, { v: "no", label: "사진 없음" }];
-export const NOTI_FILTERS = [{ v: "on", label: "알림 발송" }, { v: "off", label: "미발송" }];
+/* '알림' 칩(시안 O-5) — 값은 data/order-rules `notiStateOf` 결과와 같은 낱말이다(해당 없음 칩은 없다 · 하나라도 켜면 배송완료 주문만).
+   title 은 칩의 뜻 한 줄(시안의 필터 카드 설명 줄 대신 — 그 줄은 옮기지 않았다). */
+export const NOTI_FILTERS = [
+  { v: "sent", label: "보냄", title: "배송완료 알림이 1명 이상에게 닿은 주문" },
+  { v: "unsent", label: "못 보냄", title: "배송완료인데 알림이 한 명에게도 닿지 않은 주문" },
+];
 export const QUICK_DATES = ["전체", "오늘", "어제", "내일", "이번 달", "지난 달"];
 
 /* ── 필터 마크업 ───────────────────────────────────────── */
@@ -70,7 +76,8 @@ export const segBtns = (items, active, action) =>
 export const toggleChips = (defs, onList, action) =>
   defs.map((f) => {
     const sel = onList.includes(f.v);
-    return html`<button class="bf-chip ${sel ? "is-on" : ""}" data-action="${action}" data-v="${f.v}" data-label="${f.label}" aria-pressed="${sel ? "true" : "false"}">${sel ? "✓ " : ""}${f.label}</button>`;
+    const tip = f.title ? html` title="${f.title}"` : "";
+    return html`<button class="bf-chip ${sel ? "is-on" : ""}" data-action="${action}" data-v="${f.v}" data-label="${f.label}"${tip} aria-pressed="${sel ? "true" : "false"}">${sel ? "✓ " : ""}${f.label}</button>`;
   });
 
 /* 인라인 라벨형 검색창. value 를 **인자로** 받는다 — 페이지 state 클로저를
@@ -230,11 +237,26 @@ export const addrCell = (address, sender, phrase) => {
 };
 export const photoFlag = (image) =>
   html`<span class="ord-flag ord-flag--photo ${image ? "on" : ""}" title="${image ? "사진 있음" : "사진 없음"}">${icon("camera", { size: 15 })}</span>`;
-export const notiFlag = (notified) =>
-  html`<span class="ord-flag ord-flag--noti ${notified ? "on" : ""}" title="${notified ? "알림 발송완료" : "알림 미발송"}">${icon(notified ? "bell" : "bell-off", { size: 15 })}</span>`;
+/* '알림' 칸 — 세 상태(시안 O-5 · 판정은 data/order-rules `notiStateOf` 하나). 표시는 `role="img"` + 이름(도움말 전문)이고 title 은 없다
+   (브라우저 고유 풍선이 말풍선과 함께 떠 둘이 된다). 말풍선 `.ord-noti__tip` 은 같은 말이라 `aria-hidden` 이다 — 마우스는 알림 칸에 올릴 때,
+   키보드는 같은 줄 연필(`.tbl-edit`)에 키보드 초점이 있을 때 선다(CSS · 줄에 tabindex 를 달지 않는다 — CLAUDE.md onRowOpen). 연필은
+   `editBtn(id, { noti: true })` 로 이 표시의 id 를 `aria-describedby` 로 잇는다. 마지막 줄은 위로 뒤집는다(표가 overflow:hidden). */
+export const NOTI_TEXT = {
+  none: "배송완료 전이라 알림 대상 아님",
+  canceled: "취소한 주문이라 알림 대상 아님",
+  sent: "배송완료 알림 보냄(1명 이상에게 닿음)",
+  unsent: "배송완료 알림 못 보냄(받을 번호가 없거나 모두 실패)",
+};
+export const notiTipId = (id) => `noti-${id}`;
+export const notiFlag = (order) => {
+  const st = notiStateOf(order);
+  const text = st === "none" && order?.status === "취소" ? NOTI_TEXT.canceled : NOTI_TEXT[st];
+  const mark = st === "sent" ? icon("bell", { size: 18 }) : st === "unsent" ? icon("bell-off", { size: 16 }) : html`<span aria-hidden="true">—</span>`;
+  return html`<span class="ord-noti ord-noti--${st}" id="${notiTipId(order?.id)}" role="img" aria-label="${text}">${mark}<span class="ord-noti__tip" aria-hidden="true">${text}</span></span>`;
+};
 export const amtCell = (n) => html`<span class="ord-amt">${won(n)}</span>`;
-export const editBtn = (id) =>
-  html`<button class="tbl-edit" data-action="edit" data-id="${id}" aria-label="주문 상세">${icon("pencil", { size: 14 })}</button>`;
+export const editBtn = (id, { noti = false } = {}) =>
+  html`<button class="tbl-edit" data-action="edit" data-id="${id}" aria-label="주문 상세"${noti ? html` aria-describedby="${notiTipId(id)}"` : ""}>${icon("pencil", { size: 14 })}</button>`;
 
 /* ── 주문서 삭제 뒤 초점 (B2B·B2C 목록 공용) ─────────────────
    지우면 상세 창이 닫히고 목록을 다시 그린다 — 창이 돌려준 연필(창을 연 줄)이 DOM 에서 떨어져 초점이 body 로 빠진다(실측 —

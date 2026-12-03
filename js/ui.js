@@ -4,7 +4,7 @@
    ============================================================ */
 import { html, setHTML, on, qsa } from "./dom.js";
 import { icon } from "./icons.js";
-import { hourOptions, minOptions, clampMin } from "./util/date.js";
+import { hourOptions, minOptions, clampMin, deliverAtState, NO_TIME_WORD, NEED_TIME_TEXT } from "./util/date.js";
 
 /* ── 주문 목록 행 색 범례 ────────────────────────────────
    색만 깔아 두면 "이 분홍은 뭐죠"를 매번 묻는다(시인성 우선 규약).
@@ -325,9 +325,11 @@ export function closeAllModals() {
   OPEN_MODALS.clear();
 }
 
-/** openLightbox({ src, alt, caption }) — 이미지 원본 비율 확대 보기.
- *  세로형(2:3) 사진을 화면 높이에 맞춰 크게 보여준다. ESC/클릭으로 닫힘. */
-export function openLightbox({ src, alt = "", caption = "" } = {}) {
+/** openLightbox({ src, alt, caption, closeOnError }) — 이미지 원본 비율 확대 보기.
+ *  세로형(2:3) 사진을 화면 높이에 맞춰 크게 보여준다. ESC/클릭으로 닫힘.
+ *  `closeOnError`(선택 · 공개 배송완료 리포트만 넘긴다 · 2026-12-03 시안 L-01) — 큰 사진 주소가 깨지면 열자마자 닫는다(아래 img error 줄).
+ *  넘기지 않으면 예전과 한 글자도 다르지 않다. */
+export function openLightbox({ src, alt = "", caption = "", closeOnError = false } = {}) {
   const prevFocus = document.activeElement;
   const el = document.createElement("div");
   el.className = "lightbox";
@@ -360,8 +362,9 @@ export function openLightbox({ src, alt = "", caption = "" } = {}) {
      8 열림(5번 열림) — 주문 창 안 사진도 같다). 닫기 버튼을 꾹 누르면 반대로 닫혔다 다시 열렸다. openModal 의 `dropHeldRepeat` 와
      같은 규칙으로, 연 뒤 그 키를 **새로 누르거나 뗄 때까지** 라이트박스 안 반복 Enter·Space 를 버리고(`settled` — 키마다),
      닫는 순간 눌린 채인 키(`down`)는 모듈의 `swallowHeldRepeat` 에 넘겨 돌아간 여는 버튼이 다시 눌리지 않게 한다.
-     ⚠️ 공개 배송 리포트(`js/public-delivery.js` — 비모듈 IIFE 라 이 모듈을 못 가져온다)가 이 규칙과 `swallowHeldRepeat` 를
-        **복제**해 쓴다(2026-10-19) — 한쪽을 고치면 다른 쪽도 고칠 것. */
+     공개 배송완료 리포트(`js/public-delivery.js`)도 2026-12-03(시안 L-01)부터 ES 모듈로 이 함수를 쓴다 — 예전엔 비모듈 IIFE 라
+     이 규칙과 `swallowHeldRepeat` 를 복제해 갖고 있었다(그 복제는 걷었다). 그 페이지만의 '사진 주소가 깨지면 저절로 닫기' 는
+     `closeOnError` 인자다. */
   const HELD = ["Enter", " "];
   const settled = new Set();
   const down = new Set();
@@ -400,6 +403,10 @@ export function openLightbox({ src, alt = "", caption = "" } = {}) {
   el.addEventListener("click", (e) => {
     if (e.target === el || e.target.closest(".lightbox__close")) close();
   });
+  /* 큰 사진 주소가 깨지면 열자마자 닫는다(`closeOnError` — 공개 배송완료 리포트). 이 닫힘은 여는 키의 첫 자동 반복(보통 0.5초 뒤)보다
+     먼저 와서 `down` 이 비어 있다 — 그대로 두면 Enter 를 꾹 누르는 동안 반복마다 다시 열고 닫았다(2026-10-19 그 페이지 실측: 꾹 8 = 9번 열림).
+     그래서 이 길만 두 키의 반복을 넘겨 버린다. 누르고 있지 않았다면 다음 키 입력(새로 누름 · 뗌)에 스스로 풀려 아무 일도 없다. */
+  if (closeOnError) img.addEventListener("error", () => { HELD.forEach((k) => down.add(k)); close(); });
   document.addEventListener("keydown", onKey, true);
   document.addEventListener("keyup", onKeyUp, true);
   document.body.appendChild(el);
@@ -637,7 +644,7 @@ export function makeDatepicker(root, { get, set, min, max, placeholder, fixed = 
 }
 
 /* ── 날짜 + 시각 통합 피커 (주문 모달 배송일시 전용) ────────────
-   makeDateTimePicker(rootEl, { get, set, min, max }) → { renderTrigger, close, destroy }
+   makeDateTimePicker(rootEl, { get, set, min, max, onClose }) → { renderTrigger, sync, isOpen, close, destroy }
    get()/set(v) 는 **"YYYY-MM-DDTHH:mm"** — datetime-local 과 같은 포맷이다.
 
    왜 makeDatepicker 를 확장하지 않았나
@@ -652,8 +659,24 @@ export function makeDatepicker(root, { get, set, min, max, placeholder, fixed = 
    (.cal-prev/.cal-title/.cal-next) · .cal-grid · [data-dtp-h] · [data-dtp-m] ·
    .ord-dtp__rule/.ord-dtp__tcap(영업시간 캡션) · .ord-dtp__fval ·
    [data-dtp-done] · [data-dtp-cancel](연 시점 값으로 되돌리고 닫는다)
-   — 마크업 팩토리는 **util/order-fields.js** 의 dtpMarkup() 이다(order-screen.js 는 재수출만). */
-export function makeDateTimePicker(root, { get, set, min, max } = {}) {
+   — 마크업 팩토리는 **util/order-fields.js** 의 dtpMarkup() 이다(order-screen.js 는 재수출만).
+
+   날짜만 있는 값(2026-12-03 시안 O-3 · 'YYYY-MM-DD' — T 없음 · 등록 창 작업본에서만 산다 · util/date.js deliverAtState):
+   - 값이 비었거나 날짜만일 때 날짜를 고르면 **날짜만** 쓴다(예전엔 09:00 을 함께 확정했다 — M33 '추측 금지').
+   - 시각이 없으면 시 · 분 칸이 '선택' 이다. 시만(또는 분만) 고른 중간 상태는 **피커 안에서만** 들고 있다가 둘 다 고르면 값을 쓴다
+     (분을 00 으로 채우지 않는다 · 닫거나 되돌리면 버린다). 값이 비었을 때 시 · 분부터 고르면 기준일(오늘)로 잡는 예전 동작은 그대로다.
+   - 날짜만 있으면 '완료' 가 aria-disabled 이고 발밑 글 자리에 '시와 분을 고르면 완료할 수 있습니다.'(role=status) — 값이 빈 채면 예전처럼 완료 = 닫기.
+   - 트리거는 '12월 05일 (토)' + 꼬리표 '시각 미입력'(.ord-dtp__nt)이고 뿌리 .ord-dtp 에 `is-notime` 이 붙는다(호출부가 칸 모양을 칠할 고리).
+   ⚠️ 값이 다 찬 주문(상세 창 둘)에서는 출력이 예전과 한 글자도 다르지 않다 — 새 갈래는 시각이 없을 때만 탄다.
+   돌려주는 값에 sync()(트리거 · 발밑 · 시분 글자를 지금 값으로 — 바깥에서 값을 넣은 뒤 부른다) · isOpen() 이 더해졌다.
+
+   선택 인자 onClose(2026-12-03 O-3 고침 A1): 모든 닫힘 길(완료 · 취소 · ESC · 바깥 클릭 · 스크롤 · 트리거 다시 누름) 뒤에 한 번 부른다.
+   등록 창이 칸 아래 한 줄('시각 미입력' 경고 · 꼬리표)을 **닫힌 뒤에** 맞추는 자리다 — 열린 채 줄이 서면 창 높이가 변해 패널이 뛰었다
+   (1440x900 B2B 에서 415px). 안 넘기면 예전과 한 글자도 다르지 않다.
+   초점(고침 A2): ESC · '완료' · '취소' 로 닫을 때 초점이 패널 안에 있었으면 트리거로 돌려준다(예전엔 body 로 빠졌다 · 바깥 클릭 · 스크롤로
+   닫힐 때는 뺏지 않는다). 그래서 트리거는 누른 채 둔 Enter 의 반복 keydown 을 버린다 — '완료' 를 꾹 누르면 반복이 트리거를 눌러 열렸다 닫혔다 한다. */
+let dtpSeq = 0; // 발밑 status 칸 id(창이 겹쳐도 다르게)
+export function makeDateTimePicker(root, { get, set, min, max, onClose } = {}) {
   const DOW = ["일", "월", "화", "수", "목", "금", "토"];
   const p2 = (n) => String(n).padStart(2, "0");
   const fmtD = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
@@ -690,18 +713,22 @@ export function makeDateTimePicker(root, { get, set, min, max } = {}) {
     const n = new Date(); n.setHours(0, 0, 0, 0);
     return min && n < min ? min : max && n > max ? max : n;
   };
-  /* 값이 비었으면 기준일 09:00 을 쓴다(빈 문자열을 쪼개면 NaN). */
+  /* 값이 비었으면 기준일을 쓴다(빈 문자열을 쪼개면 NaN). 시각이 없으면 t 는 "" 다(2026-12-03 시안 O-3 — 예전 09:00 기본값을 걷었다). */
   const parts = () => {
     const v = get() || "";
     const [d, t] = String(v).split("T");
-    return { d: d || fmtD(base()), t: (t || "09:00").slice(0, 5) };
+    return { d: d || fmtD(base()), t: (t || "").slice(0, 5) };
   };
+  /* 시각이 없을 때 피커 안에서만 들고 있는 시 · 분(둘 다 차면 emit 하고 비운다 · 닫거나 되돌리면 버린다). */
+  let pendH = "", pendM = "";
+  const dropPend = () => { pendH = ""; pendM = ""; };
+  const hasDate = () => deliverAtState(get()) === "date";
   /* ⚠️ 달력이 열려 있으면 **확정된 날이 보이는 달로 옮기고 격자를 다시 그린다.**
      시·분만 골라도 emit 은 기준일(오늘)로 날짜를 확정하는데, 선택 표시(sel)는 실제
      값에서만 오므로 그냥 두면 "아무 날도 안 골랐는데 값은 오늘로 저장됨" 이 되고,
      다른 달을 보고 있었다면 무엇이 저장됐는지 화면에서 확인할 길이 아예 없다. */
   const emit = (d, t) => {
-    set(`${d}T${t}`);
+    set(t ? `${d}T${t}` : d);
     renderTrigger(); renderFoot();
     if (!root.classList.contains("is-open")) return;
     const [y, mo] = String(d).split("-").map(Number);
@@ -715,13 +742,46 @@ export function makeDateTimePicker(root, { get, set, min, max } = {}) {
     const [y, mo, da] = d.split("-").map(Number);
     return `${p2(mo)}월 ${p2(da)}일 (${DOW[new Date(y, mo - 1, da).getDay()]}) ${t}`;
   }
-  const renderTrigger = () => { if (trigger) trigger.textContent = label(get()); };
-  const renderFoot = () => { if (fval) fval.textContent = label(get()); };
+  /* 날짜만 있을 때(시각 미입력)는 날짜 글 + 꼬리표 조각이다 — 글은 숫자 · 요일뿐이라 이스케이프할 것이 없다.
+     한 덩어리(.ord-dtp__tv)로 감싼다: 트리거가 flex space-between 이라 따로 두면 꼬리표가 오른쪽 끝으로 밀린다.
+     날짜 글 끝 공백은 접근 이름('12월 05일 (토) 시각 미입력')을 위한 것이다(화면에서는 접힌다). */
+  const renderTrigger = () => {
+    if (!trigger) return;
+    const dateOnly = hasDate();
+    root.classList.toggle("is-notime", dateOnly);
+    if (!dateOnly) { trigger.textContent = label(get()); return; }
+    trigger.innerHTML = `<span class="ord-dtp__tv">${label(get()).trim()} <span class="ord-dtp__nt">${NO_TIME_WORD}</span></span>`;
+  };
+  /* 발밑: 평소엔 고른 값(예전 그대로). 날짜만 있으면 그 자리를 '시와 분을 …' 글(role=status 칸)이 쓰고 '완료' 를 잠근다.
+     status 칸은 늘 있고 안쪽만 바뀐다(비면 :empty 로 gap 을 상쇄 — CLAUDE.md live 칸 규칙). 시각이 있는 값이면 속성 · 글이 예전과 같다. */
+  let msgEl = null;
+  if (fval) {
+    msgEl = document.createElement("span");
+    msgEl.className = "ord-dtp__fmsg";
+    msgEl.setAttribute("role", "status");
+    msgEl.id = `dtp-msg-${++dtpSeq}`;
+    fval.after(msgEl);
+  }
+  const renderFoot = () => {
+    const dateOnly = hasDate();
+    if (fval) { fval.textContent = dateOnly ? "" : label(get()); fval.hidden = dateOnly; }
+    if (msgEl) { const m = dateOnly ? NEED_TIME_TEXT : ""; if (msgEl.textContent !== m) msgEl.textContent = m; }
+    if (doneBtn) {
+      if (dateOnly) { doneBtn.setAttribute("aria-disabled", "true"); if (msgEl) doneBtn.setAttribute("aria-describedby", msgEl.id); }
+      else { doneBtn.removeAttribute("aria-disabled"); doneBtn.removeAttribute("aria-describedby"); }
+    }
+  };
 
-  const close = () => {
+  /* refocus: 키보드로 물러나는 길(ESC · 완료 · 취소)만 넘긴다 — 감추기 **전에** 초점이 패널 안에 있었는지 본다(감춘 뒤엔 이미 body 다). */
+  const close = ({ refocus = false } = {}) => {
     if (!root.classList.contains("is-open")) return;
+    const back = refocus && !!trigger && !!panel && panel.contains(document.activeElement);
     root.classList.remove("is-open");
     if (trigger) trigger.setAttribute("aria-expanded", "false");
+    /* 시만 고른 중간 상태는 닫으면 버린다 — 다음에 열면 다시 '선택' 이다. */
+    if (pendH || pendM) { dropPend(); hDd.renderTrigger(); mDd.renderTrigger(); }
+    if (back) trigger.focus({ preventScroll: true });
+    if (onClose) onClose();
   };
 
   function renderGrid() {
@@ -805,6 +865,8 @@ export function makeDateTimePicker(root, { get, set, min, max } = {}) {
     view.m = d0.getMonth();
     renderGrid();
     renderFoot();
+    /* 시 · 분 글자도 지금 값으로 — 바깥에서 값을 넣은 뒤(즉시배송 버튼 · 자동작성) 열면 옛 글자가 남았다(2026-12-03 O-3). */
+    dropPend(); hDd.renderTrigger(); mDd.renderTrigger();
     snap = get();
     root.classList.add("is-open");
     clip = findClip(trigger);
@@ -818,14 +880,21 @@ export function makeDateTimePicker(root, { get, set, min, max } = {}) {
   const onGrid = (e) => {
     const b = e.target.closest("[data-d]");
     if (!b) return;
+    /* 격자를 새로 그리면 누른 칸이 DOM 에서 떨어져 초점이 body 로 빠졌다(키보드로 날짜를 고르면 다음 Tab 이 창 처음부터였고,
+       그 뒤 ESC · '완료' 가 초점을 트리거로 돌려주지 못했다 — 2026-12-03). 초점이 그 칸에 있었으면 새로 그린 같은 날 칸에 돌려준다. */
+    const had = document.activeElement === b;
+    const day = b.dataset.d;
     markGridClick(); // 이 클릭으로 격자가 새로 그려진다 — 바깥 클릭 판정에서 제외
-    emit(b.dataset.d, parts().t);
+    emit(day, parts().t);
     renderGrid();
+    if (had) { const nb = grid.querySelector(`[data-d="${day}"]`); if (nb) nb.focus({ preventScroll: true }); }
   };
-  const onDone = () => close();
+  /* 날짜만 있으면 잠긴 '완료'(aria-disabled — 초점은 간다) — 닫지 않는다. 이유는 발밑 status 글이 이미 말하고 있다. */
+  const onDone = () => { if (hasDate()) return; close({ refocus: true }); };
   /* 되돌리고 닫는다. 값이 그대로면 set() 을 부르지 않는다 — 호출부가 set 에서
      '수정한 항목' 카운터를 다시 세므로 헛호출이 없어야 한다. */
   const revert = () => {
+    if (pendH || pendM) { dropPend(); hDd.renderTrigger(); mDd.renderTrigger(); }
     if (snap == null || snap === get()) return;
     set(snap);
     renderTrigger(); renderFoot();
@@ -834,7 +903,7 @@ export function makeDateTimePicker(root, { get, set, min, max } = {}) {
        갈린다). 되돌릴 때 두 트리거도 같이 다시 그린다. */
     hDd.renderTrigger(); mDd.renderTrigger();
   };
-  const onCancel = () => { revert(); close(); };
+  const onCancel = () => { revert(); close({ refocus: true }); };
   /* ⚠️ `contains(e.target)` 만으로는 안 된다 — 날짜를 고르면 `onGrid` 가 그 자리에서
      `renderGrid()` 로 격자를 새로 그려 **눌린 버튼이 DOM 에서 떨어진다**. 그 클릭이
      document 까지 올라올 때는 이미 `contains` 가 false 라 피커가 스스로 닫혔다
@@ -864,10 +933,12 @@ export function makeDateTimePicker(root, { get, set, min, max } = {}) {
     if (e.key !== "Escape" || !root.classList.contains("is-open")) return;
     e.stopPropagation();
     revert();
-    close();
+    close({ refocus: true });
   };
+  /* 누른 채 둔 Enter 의 반복은 트리거를 누르지 않는다(위 머리 주석 A2 · 새로 누른 Enter 는 그대로 연다 · Space 는 keyup 에 눌려 반복이 없다). */
+  const onTrigKey = (e) => { if (e.repeat && e.key === "Enter") e.preventDefault(); };
 
-  if (trigger) trigger.addEventListener("click", onTrigger);
+  if (trigger) { trigger.addEventListener("click", onTrigger); trigger.addEventListener("keydown", onTrigKey); }
   prev.addEventListener("click", onPrev);
   next.addEventListener("click", onNext);
   grid.addEventListener("click", onGrid);
@@ -878,31 +949,73 @@ export function makeDateTimePicker(root, { get, set, min, max } = {}) {
   window.addEventListener("resize", onResize);
   document.addEventListener("scroll", onScroll, true);
 
-  /* 시·분 드롭다운 — 값은 항상 현재 get() 에서 다시 읽는다(외부에서 바뀔 수 있다) */
+  /* 시·분 드롭다운 — 값은 항상 현재 get() 에서 다시 읽는다(외부에서 바뀔 수 있다).
+     시각이 있는 값이면 예전 그대로 고르는 즉시 쓴다. 시각이 없으면 고른 쪽을 pendH/pendM 에 들고 있다가 둘 다 차면 쓴다
+     (그동안 고르지 않은 칸은 '선택' — 시안 O03-picker). */
   const hDd = makeDropdown(root.querySelector("[data-dtp-h]"), {
     options: hourOptions,
-    get: () => parts().t.slice(0, 2),
+    get: () => parts().t.slice(0, 2) || pendH,
     set: (v) => {
       const p = parts();
-      emit(p.d, `${v}:${clampMin(v, p.t.slice(3, 5))}`); // 18시로 옮기면 40/50분은 30분으로 당겨진다
+      if (p.t) {
+        emit(p.d, `${v}:${clampMin(v, p.t.slice(3, 5))}`); // 18시로 옮기면 40/50분은 30분으로 당겨진다
+      } else if (pendM) {
+        const m = clampMin(v, pendM);
+        dropPend();
+        emit(p.d, `${v}:${m}`);
+      } else {
+        pendH = v;
+      }
       mDd.renderTrigger();
     },
-    label: (v) => `${v}시`,
+    label: (v) => (v ? `${v}시` : "선택"),
   });
   const mDd = makeDropdown(root.querySelector("[data-dtp-m]"), {
-    options: () => minOptions(parts().t.slice(0, 2)),
-    get: () => parts().t.slice(3, 5),
-    set: (v) => { const p = parts(); emit(p.d, `${p.t.slice(0, 2)}:${v}`); },
-    label: (v) => `${v}분`,
+    options: () => minOptions(parts().t.slice(0, 2) || pendH || hourOptions()[0]),
+    get: () => parts().t.slice(3, 5) || pendM,
+    set: (v) => {
+      const p = parts();
+      if (p.t) { emit(p.d, `${p.t.slice(0, 2)}:${v}`); return; }
+      if (pendH) { const h = pendH; dropPend(); emit(p.d, `${h}:${clampMin(h, v)}`); hDd.renderTrigger(); return; }
+      pendM = v;
+      markUnset();
+    },
+    label: (v) => (v ? `${v}분` : "선택"),
   });
+  /* '선택' 칸 표시(is-unset) — 그 칸의 값이 정해지지 않았을 때. 드롭다운 글자를 다시 그릴 때마다 맞춘다. */
+  const hRoot = root.querySelector("[data-dtp-h]");
+  const mRoot = root.querySelector("[data-dtp-m]");
+  const markUnset = () => {
+    const t = parts().t;
+    if (hRoot) hRoot.classList.toggle("is-unset", !t && !pendH);
+    if (mRoot) mRoot.classList.toggle("is-unset", !t && !pendM);
+  };
+  for (const dd of [hDd, mDd]) {
+    const r = dd.renderTrigger;
+    dd.renderTrigger = () => { r(); markUnset(); };
+  }
+  hDd.renderTrigger(); mDd.renderTrigger();
 
   renderTrigger();
   renderFoot();
+  /** 바깥에서 값을 넣은 뒤(즉시배송 버튼 등) 트리거 · 발밑 · 시분 글자를 지금 값으로 맞춘다. 열려 있으면 격자도. */
+  const sync = () => {
+    dropPend();
+    renderTrigger(); renderFoot();
+    hDd.renderTrigger(); mDd.renderTrigger();
+    if (root.classList.contains("is-open")) {
+      const [y, mo] = parts().d.split("-").map(Number);
+      if (y && mo) { view.y = y; view.m = mo - 1; }
+      renderGrid();
+    }
+  };
   return {
     renderTrigger,
+    sync,
+    isOpen: () => root.classList.contains("is-open"),
     close,
     destroy() {
-      if (trigger) trigger.removeEventListener("click", onTrigger);
+      if (trigger) { trigger.removeEventListener("click", onTrigger); trigger.removeEventListener("keydown", onTrigKey); }
       prev.removeEventListener("click", onPrev);
       next.removeEventListener("click", onNext);
       grid.removeEventListener("click", onGrid);

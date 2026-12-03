@@ -1456,5 +1456,17 @@ const sw = (id, ym) => S.settlementOf(client(id), ym, NOW);
   eq("⑫ 옛 저장본 · 칸 없음 · 시드가 켠 거래처(C017)는 시드 값", !!client("C017").excludeSurcharge, true);
 }
 
+/* ══ ⑬ 목록 '알림' 칸 세 상태(data/order-rules notiStateOf · 2026-12-03 시안 O-5) ══════════════════════════════
+   배송완료가 아니면 notified 와 관계없이 해당 없음 — 배송완료 뒤 취소한 B2B 주문 · B2C 시드 취소 주문(notified 참)도. */
+{
+  const OR = await import(R + "data/order-rules.js");
+  const N = OR.notiStateOf;
+  eq("⑬ 접수대기 · 주문접수는 해당 없음(notified 가 참이어도)", [N({ status: "접수대기", notified: false }), N({ status: "접수대기", notified: true }), N({ status: "주문접수", notified: false })], ["none", "none", "none"]);
+  eq("⑬ 취소 + notified 참(배송완료 뒤 취소 · B2C 시드 꼴)은 해당 없음", N({ status: "취소", notified: true }), "none");
+  eq("⑬ 배송완료 + 참 = 보냄 · 거짓 = 못 보냄 · 값 없음 = 못 보냄", [N({ status: "배송완료", notified: true }), N({ status: "배송완료", notified: false }), N({ status: "배송완료" })], ["sent", "unsent", "unsent"]);
+  eq("⑬ 빈 값은 해당 없음", [N(null), N(undefined), N({})], ["none", "none", "none"]);
+  eq("⑬ 상수 낱말 = 칩 값", [OR.NOTI_NONE, OR.NOTI_SENT, OR.NOTI_UNSENT], ["none", "sent", "unsent"]);
+}
+
 console.log(`billing: ${pass} passed, ${fail} failed`);
 if (fail) { bad.forEach((b) => console.log("  x " + b)); process.exit(1); }

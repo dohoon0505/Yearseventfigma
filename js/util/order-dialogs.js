@@ -16,7 +16,7 @@
    ============================================================ */
 import { html, on, qs, qsa } from "../dom.js";
 import { onPhoneInput } from "./phone.js";
-import { parseOrderUrl, AUTOFILL_HINT } from "../data/order-autofill.js";
+import { parseOrderUrl, AUTOFILL_HINT, LINK_AUTOFILL_ON } from "../data/order-autofill.js";
 import { parseOrderText } from "../data/order-text.js";
 import { ALL_PRODUCTS } from "../store.js";
 import { openDialog, dlgRule, dlgRow, dlgPick, dlgList, dlgActions, bindPick } from "./dialog.js";
@@ -182,7 +182,9 @@ export function openRowPicker(o) {
    (모달을 닫고 토스트로 알리면 사용자가 방금 붙여 넣은 링크를 잃는다.)
    ────────────────────────────────────────────────────────── */
 
-/* 세그먼트 3종 — **입력의 종류가 다르다.**
+/* ⚠️ 세그먼트 셋은 링크 자동작성 스위치(`LINK_AUTOFILL_ON` — data/order-autofill.js)가 켜졌을 때만이다.
+   꺼져 있으면(서비스를 열 때 · N24 ②) 텍스트 인식 칸 하나만 그린다(시안 O-9 · 아래 `AU_TEXT_ONLY`).
+   세그먼트 3종 — **입력의 종류가 다르다.**
    · 링크 둘: 부고장/청첩장 URL. 무엇을 넣는지 먼저 고르게 하고, 넣은 뒤 종류가
      어긋나면 그 자리에서 알려 준다(청첩장 링크를 부고장 칸에 붙여 넣는 실수가 잦다).
    · 텍스트 인식: **거래처가 보낸 평문 주문서**다(링크가 아니다). 주소·받는분·연락처·
@@ -214,22 +216,44 @@ const eul = (w) => {
   const c = String(w || "").charCodeAt(String(w || "").length - 1);
   return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? "을" : "를";
 };
-const gotText = (got) => {
+/* noTime — 시각을 읽지 못해 날짜만 채웠으면 '배송일'(시안 O-3 · 지은 글 — '배송일시' 라 하면 채우지 않은 시각까지 채웠다고 말한다). */
+const gotText = (got, { noTime = false } = {}) => {
   const set = new Set(got || []);
-  const names = GOT_ORDER.filter((k) => set.has(k)).map((k) => GOT_LABEL[k]);
+  const names = GOT_ORDER.filter((k) => set.has(k)).map((k) => (k === "date" && noTime ? "배송일" : GOT_LABEL[k]));
   if (!names.length) return "";
   return names.length <= 3 ? names.join(" · ") : `${names.slice(0, 3).join(" · ")} 외 ${names.length - 3}건`;
 };
 
+/* 링크 자동작성을 감춘 동안(`LINK_AUTOFILL_ON` false — N24 ② · 시안 O-9)의 텍스트 칸 하나 모양.
+   켜면 이 값들을 쓰지 않고 예전 세그먼트 셋 화면이 그대로 돌아온다. */
+const AU_TEXT_ONLY = { label: "텍스트 인식", ph: "거래처가 보낸 주문 문자를 붙여 넣어 주세요" };
+let auSeq = 0;
+
 export function openAutofill({ toast, onApply }) {
-  let mode = "obit";
+  /* 링크 둘은 스위치가 켜졌을 때만 — 꺼져 있으면 텍스트 인식 하나라 고를 것이 없어 세그먼트를 그리지 않는다. */
+  const textOnly = !LINK_AUTOFILL_ON;
+  let mode = textOnly ? "text" : "obit";
+  const hintId = `au-hint-${++auSeq}`;
 
   const d = openDialog({
     eyebrow: "주문서 자동작성",
     title: "무엇으로 채울까요?",
-    width: 540,
+    width: textOnly ? 560 : 540,
     bodyClass: "dlg-body--sections",
-    body: html`
+    body: textOnly
+      ? html`
+      <div>
+        ${dlgRule({ t: AU_TEXT_ONLY.label, cap: "배송지 · 받는분 · 리본문구" })}
+        <div class="dlg-rows">
+          <div class="dlg-auto dlg-auto--text">
+            <textarea class="ord-in" data-au="text" rows="6" placeholder="${AU_TEXT_ONLY.ph}"
+              aria-label="${AU_TEXT_ONLY.label}" aria-describedby="${hintId}"></textarea>
+          </div>
+          <p class="dlg-err" data-slot="auerr" hidden></p>
+          <p class="dlg-hintline" data-slot="auhint" id="${hintId}">${auHint(mode)}</p>
+        </div>
+      </div>`
+      : html`
       <div class="dlg-seg" role="group" aria-label="자동작성 소스">
         ${AU_MODES.map(
           (s) => html`<button type="button" class="dlg-seg__b ${s.k === mode ? "is-on" : ""}"
@@ -249,7 +273,7 @@ export function openAutofill({ toast, onApply }) {
           <p class="dlg-hintline" data-slot="auhint">${auHint(mode)}</p>
         </div>
       </div>`,
-    hint: "링크를 붙여 넣으세요",
+    hint: textOnly ? "문자를 붙여 넣으세요" : "링크를 붙여 넣으세요",
     hintBlock: true,
     actions: dlgActions({ ok: "불러오기", disabled: true }),
   });
@@ -339,7 +363,7 @@ export function openAutofill({ toast, onApply }) {
       }
       d.close();
       onApply({ source: "text", ...t });
-      const what = gotText(t.got);
+      const what = gotText(t.got, { noTime: !t.time });
       toast(what ? `문자에서 ${what}${eul(what)} 채웠습니다` : "문자에서 배송 정보를 불러왔습니다", "ok");
       return;
     }
@@ -372,7 +396,9 @@ export function openAutofill({ toast, onApply }) {
       );
   });
 
-  const first = qs(panel, "[data-au='link']");
+  /* 첫 초점은 입력 칸 — 공용 기본값(✕)이면 열자마자 누른 Enter 가 창을 닫는다.
+     스위치가 꺼져 있으면 링크 칸이 없어 텍스트 칸이다(`field()` 가 지금 모드의 칸). */
+  const first = field();
   if (first) first.focus();
   return d;
 }

@@ -52,7 +52,7 @@ js/
                         #  · makeDropdown · makeDatepicker · makeDateTimePicker
   invoice-doc.js        # 거래명세서 인쇄창 (별도 window — tokens.css 미로드라 hex 예외)
   report-doc.js         # 리포트 인쇄창 (같은 이유로 hex 예외)
-  public-delivery.js    # delivery/ 전용 — 비모듈 IIFE (쿼리스트링 → 배송완료 리포트)
+  public-delivery.js    # delivery/ 전용 — ES 모듈 (토큰 주소 `?t=` → data/delivery-links.js loadDelivery → 배송완료 리포트 · 공용 openLightbox)
   public-invoice.js     # invoice/ 전용 — ES 모듈 (dom·icons·invoice-doc·invoice-links 재사용)
   pages/*.js            # 페이지 모듈 (mount(root, { nav }) → cleanup)
   data/*.js             # 목데이터·파생 규칙 (거래처·주문·지역규칙·이력·리본문구…)
@@ -64,6 +64,9 @@ js/
   data/privacy.js       # 개인정보 수집·이용 동의서 단일 소스 — 약관과 따로 + PRIVACY_VERSION (가입·첫 로그인 게이트 공용)
   data/contact.js       # 고객센터 번호(1668-1840)·받는 시간(CS_HOURS)·카카오톡 채널('올해의경조사' · 1:1 채팅 주소) 단일 소스 (로그인 안내·계정 차단 문구·주문 안내·'내역이 다르면' 안내·사이트 정보 칸)
   data/site-info.js     # 사이트 아래 사업자 정보 칸의 값 — 데모는 자리표시(실제 값은 서버 설정 · 명세 6.10) · 거래명세서 공급자 칸과 같은 출처
+  data/delivery-links.js # 공개 배송완료 리포트의 데이터 대역 — 토큰 → 명세 6.4 응답 8칸(배송완료 주문만 · 60일 · 서버가 붙으면 loadDelivery 안만 바꾼다)
+  data/notify-roster.js # 배송완료 알림 명단 판정(rosterStates — 같은 번호 한 번만 · 발송 안 함 · 0명) — 포털 4단계와 관리자 B2B 등록 공용
+  data/portal-orders.js # 포털 '실시간 주문내역' 판정 — 기간 · 상태 · 찾기 · 주문 담당자 · 거래처에게 보일 처리 이력 · 취소 청구 글
   util/*.js             # 공용 로직 — 아래 표 참조
 assets/                 # 이미지 (PNG·JPG) — 로고·사이드바 아이콘·접수 가이드 사진
 delivery/ invoice/      # 로그인 없는 공개 페이지 (각자 단독 index.html · 라우터 미경유)
@@ -72,7 +75,7 @@ docs/legal/             # 이용약관 전문·개인정보 처리방침 v0.3 md
 fonts/pretendard/       # 글꼴 Pretendard woff 넷(400·500·600·700) + pretendard.css + LICENSE.txt(SIL OFL 1.1) — 세 페이지와 인쇄 창이 부른다
 tools/build-docs.py     # 명세서 → Word 생성 (외부 라이브러리 없음)
 tools/build-legal.mjs   # docs/legal md → js/data/terms.js · privacy-policy.js 의 '@generated' 칸 (--check 는 비교만)
-tools/test-*.mjs        # node 회귀 테스트 — 주문 문자 파서 39케이스 · 정산 규칙 357케이스 · 정산 금액 변경 기록 413케이스
+tools/test-*.mjs        # node 회귀 테스트 — 주문 문자 파서 39 · 정산 규칙 357 · 정산 금액 변경 기록 433 · B2C 주문경로 99 · 지역 규칙 941 · 제휴기업 141 · 전용 주문 사이트 192 · 즉시배송 슬롯 47 · 알림 명단 45 · 포털 주문내역 115 · 배송완료 리포트 링크 55
 serve.mjs               # 개발용 정적 서버
 ```
 
@@ -98,7 +101,8 @@ serve.mjs               # 개발용 정적 서버
 | `legal-doc.js` | 약관·처리방침 본문 조각(`docBody` — 읽는 화면과 동의 창 공용) · 목차 · 판 · 미리 알림 · 회사 정보 자리표시 채우기 |
 | `site-info-ui.js` | '사이트 정보' 칸(시안 K-01) — 로그인·가입 화면 아래 칸(`siteFooter`·`bindSiteFooter`) · 포털 왼쪽 메뉴 아래 운영사 버튼과 사업자 정보 판(`mountSiteSection`) |
 | `biz.js` | 사업자번호 정규화 · 공유 사업자번호 판정 · 표시명 |
-| `date.js` | 날짜 파서·범위 · 주문 행 색(`orderRowTone`)·정렬 랭크 |
+| `date.js` | 날짜 파서·범위 · 주문 행 색(`orderRowTone`)·정렬 랭크 · 즉시배송 슬롯(`immSlot` 등 — 포털 주문과 관리자 등록 창 공용) · 배송일시 세 갈래(`deliverAtState`) |
+| `imm-deliver.js` | 등록 창(B2B · B2C) 배송일시 칸의 '즉시배송' 버튼과 칸 아래 한 줄(꼬리표 · 도착 목표 · 시각 미입력 경고) |
 | `phone.js` · `image.js` · `postcode.js` · `xlsx.js` | 연락처 포맷 · 첨부 축소 · 주소검색 · 엑셀 |
 
 ## 라우팅
@@ -124,13 +128,17 @@ serve.mjs               # 개발용 정적 서버
 | `#/admin` | 거래처 정보관리 |
 | `#/admin/pricing` | 거래처 상품단가 |
 | `#/admin/staff` | 관리자 담당설정 |
+| `#/admin/b2c-channels` | B2C 유입설정 |
+| `#/admin/region-rules` | 지역별 반입설정 |
+| `#/admin/partner/p1` · `p2` | 커스텀 제휴기업(한 모듈이 해시로 기업을 고른다) |
 
-관리자 사이드패널에는 화면이 아직 없는 메뉴가 넷 있습니다(B2C 유입설정 · 커스텀 제휴기업 둘 · 지역별 반입설정) — 누르면
-'준비 중' 안내만 뜹니다(`js/shell.js` `ADMIN_MENU` 의 `soon`). 문서·주석에 남은 옛 이름(대쉬보드 · 통합주문관리 ·
+관리자 사이드패널의 네 메뉴(B2C 유입설정 · 커스텀 제휴기업 둘 · 지역별 반입설정)는 2026-12-02 ~ 12-03 시안으로 화면이 생겨 지금 '준비 중'
+메뉴는 없습니다(장치 `soon` 은 `js/shell.js` `ADMIN_MENU` 에 남겨 두었다). 문서·주석에 남은 옛 이름(대쉬보드 · 통합주문관리 ·
 기업별 상품단가 · 담당자 계정·권한)은 같은 화면입니다.
 
-공개 페이지는 라우터를 타지 않습니다 — `delivery/`(배송 조회)와 `invoice/`(거래명세서
-공개 링크)는 각자 단독 `index.html` 입니다.
+공개 페이지는 라우터를 타지 않습니다 — `delivery/`(배송완료 리포트 · `?t=<토큰>`)와 `invoice/`(거래명세서
+공개 링크)는 각자 단독 `index.html` 이고, 둘 다 `components.css` 와 ES 모듈로 앱 모듈을 재사용합니다(`store.hydrate()` 뒤 데이터 대역 —
+`delivery/` 는 2026-12-03 시안 L-01 부터 · 예전엔 쿼리스트링을 읽는 비모듈 IIFE 였다).
 
 ## 배포
 

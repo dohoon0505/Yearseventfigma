@@ -91,6 +91,61 @@ export const clampMin = (hour, min) => {
   return opts.includes(min) ? min : opts[opts.length - 1];
 };
 
+/* ── 즉시배송 슬롯(2026-12-03 시안 O-3 · 포털 order.js 에서 옮겼다) ─────────
+   포털 주문 2단계와 관리자 등록 창(B2B · B2C)의 '즉시배송' 버튼이 **같은 규칙**을 쓴다 — 한 곳에서 판정한다.
+   모두 지금 시각을 인자로 받는 순수 함수다(시험 tools/test-deliver-slot.mjs).
+   시간대: beforeOpen 00:00~09:00 · biz 09:00~18:30(18:30:00 정각까지 biz) · afterClose 18:30 뒤.
+   목표: 영업시간 접수는 접수 + IMM_HOURS 시간(30분 단위 반올림 · 마감 18:30 을 넘으면 18:30),
+         영업 전 접수는 오늘 IMM_NEXT, 마감 뒤 접수는 다음 날 IMM_NEXT. 문장에 숫자를 손으로 적지 말 것. */
+export const IMM_HOURS = 4;
+export const IMM_NEXT = { h: 12, m: 30 };
+/** 지금 시각의 시간대 — "beforeOpen" | "biz" | "afterClose". */
+export const immPhase = (now) => {
+  const t = now.getHours() * 60 + now.getMinutes();
+  if (t < BIZ.openH * 60) return "beforeOpen";
+  if (t <= BIZ.closeH * 60 + BIZ.closeM) return "biz";
+  return "afterClose";
+};
+/** 영업시간 접수의 목표 시각(Date): now + IMM_HOURS 시간 → 분 30분 단위 반올림 → 18:30 을 넘으면 18:30. */
+export const immBizSlot = (now) => {
+  const d = new Date(now.getTime() + IMM_HOURS * 36e5);
+  d.setMinutes(Math.round(d.getMinutes() / 30) * 30, 0, 0); // 60분이면 자동으로 다음 시로 넘어감
+  const closeT = BIZ.closeH * 60 + BIZ.closeM;
+  if (d.getHours() * 60 + d.getMinutes() > closeT) { d.setHours(BIZ.closeH); d.setMinutes(BIZ.closeM); }
+  return d;
+};
+/** 버튼이 채울 값 → { phase, date: "YYYY-MM-DD", time: "HH:mm", value: "YYYY-MM-DDTHH:mm" }. */
+export const immSlot = (now) => {
+  const phase = immPhase(now);
+  let d;
+  if (phase === "biz") d = immBizSlot(now);
+  else {
+    d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (phase === "afterClose" ? 1 : 0), IMM_NEXT.h, IMM_NEXT.m);
+  }
+  const date = formatDateLabel(d);
+  const time = `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  return { phase, date, time, value: `${date}T${time}` };
+};
+/* ── 배송일시 값의 세 갈래(2026-12-03 시안 O-3 · '시각 미입력') ─────────
+   저장되는 값은 늘 "YYYY-MM-DDTHH:mm" 이다. 날짜만 있는 "YYYY-MM-DD"(T 없음)는 **등록 창 작업본에서만** 산다
+   (문자 자동작성이 시각을 못 읽었거나 피커에서 날짜만 골랐을 때) — 필수 판정 DELIVER_AT_OK(order-fields.js)가 걸러 저장되지 않는다. */
+export const DELIVER_DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+/** "full"(날짜 + 시각) | "date"(날짜만) | "empty"(빈 값 · 읽을 수 없는 값). */
+export const deliverAtState = (v) => {
+  const s = String(v || "");
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)) return "full";
+  if (DELIVER_DATE_ONLY.test(s)) return "date";
+  return "empty";
+};
+/** 날짜만 있는 값의 표시 낱말 — 피커 트리거의 꼬리표 · 등록 창 글이 함께 쓴다. */
+export const NO_TIME_WORD = "시각 미입력";
+/** 피커가 날짜만 있을 때 '완료' 를 잠그며 말하는 글(시안 O03-picker). */
+export const NEED_TIME_TEXT = "시와 분을 고르면 완료할 수 있습니다.";
+
+/** 버튼 이름 — 마감 뒤만 '익일 빠른배송'. 인자는 시간대 낱말이나 Date. */
+export const immLabel = (phaseOrNow) =>
+  ((phaseOrNow instanceof Date ? immPhase(phaseOrNow) : phaseOrNow) === "afterClose" ? "익일 빠른배송" : "즉시배송");
+
 /* ── 주문 목록 행 색 톤 ──────────────────────────────────────
    세 주문 화면(#/admin/b2c · #/admin/orders · #/app/orders)이 **한 함수**를 쓴다.
    화면마다 따로 계산하면 같은 주문이 화면마다 다른 색으로 보인다.

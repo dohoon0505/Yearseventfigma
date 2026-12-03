@@ -241,7 +241,7 @@
    (util/dialog.js openDialog — 아래 '전체 모달 리모델링' 블록)이다. 옛 simpleModal 과 크기 변형
    S/L·hm-warn/hm-info 배너·hm-grid2·hm-section 은 2026-09-26 에 사용처가 사라져 지웠다.
    내부 컴포넌트: hm__head/hm__body/hm__foot · hm-btn(primary/secondary/danger/ok)
-   · hm-field/hm-input · hm-dl/hm-badge · hm-success. raw hex 없음(토큰만). */
+   · hm-field/hm-input · hm-badge · hm-success. raw hex 없음(토큰만). */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -271,13 +271,11 @@
   from { opacity: 0; transform: scale(0.97) translateY(4px); }
   to { opacity: 1; transform: none; }
 }
-.modal-panel--split { width: 700px; padding: 0; overflow: hidden; }
 
 /* 헤더 */
 .hm__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 22px 24px 0; }
 .hm__head h3 { font-size: 17px; font-weight: var(--fw-bold); color: var(--c-text-strong); letter-spacing: -0.01em; }
 .hm__head p { font-size: 12.5px; color: var(--c-text-muted); margin-top: 4px; }
-.hm-eyebrow { font-size: 12px; color: var(--c-text-muted); margin-bottom: 2px; } /* 상세 모달 h3 위 소제목 */
 .hm__x { width: 30px; height: 30px; flex: 0 0 30px; border-radius: var(--r-lg); display: grid; place-items: center; color: var(--c-text-muted); margin: -4px -6px 0 0; transition: background 0.15s, color 0.15s; }
 .hm__x:hover { background: var(--c-surface-2); color: var(--c-text-3); }
 /* 바디 · 푸터 */
@@ -322,12 +320,7 @@
 .modal-panel .dd-opt.sel { background: var(--c-blue); color: var(--c-surface); font-weight: 600; }
 .modal-panel .dd-opt.sel:hover { background: var(--c-blue); }
 
-/* 정의 리스트 (상세 모달 정보) */
-.hm-dl .row { display: flex; gap: 14px; padding: 10px 2px; border-bottom: 1px solid var(--c-divider); font-size: 13.5px; }
-.hm-dl .row:first-child { border-top: 1px solid var(--c-divider); }
-.hm-dl .k { flex: 0 0 96px; color: var(--c-text-muted); }
-.hm-dl .v { flex: 1; color: var(--c-text-2); font-weight: var(--fw-medium); word-break: break-all; }
-.hm-dl .v.amt { color: var(--c-orange-ink); font-weight: var(--fw-bold); font-size: var(--fs-15); }
+/* 상태 배지 (관리자 주문 목록 order-screen statusBadge) */
 .hm-badge { display: inline-flex; align-items: center; font-size: var(--fs-12); font-weight: var(--fw-bold); padding: 3px 10px; border-radius: 999px; }
 
 /* 성공(접수 완료 등) */
@@ -335,103 +328,6 @@
 .hm-success .ic { width: 58px; height: 58px; margin: 0 auto 14px; border-radius: 50%; background: var(--c-success-bg); color: var(--c-success-ink); display: grid; place-items: center; }
 .hm-success h4 { font-size: var(--fs-18); font-weight: var(--fw-bold); color: var(--c-text-strong); }
 .hm-success p { font-size: var(--fs-13); color: var(--c-text-muted); margin-top: 6px; }
-
-/* ── Split modal: 세로형(2:3) 이미지 + 정보 2단 배치 ─────────
-   세로 사진을 그대로 세로 비율로 보여주되, 정보를 우측에 배치해
-   모달 전체 높이가 사진 높이(≈480px) 이상 늘어나지 않게 한다. */
-.msplit {
-  display: flex;
-  align-items: stretch;
-  min-height: 0;
-  /* 미디어(320×480, 2:3) 높이로 고정 → 정보가 길어도 모달은 안 늘고 우측 본문만 스크롤 */
-  max-height: 480px;
-}
-.msplit__media {
-  position: relative;
-  flex: 0 0 320px;
-  aspect-ratio: 2 / 3; /* 320 × 480 */
-  align-self: flex-start;
-  background: var(--c-surface-3);
-  border-right: 1px solid var(--c-border);
-  border-radius: 12px 0 0 12px;
-  overflow: hidden;
-}
-.msplit__media img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.msplit__media--btn {
-  cursor: zoom-in;
-  padding: 0;
-  border: 0;
-}
-.msplit__media--btn img {
-  transition: transform 0.25s ease;
-}
-.msplit__media--btn:hover img {
-  transform: scale(1.025);
-}
-.msplit__zoomhint {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: rgba(17, 17, 17, 0.55);
-  color: var(--c-surface);
-  font-size: var(--fs-12);
-  opacity: 0;
-  transition: opacity 0.15s;
-  pointer-events: none;
-}
-.msplit__media--btn:hover .msplit__zoomhint,
-.msplit__media--btn:focus-visible .msplit__zoomhint {
-  opacity: 1;
-}
-
-.msplit__body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.msplit__scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 14px 22px 0;
-}
-/* Split 모달 헤더·푸터는 통일 규격(hm__head/hm__foot)을 쓰되 여백만 세로형에 맞춤 */
-.msplit .hm__head { padding: 20px 22px 0; }
-.msplit .hm__foot { padding: 14px 22px 18px; }
-/* 좁은 화면: 세로 스택 + 이미지 높이 캡(잘림 없이 contain) */
-@media (max-width: 760px) {
-  .msplit {
-    flex-direction: column;
-    max-height: none; /* 세로 스택에선 높이 캡 해제(모달 패널 자체 스크롤) */
-  }
-  .msplit__media {
-    flex: none;
-    align-self: stretch;
-    aspect-ratio: auto;
-    height: min(46vh, 380px);
-    border-right: 0;
-    border-bottom: 1px solid var(--c-border);
-    border-radius: var(--r-lg) var(--r-lg) 0 0;
-    background: var(--c-surface-dark);
-  }
-  .msplit__media img {
-    object-fit: contain;
-  }
-}
 
 /* ── Lightbox: 이미지 원본 비율 확대 보기 ────────────────── */
 .lightbox {
@@ -1025,7 +921,33 @@
 /* 사진·알림 존재여부 플래그 (아이콘 온/오프) */
 .ord-flag { display: inline-flex; color: var(--c-text-faint); }
 .ord-flag--photo.on { color: var(--c-blue); }
-.ord-flag--noti.on { color: var(--c-success-ink); }
+
+/* ── O-5 — 주문 목록 '알림' 칸 세 상태와 말풍선(2026-12-03 · order-screen notiFlag · 판정 data/order-rules notiStateOf) ──
+   해당 없음 = 회색 '—' · 보냄 = 초록 종 18px · 못 보냄 = 빨간 원 28px 안의 흰 꺼진 종 16px(시안). 28px 는 52px 칸의 안쪽(52 − 12 × 2)에
+   꼭 맞는다 — 줄 높이(58.5px)는 바뀌지 않는다. 말풍선은 평소 감추고 ① 알림 칸에 마우스를 올릴 때 ② 같은 줄 연필이 키보드 초점일 때
+   보인다(줄에 tabindex 를 달지 않는다 — CLAUDE.md onRowOpen). 표(`.table-grid`)가 overflow:hidden 이라 마지막 줄은 위로 뒤집는다
+   (표의 overflow 는 건드리지 않는다 — 둥근 모서리 · 줄 바탕이 샌다). 색은 토스트와 같은 짝(검은 면 · 흰 글자). */
+.ord-noti {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; flex: 0 0 28px; border-radius: 50%;
+}
+.ord-noti--none { color: var(--c-text-muted); font-size: var(--fs-14); }
+.ord-noti--sent { color: var(--c-success-ink); }
+.ord-noti--unsent { background: var(--c-danger-ink); color: var(--c-surface); }
+.ord-noti__tip {
+  display: none; position: absolute; right: 0; top: calc(100% + 6px); z-index: 3;
+  white-space: nowrap; padding: 7px 10px; border-radius: var(--r-lg);
+  background: var(--c-text-strong); color: var(--c-surface);
+  font-size: var(--fs-12); font-weight: var(--fw-semibold); line-height: 1.4;
+  box-shadow: var(--sh-pop); pointer-events: none;
+}
+.table-grid__cell:has(> .ord-noti):hover .ord-noti__tip,
+.page-ordscr .table-grid__row:has(.tbl-edit:focus-visible) .ord-noti__tip { display: block; }
+.table-grid__row:last-child .ord-noti__tip { top: auto; bottom: calc(100% + 6px); }
+@media (forced-colors: active) {
+  .ord-noti--unsent { border: 1px solid CanvasText; }
+  .ord-noti__tip { border: 1px solid CanvasText; }
+}
 
 /* ⚠️ 등장 애니메이션을 **transform 없이** 다시 쓴다. 공용 `hmPop` 은
    `scale(0.97) translateY(4px)` 인데, transform 이 도는 0.18s 동안
@@ -1215,6 +1137,34 @@
   font-size: var(--fs-14); font-weight: var(--fw-semibold);
 }
 .ord-dtp__done:hover { background: var(--c-orange-hover); }
+/* ── 날짜만 있는 값(시각 미입력) — 2026-12-03 시안 O-3 · ui.js makeDateTimePicker ──
+   값이 다 찬 주문에서는 이 규칙들이 하나도 걸리지 않는다(상세 창 회귀 0). 색은 시안 호박 → 토큰(--c-amber-ink · --c-warn-soft-bg).
+   발밑: 날짜만이면 선택값 글(.ord-dtp__fval)을 감추고 같은 자리에 status 글(.ord-dtp__fmsg)을 쓴다. status 칸은 늘 있고
+   비면 :empty 가 foot 의 gap(12px)을 상쇄한다(display:none 금지 — CLAUDE.md live 칸 규칙). */
+.ord-dtp__fval[hidden] { display: none; }
+.ord-dtp__fmsg {
+  flex: 1 1 auto; min-width: 0; font-size: var(--fs-13); font-weight: var(--fw-semibold);
+  color: var(--c-text-strong); line-height: 1.4; word-break: keep-all;
+}
+.ord-dtp__fmsg:empty { flex: 0 0 0; margin-left: -12px; }
+.ord-dtp__done[aria-disabled="true"],
+.ord-dtp__done[aria-disabled="true"]:hover { background: var(--c-fill-hover); color: var(--c-text-3); cursor: not-allowed; }
+/* 트리거: 날짜 글 + 꼬리표를 한 덩어리로(.ord-dtp__tv). 칸 테두리는 뿌리 is-notime 으로 — 열린 동안은 열림 링이 이긴다. */
+.ord-dtp__tv { display: inline-flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.ord-dtp__nt {
+  flex: 0 0 auto; padding: 1px 7px; border-radius: var(--r-sm);
+  background: var(--c-warn-soft-bg); color: var(--c-amber-ink);
+  font-size: var(--fs-13); font-weight: var(--fw-bold); line-height: 1.5;
+}
+.ord-dtp.is-notime:not(.is-open) .ord-dtp__trigger { border-color: var(--c-amber-ink); box-shadow: inset 0 0 0 1px var(--c-amber-ink); }
+/* 피커 안 '선택' 칸(시각이 아직) — 2px 점선 호박 · 흐린 글(시안 O03-picker). 창 스코프 두 벌 규칙(0,3,0)을 넘게 (0,4,0). */
+.modal-panel--ord .ord-dtp .dd.is-unset .dd-trigger,
+.modal-panel--ordnew .ord-dtp .dd.is-unset .dd-trigger { border: 2px dashed var(--c-amber-ink); color: var(--c-text-4); }
+@media (forced-colors: active) {
+  .ord-dtp__nt { border: 1px solid CanvasText; }
+  /* 잠긴 '완료' — aria-disabled 는 브라우저가 GrayText 로 칠하지 않아 열린 버튼과 똑같이 보였다(고침 A5 · X-5 선례) */
+  .ord-dtp__done[aria-disabled="true"] { color: GrayText; border: 1px solid GrayText; }
+}
 .ord-hd__l { min-width: 0; }
 .ord-hd__row { display: flex; align-items: center; gap: 12px; }
 /* ⚠️ 헤더 컨테이너가 `.hm__head .ord-hd` 라 공용 `.hm__head h3`(0,1,1)가
@@ -3067,6 +3017,47 @@ label.ordnew-clisrch { cursor: text; }
           mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='11' width='18' height='11' rx='2'/%3E%3Cpath d='M7 11V7a5 5 0 0 1 10 0v4'/%3E%3C/svg%3E");
 }
 .ordnew-dtw .ord-dtp.is-open .ord-dtp__trigger { background: var(--c-surface); border-color: var(--c-indigo); box-shadow: var(--ring-field); }
+/* ── O-3 — 등록 창(B2B · B2C) 배송일시 칸: 즉시배송 버튼 · 칸 아래 한 줄(2026-12-03 · util/imm-deliver.js) ──
+   창이 body 에 붙어 페이지 스코프가 닿지 않으므로 공용 이름이다(B2B `.ordnew--b2b` · B2C `.modal-panel--ordnew` 양쪽).
+   - .ordnew-dtbox: 피커 + 버튼 한 줄(B2B 는 .ordnew-dtw 와 함께 — 트리거 모양은 B2B 규칙 그대로 · B2C 트리거는 공용 모양 그대로).
+   - B2B 첫 줄만 격자 80 | 1.5fr | 80 | 1fr(시안 O03-full · 나머지 줄은 1fr : 1fr 그대로).
+   - 버튼: 트리거와 같은 36px · 검정 면(시안 · 토큰은 .hm-btn--ink 와 같은 --c-dark) · 번개 14px.
+   - 칸 아래 한 줄(.ordnew-dtnote): 늘 있는 live 칸 — 비면 높이 0(display:none 금지 · 안쪽에 공백 글자 없음), 값 칸 왼쪽 끝에 맞춘다
+     (지역 규칙 알림 칸 .ord-ralert-live--row 와 같은 자리 · 같은 변수). 꼬리표(인디고 · O-11 '상품 고르기 전' 과 같은 짝)가 맨 앞이다.
+   색: 시안 #1a1a1f → --c-dark · #3d4fc4/#eceefb → --c-indigo/--c-blue-soft-2 · #44444d → --c-text-2 · 경고 글 #1a1a1f → --c-text-strong. */
+.ordnew-dtbox { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ordnew-dtbox .ord-dtp { flex: 1; min-width: 0; }
+.ordnew--b2b .ord-row.ordnew-dtrow { grid-template-columns: 80px minmax(0, 1.5fr) 80px minmax(0, 1fr); }
+.ordnew-imm {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px;
+  height: 36px; padding: 0 12px; border-radius: var(--r-lg);
+  background: var(--c-dark); color: var(--c-surface); border: 1px solid var(--c-dark);
+  font-size: var(--fs-13); font-weight: var(--fw-bold); white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s;
+}
+.ordnew-imm:hover { background: var(--c-dark-hover); border-color: var(--c-dark-hover); }
+.ordnew-imm .icon { flex: 0 0 auto; }
+.ordnew-dtnote { display: block; min-width: 0; --ralert-l: 130px; --ralert-r: 20px; }
+.ordnew--b2b .ordnew-dtnote { --ralert-l: 110px; --ralert-r: 18px; }
+.ordnew-dtnote:not(:empty) {
+  display: flex; align-items: flex-start; flex-wrap: wrap; gap: 4px 8px;
+  padding: 0 var(--ralert-r) 8px var(--ralert-l); border-bottom: 1px solid var(--c-fill-1);
+  font-size: var(--fs-12); line-height: 1.5; color: var(--c-text-2); word-break: keep-all;
+}
+/* 줄이 서면 바로 위 배송일시 줄의 아래 선을 걷고 아래 여백을 시안 간격(칸과 한 줄 사이 4px)으로 줄인다 — 비면 예전 그대로. */
+.ord-row:has(+ .ordnew-dtnote:not(:empty)) { border-bottom-color: transparent; padding-bottom: 4px; }
+.ordnew-dttag {
+  flex: 0 0 auto; padding: 1px 7px; border-radius: var(--r-sm);
+  background: var(--c-blue-soft-2); color: var(--c-indigo); font-weight: var(--fw-bold); white-space: nowrap;
+}
+.ordnew-dtnote__t { flex: 1 1 240px; min-width: 0; padding-top: 1px; }
+.ordnew-dtnote__warn { display: flex; align-items: flex-start; gap: 6px; min-width: 0; color: var(--c-text-strong); font-weight: var(--fw-semibold); }
+.ordnew-dtnote__warn .icon { flex: 0 0 auto; margin-top: 2px; color: var(--c-amber-ink); }
+@media (forced-colors: active) {
+  .ordnew-imm { border-color: ButtonText; }
+  .ordnew-dttag { border: 1px solid CanvasText; }
+  .ord-row:has(+ .ordnew-dtnote:not(:empty)) { border-bottom-color: Canvas; }
+}
 /* 발송 프로필 — 주문상품과 같은 드롭다운(값 + 오른쪽 '선택/변경' · 시안 O-01 · 예전엔 '리본 보내는분 명의' 작은 창). 카드 마지막 줄이라
    목록은 **위로** 연다 — 카드 안 드롭다운을 아래로 뒤집는 `.modal-panel--ordnew .ord-card .dd-panel`(0,3,0)보다 한 단계 높게(0,4,0 — 시·분
    패널과 같은 수법). '선택/변경' 은 트리거 글자를 makeDropdown 이 통째로 쓰므로 `::after`(공용 갈매기 표지 자리)가 data-act 로 그린다 —
@@ -3226,6 +3217,8 @@ label.ordnew-clisrch { cursor: text; }
      부고 문자가 104px 를 넘으면 넘친 줄이 조용히 잘린다. 여기서는 스크롤시킨다. */
   overflow: auto;
 }
+/* 링크 자동작성을 감춘 창(텍스트 인식 칸 하나 · 시안 O-9) — 칸이 하나라 여섯 줄 높이(15px × 1.55 × 6 + 위아래 11) */
+.dlg-auto--text textarea.ord-in { min-height: 162px; }
 
 /* 값을 다이얼로그로 고르는 칸 */
 .ord-pick { display: flex; align-items: center; gap: 10px; min-width: 0; }

@@ -1,201 +1,207 @@
 /* ============================================================
-   public-delivery.js — 배송완료 리포트 동적 바인딩.
-   배송완료 시 주문자에게 SMS 로 발송되는 링크의 URL 쿼리 파라미터로
-   주문정보를 주입한다.
+   public-delivery.js — 공개 배송완료 리포트(`delivery/?t=토큰`) · 시안 L-01(2026-12-03 이식) · 명세 6.4
+   로그인 없이 연다. 배송완료 알림(T2)의 '배송 사진 보기' 버튼이 싣는 주소다. 토큰 자체가 열람 권한이다(capability URL).
 
-   지원 파라미터 (모두 선택 · 없으면 샘플 폴백):
-     order      주문번호            예) 20260706-0342
-     date       주문일시(표시용 문자열)
-     place      배송주소
-     recipient  받는분 (주문 시 지정)
-     sender     보내는분 (리본문구)
-     receiver   경조화환 수령자 (현장 인수자)
-     photo      현장 배송 사진 URL (http/https 만 허용)
+   ES 모듈이다(2026-12-03 — 예전엔 비모듈 IIFE 라 앱 ui.js 의 라이트박스 · 눌린 키 반복 규칙을 복제해 갖고 있었다. 그 복제는 걷고
+   공용 `openLightbox` 를 쓴다 · 고객센터 번호는 data/contact.js 단일 소스). 공개 명세서(invoice/ · public-invoice.js)와 같은 꼴 —
+   store.hydrate() 뒤 데이터 대역(data/delivery-links.js `loadDelivery`)을 부르고 그 결과로 그린다.
 
-   값은 전부 textContent 로 주입 → URL 을 통한 HTML/스크립트 주입(XSS) 불가.
+   상태 다섯(시안 L01-*): 불러오는 중(0.3초가 넘을 때만 뼈대 · 반짝임 없음) · 정상 · 사진만 못 불러옴('사진 다시 불러오기') ·
+   링크를 열 수 없음(404 — 토큰 없음 · 틀림 · 만료 · 삭제 · 배송 전 모두 한 화면) · 일시적 오류('다시 시도').
+   예전의 쿼리스트링 7개(order · date · place · …)와 샘플 값 채우기는 걷었다 — 토큰이 없거나 틀리면 반드시 404 화면이다.
+
+   이 화면에는 **상품명과 연락처를 보이지 않는다**(약관 제23조 ③ · 처리방침 제15조 ② · 명세 6.4) — 시안의 '상품' 줄과
+   제목 속 상품명은 옮기지 않았다(제목은 '경조상품의'). 화면 이름은 약관 · 처리방침이 부르는 '배송완료 리포트' 다(시안 '배송 완료 안내').
    ============================================================ */
-(function () {
-  "use strict";
+import { html, setHTML, on, qs } from "./dom.js";
+import { icon, buildSprite } from "./icons.js";
+import { openLightbox } from "./ui.js";
+import { CS_PHONE, CS_TEL, CS_HOURS } from "./data/contact.js";
+import { store } from "./store.js";
+import { loadDelivery, DELIVERY_LINK_DAYS } from "./data/delivery-links.js";
+import { fmtKoShortTimeY } from "./data/settlement-rules.js";
 
-  var SAMPLE = {
-    order: "20260706-0342",
-    date: "2026년 07월 06일 14:30",
-    place: "서울특별시 강남구 테헤란로 152, 강남파이낸스센터 3층 대회의실",
-    recipient: "공훈 부장",
-    sender: "(주)올해의경조사 임직원 일동",
-    receiver: "박상준",
-    photo: "",
+const root = document.getElementById("app");
+const token = (new URLSearchParams(location.search).get("t") || "").trim();
+const SKELETON_AFTER = 300; // 0.3초 안에 오면 뼈대를 그리지 않는다(깜박임 방지 · 사이트 정보 칸 K-1 과 같은 약속)
+
+buildSprite(); // 전화 · 닫기 아이콘(<use href="#i-…">)
+store.hydrate(); // 주문은 그 브라우저의 저장소에 있다(데모 — 실서비스는 서버가 토큰으로 조회)
+
+const pad = (n) => String(n).padStart(2, "0");
+/** 만료 시각 — 늘 연도를 붙인다(60일이라 해를 넘길 수 있고, 같은 화면에 'YYYY-MM-DD' 꼴을 섞지 않는다). */
+const fmtLong = (d) => `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const dateOf = (s) => { const d = new Date(s); return Number.isNaN(d.getTime()) ? null : d; };
+
+const header = () => html`
+  <header class="dc-head">
+    <span class="dc-head__brand">올해의경조사</span>
+    <span class="dc-head__name">배송완료 리포트</span>
+  </header>
+`;
+const callBlock = () => html`
+  <a class="dc-call" href="${CS_TEL}">${icon("phone", { size: 18 })}<span>고객센터 ${CS_PHONE} 전화 걸기</span></a>
+  <p class="dc-hours">받는 시간 ${CS_HOURS}</p>
+`;
+
+/* ── 화면들 ─────────────────────────────────────────────── */
+function loadingView() {
+  return html`
+    ${header()}
+    <main class="dc-main" role="status" aria-label="배송 내용을 불러오는 중입니다">
+      <p class="dc-loading">배송 내용을 불러오는 중입니다.</p>
+      <div class="dc-skel dc-skel--title" aria-hidden="true"></div>
+      <div class="dc-skel dc-skel--photo" aria-hidden="true"></div>
+      <div class="dc-skel dc-skel--line" aria-hidden="true"></div>
+      <div class="dc-skel dc-skel--line dc-skel--w80" aria-hidden="true"></div>
+      <div class="dc-skel dc-skel--line dc-skel--w90" aria-hidden="true"></div>
+    </main>
+  `;
+}
+
+function notFoundView() {
+  return html`
+    ${header()}
+    <main class="dc-main dc-main--center">
+      <h1 class="dc-title" tabindex="-1">링크를 열 수 없습니다</h1>
+      <p class="dc-msg">링크를 열 수 있는 기간(발급 후 ${DELIVERY_LINK_DAYS}일)이 지났거나 주소가 올바르지 않습니다. 배송 사진을 다시 보시려면 고객센터로 문의해 주세요.</p>
+      ${callBlock()}
+    </main>
+  `;
+}
+
+function errorView() {
+  return html`
+    ${header()}
+    <main class="dc-main dc-main--center">
+      <h1 class="dc-title" tabindex="-1">잠시 불러오지 못했습니다</h1>
+      <p class="dc-msg">통신이 고르지 않거나 접속이 몰려 잠시 불러오지 못했습니다. 조금 뒤 다시 시도해 주세요.</p>
+      <button type="button" class="dc-line-btn dc-line-btn--wide" data-act="retry">다시 시도</button>
+      ${callBlock()}
+    </main>
+  `;
+}
+
+/** 사진 칸 안쪽 — 사진 버튼(불러오기 전에는 그림을 숨겨 깨진 그림이 보이지 않는다) 또는 '못 불러옴' 상자. */
+const photoButton = (url) => html`
+  <button type="button" class="dc-photo__btn" data-act="zoom" aria-label="현장 사진 크게 보기">
+    <img class="dc-photo__img" src="${url}" alt="배송 현장 사진" />
+  </button>
+`;
+const photoFailBox = () => html`
+  <div class="dc-photo__fail">
+    <p class="dc-photo__fail-t">사진을 불러오지 못했습니다</p>
+    <p class="dc-photo__fail-s">배송 내용은 아래에 그대로 있습니다.</p>
+    <button type="button" class="dc-line-btn" data-act="reload-photo">사진 다시 불러오기</button>
+  </div>
+`;
+
+function okView(d) {
+  const now = new Date();
+  const done = dateOf(d.deliveredAt);
+  const until = dateOf(d.expiresAt);
+  const sender = String(d.ribbonSender || "").trim();
+  const rows = [
+    ["받는 분", d.recipientName],
+    ["배송지", d.address],
+    ["완료 시각", done ? fmtKoShortTimeY(done, now) : ""],
+    ["인수자", d.receiver],
+    ["보내는 분", sender],
+    ["주문번호", d.orderNo],
+  ];
+  return html`
+    ${header()}
+    <main class="dc-main">
+      <h1 class="dc-title" tabindex="-1">${sender ? `${sender} 명의로 보낸 경조상품의 배송을 마쳤습니다.` : "배송을 마쳤습니다."}</h1>
+      <div class="dc-photo" data-slot="photo"></div>
+      <p class="sr-only" role="status" data-slot="photo-live"></p>
+      <dl class="dc-info" aria-label="배송 내용">
+        ${rows.map(([k, v]) => html`<div class="dc-info__row"><dt>${k}</dt><dd>${String(v || "").trim() || "-"}</dd></div>`)}
+      </dl>
+      ${until
+        ? html`<p class="dc-note">이 링크는 ${fmtLong(until)}까지 열립니다(발급 후 ${DELIVERY_LINK_DAYS}일). 사진을 간직하려면 사진을 길게 눌러 저장해 주세요.</p>`
+        : ""}
+      <section class="dc-help" aria-label="고객센터">
+        <p class="dc-help__t">궁금한 점은 고객센터로 문의해 주세요. 주문번호를 알려 주시면 빨리 확인합니다.</p>
+        ${callBlock()}
+      </section>
+    </main>
+  `;
+}
+
+/* ── 그리기 · 불러오기 ─────────────────────────────────── */
+let data = null; // 정상 화면의 지금 값(사진 다시 불러오기 · 크게 보기)
+let photoUrl = "";
+
+function focusTitle() {
+  const h = qs(root, ".dc-title");
+  if (h) h.focus({ preventScroll: false });
+}
+
+/** 사진 칸만 갈아 끼운다(이름-값 줄 · 아래 버튼의 초점 · 스크롤을 지킨다). `refocus` — 그 버튼으로 바뀐 경우에만 초점을 옮긴다. */
+function putPhoto(url, { refocus = false } = {}) {
+  const slot = qs(root, "[data-slot='photo']");
+  const live = qs(root, "[data-slot='photo-live']");
+  if (!slot) return;
+  photoUrl = url || "";
+  const fail = () => {
+    setHTML(slot, photoFailBox());
+    if (live && live.textContent !== "사진을 불러오지 못했습니다.") live.textContent = "사진을 불러오지 못했습니다.";
+    if (refocus) { const b = qs(slot, "[data-act='reload-photo']"); if (b) b.focus(); }
   };
+  if (!photoUrl) { fail(); return; }
+  setHTML(slot, photoButton(photoUrl));
+  const img = qs(slot, "img");
+  const shown = () => {
+    img.classList.add("is-on");
+    if (live && live.textContent) live.textContent = "";
+    if (refocus) { const b = qs(slot, "[data-act='zoom']"); if (b && !b.contains(document.activeElement)) b.focus(); }
+  };
+  img.addEventListener("load", shown, { once: true });
+  img.addEventListener("error", fail, { once: true });
+  if (img.complete && img.naturalWidth) shown();
+}
 
-  var params = new URLSearchParams(location.search);
+function show(view) { setHTML(root, view); }
 
-  function val(key) {
-    var v = params.get(key);
-    if (v != null) v = v.trim();
-    return v ? v : SAMPLE[key] || "";
-  }
-  function setText(id, text) {
-    var el = document.getElementById(id);
-    if (el) el.textContent = text;
-  }
-  function pad(n) {
-    n = String(n);
-    return n.length < 2 ? "0" + n : n;
-  }
+/** 같은 토큰으로 부른다. 0.3초가 넘으면 뼈대. `refocus` — '다시 시도' 로 화면이 바뀔 때만 새 화면 제목으로 초점. */
+async function load({ refocus = false } = {}) {
+  if (!token) { show(notFoundView()); if (refocus) focusTitle(); return; } // 토큰이 없으면 요청하지 않는다
+  const skel = setTimeout(() => show(loadingView()), SKELETON_AFTER);
+  let res = null;
+  try { res = await loadDelivery(token); } catch { res = null; }
+  clearTimeout(skel);
+  if (!res) { data = null; show(errorView()); }
+  else if (res.status === 200 && res.data) { data = res.data; show(okView(data)); putPhoto(data.photoUrl); }
+  else { data = null; show(notFoundView()); }
+  if (refocus) focusTitle();
+}
 
-  /* 헤드라인: 받는 분을 부른다. 이미 존칭/단체 접미사가 붙은 경우만 '께', 그 외(직위 포함)는 '님께'. */
-  function headlineFor(r) {
-    if (!r || r.length > 12) return "화환 배송을 완료했습니다";
-    var tail = /(님|귀하|유가족|일동|가족|드림|님들)$/.test(r)
-      ? "께 화환을 전달했습니다"
-      : "님께 화환을 전달했습니다";
-    return r + tail;
-  }
+/** '사진 다시 불러오기' — 서명 주소는 10분이면 만료되므로(명세 9.5) API 를 다시 불러 새 photoUrl 로 그린다. */
+async function reloadPhoto(btn) {
+  btn.disabled = true;
+  let res = null;
+  try { res = await loadDelivery(token); } catch { res = null; }
+  if (!res) { btn.disabled = false; btn.focus(); return; } // 통신 실패면 상자 그대로
+  if (res.status !== 200 || !res.data) { data = null; show(notFoundView()); focusTitle(); return; }
+  data = res.data;
+  putPhoto(data.photoUrl, { refocus: true });
+}
 
-  /* 표시용 일시 문자열 → "YYYY.MM.DD" (직인 날짜용). */
-  function compactDate(s) {
-    var d = s.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
-    return d ? d[1] + "." + pad(d[2]) + "." + pad(d[3]) : "";
-  }
+/* ── 이벤트(위임 — 다시 그려도 산다) ───────────────────── */
+on(root, "click", "[data-act='zoom']", () => {
+  if (!photoUrl) return;
+  /* 큰 사진 주소가 깨지면 열자마자 닫는다(closeOnError — 그때 눌린 Enter · Space 반복도 넘겨 버린다). */
+  openLightbox({ src: photoUrl, alt: "배송 현장 사진", closeOnError: true });
+});
+on(root, "click", "[data-act='retry']", (e, btn) => {
+  btn.disabled = true;
+  load({ refocus: true });
+});
+on(root, "click", "[data-act='reload-photo']", (e, btn) => { reloadPhoto(btn); });
+/* 누르면 그 버튼이 사라지는 두 버튼 — 꾹 누른 Enter 의 반복을 버린다(앱 공통 · e.repeat). */
+on(root, "keydown", "[data-act='retry'], [data-act='reload-photo']", (e) => {
+  if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault();
+});
 
-  /* http/https 만 허용 — javascript:, data: 등 차단. */
-  function safePhoto(raw) {
-    if (!raw) return null;
-    try {
-      var u = new URL(raw, location.href);
-      if (u.protocol === "http:" || u.protocol === "https:") return u.href;
-    } catch (e) {}
-    return null;
-  }
-
-  // ── 바인딩 ────────────────────────────────────────────────
-  var order = val("order");
-  var receiver = val("receiver");
-
-  setText("hero-headline", headlineFor(val("recipient")));
-  setText("order-no", "No." + order);
-  setText("foot-no", "No." + order);
-
-  setText("v-date", val("date"));
-  setText("v-place", val("place"));
-  setText("v-recipient", val("recipient"));
-  setText("v-sender", val("sender"));
-  setText("receiver-name", receiver);
-  setText("seal-date", compactDate(val("date")));
-
-  // 현장 배송 사진 (외부 URL 이 안전할 때만 교체)
-  var photo = safePhoto(params.get("photo"));
-  var img = document.getElementById("photo");
-  if (photo && img) img.src = photo;
-
-  /* 라이트박스를 **닫은** 키를 누른 채로 두면 — 그 키를 뗄(또는 새로 누를) 때까지 문서 전체에서 자동 반복을 버린다.
-     닫는 순간 초점이 확대 버튼으로 돌아가므로 다음 반복이 그 버튼을 다시 눌러 라이트박스가 다시 열렸다.
-     ⚠️ 이 블록과 아래 라이트박스의 `HELD`·`settled`·`down` 은 앱 `js/ui.js` 의 `swallowHeldRepeat`·`openLightbox`
-        (2026-10-19)를 **복제**한 것이다 — 이 페이지는 비모듈 IIFE 라 ui.js 를 가져올 수 없다. 한쪽 규칙을 고치면 다른 쪽도 고칠 것. */
-  var swallowing = {};
-  function swallowHeldRepeat(key) {
-    if (swallowing[key]) return;
-    swallowing[key] = true;
-    function onDown(e) {
-      if (e.key !== key) return;
-      if (!e.repeat) { off(); return; } /* 새로 누른 키 — 예전 그대로 동작한다 */
-      e.preventDefault(); /* keypress 가 안 생겨 버튼 click 이 일어나지 않는다 */
-      e.stopImmediatePropagation();
-    }
-    function onUp(e) { if (e.key === key) off(); }
-    function off() {
-      delete swallowing[key];
-      document.removeEventListener("keydown", onDown, true);
-      document.removeEventListener("keyup", onUp, true);
-      window.removeEventListener("blur", off);
-    }
-    document.addEventListener("keydown", onDown, true);
-    document.addEventListener("keyup", onUp, true);
-    window.addEventListener("blur", off); /* 창 밖에서 떼면 keyup 이 오지 않는다 */
-  }
-
-  // 사진 탭 → 라이트박스 (object-fit:contain) — 리본/근조 문구 확인용.
-  // 접근성 다이얼로그: role/aria-modal · 닫기 버튼 · 스크롤 잠금 · 포커스 트랩 · 복귀.
-  var zoom = document.getElementById("photo-zoom");
-  if (zoom && img) {
-    zoom.addEventListener("click", function () {
-      var box = document.createElement("div");
-      box.className = "lightbox";
-      box.setAttribute("role", "dialog");
-      box.setAttribute("aria-modal", "true");
-      box.setAttribute("aria-label", img.alt || "배송 사진");
-      box.tabIndex = -1;
-
-      var big = document.createElement("img");
-      big.src = img.currentSrc || img.src;
-      big.alt = img.alt;
-
-      var closeBtn = document.createElement("button");
-      closeBtn.type = "button";
-      closeBtn.className = "lightbox__close";
-      closeBtn.setAttribute("aria-label", "닫기");
-      closeBtn.innerHTML =
-        '<svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
-
-      box.appendChild(big);
-      box.appendChild(closeBtn);
-
-      var prevOverflow = document.body.style.overflow;
-      var closed = false;
-      /* ── 창을 연 키·닫은 키의 자동 반복 버리기(앱 ui.js openLightbox 와 같은 규칙 — 위 swallowHeldRepeat 주석) ──
-         확대 버튼에서 Enter 를 누른 채로 두면 반복 keydown 이 라이트박스의 유일한 초점인 닫기 버튼을 눌러 열리자마자 닫히고,
-         초점이 돌아간 확대 버튼을 다음 반복이 다시 눌러 열렸다 닫혔다 했다(2026-10-19 실측: 꾹 1 닫힘 · 2 열림 · 3 닫힘 ·
-         8 열림(5번 열림)). 닫기 버튼을 꾹 누르면 반대로 닫혔다 다시 열렸다. 연 뒤 그 키를 **새로 누르거나 뗄 때까지**
-         라이트박스 안 반복 Enter·Space 를 버리고(`settled` — 키마다), 닫는 순간 눌린 채인 키(`down`)는 `swallowHeldRepeat` 에
-         넘겨 돌아간 확대 버튼이 다시 눌리지 않게 한다. */
-      var HELD = ["Enter", " "];
-      var settled = {};
-      var down = {};
-      function onKeyUp(e) {
-        if (HELD.indexOf(e.key) >= 0) { settled[e.key] = true; delete down[e.key]; }
-      }
-      function close() {
-        if (closed) return; /* 사진 오류(error)가 닫힌 뒤에 와도 두 번 닫지 않는다 */
-        closed = true;
-        document.removeEventListener("keydown", onKey, true);
-        document.removeEventListener("keyup", onKeyUp, true);
-        Object.keys(down).forEach(swallowHeldRepeat);
-        document.body.style.overflow = prevOverflow;
-        box.remove();
-        zoom.focus();
-      }
-      function onKey(e) {
-        if (HELD.indexOf(e.key) >= 0) {
-          down[e.key] = true;
-          if (!settled[e.key]) {
-            if (!e.repeat) settled[e.key] = true; /* 연 뒤 새로 누른 키 — 예전 그대로(닫기) */
-            else if (box.contains(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
-          }
-        }
-        if (e.key === "Escape") close();
-        else if (e.key === "Tab") {
-          e.preventDefault(); // only the close button is focusable → trap
-          closeBtn.focus();
-        }
-      }
-      box.addEventListener("click", close); // backdrop / image / close button
-      /* 사진 주소가 깨지면 열자마자 닫는다(broken photo URL → dismissible). 이 닫힘은 여는 키의 첫 자동 반복(보통 0.5초 뒤)보다
-         먼저 와서 `down` 이 비어 있다 — 그대로 두면 Enter 를 꾹 누르는 동안 반복마다 다시 열고 닫았다(2026-10-19 실측: 꾹 8 = 9번 열림).
-         그래서 이 경로만 두 키의 반복을 넘겨 버린다. 누르고 있지 않았다면 다음 키 입력(새로 누름·뗌)에 스스로 풀려 아무 일도 없다.
-         (ui.js openLightbox 에는 이런 '저절로 닫힘' 경로가 없어 이 줄은 복제가 아니라 이 페이지 몫이다.) */
-      big.addEventListener("error", function () {
-        HELD.forEach(function (k) { down[k] = true; });
-        close();
-      });
-      document.addEventListener("keydown", onKey, true);
-      document.addEventListener("keyup", onKeyUp, true);
-
-      document.body.style.overflow = "hidden";
-      document.body.appendChild(box);
-      closeBtn.focus();
-    });
-  }
-
-  // 문서 제목에 수령인 반영 (문자 목록에서 식별 용이)
-  if (receiver) document.title = "배송완료 리포트 · " + receiver + " | 올해의경조사";
-})();
+load();

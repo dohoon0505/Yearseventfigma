@@ -26,6 +26,11 @@ const EARLY = INVOICE_DAYS.filter((d) => deadlineDayOf(d) === 10);
 const LATE = INVOICE_DAYS.filter((d) => deadlineDayOf(d) !== 10);
 const span = (days) => `${days[0]}~${days[days.length - 1]}일`;
 const hm = (h) => `${String(h).padStart(2, "0")}:00`;
+/* 글자 수 'n/max' — maxlength 와 같은 단위(value.length). 한글 조합 중에는 브라우저가 잠깐 한 글자를 더 보였다가
+   조합이 끝날 때 자르므로 max 를 넘겨 말하지 않는다. */
+const cntText = (v, max) => `${Math.min(String(v).length, max)}/${max}`;
+/* 3단계 '계정 구분' 의 최대 글자 수 — 명세 5.2 department varchar(40). */
+const DEPT_MAX = 40;
 /* '신규 가입 기업 경조사 상품 1회 무료 제공' 줄은 지웠다 — 가입 혜택 자체를 없앴다(T9 · V2 · 2026-11-11). 되살리지 말 것. */
 const BENEFITS = [
   "실시간 주문·배송 현황 통합 관리",
@@ -50,8 +55,11 @@ export function mount(root, { nav }) {
     errors: {},
     form: {
       userId: "", password: "", passwordConfirm: "",
-      managerName: "", department: "", contact: "",
-      bizNumber: "", companyName: "", ceoName: "", address: "", email: "",
+      /* 2단계 '부서·직위' 는 담당자(Contact)의 직위 칸에만 간다(managerRole · 명세 3.1 · 4.2 M56). 거래처 레코드의 department 는
+         3단계 '계정 구분'(같은 사업자번호의 계정을 가르는 이름 · 선택 · 최대 40자)이다 — 예전엔 2단계 직위가 department 로 새어
+         '송무팀 과장' 이 계정 구분처럼 보였다(시안 A-06 · 2026-12-03). */
+      managerName: "", managerRole: "", contact: "",
+      bizNumber: "", companyName: "", department: "", ceoName: "", address: "", email: "",
       /* 사업자등록증 — 관리자가 승인 전에 확인할 증빙. 이미지는 축소해 보관하고
          PDF 는 파일명만 남긴다(실서비스에서는 서버 업로드 후 URL 만 저장). */
       bizLicense: null,
@@ -70,13 +78,41 @@ export function mount(root, { nav }) {
   let termsDlg = null;
 
   // ── field factory ──────────────────────────────────────
-  function field({ label, name, type = "text", placeholder, hint, eye }) {
+  /* 선택 인자 셋(시안 A-06 · 2026-12-03 — 안 넘기면 예전 출력과 한 글자도 다르지 않다):
+     req = 라벨 뒤 필수 별표(기존 .rf__req) · opt = 라벨 안 '선택' 꼬리표(이름이 '계정 구분 선택' 으로 읽힌다) ·
+     max = maxlength + 라벨 줄 오른쪽 글자 수 'n/max'(aria-hidden · live 아님) + 도움말과 숨긴 '최대 n자' 를 aria-describedby 로 잇는다.
+     max 칸은 선택 칸이라 오류 갈래가 없다(40자는 입력에서 막힌다). */
+  function field({ label, name, type = "text", placeholder, hint, eye, req, opt, max }) {
     const err = state.errors[name];
     const val = state.form[name];
     const inputType = eye ? (state[eye] ? "text" : "password") : type;
+    if (max) {
+      return html`
+        <div class="rf rf--cnt" data-field="${name}">
+          <div class="rf__head">
+            <label class="rf__label" for="rf-${name}">${label}${opt ? html` <span class="rf__opt">선택</span>` : ""}${req ? html`<span class="rf__req">*</span>` : ""}</label>
+            <span class="rf__cnt" data-cnt="${name}" aria-hidden="true">${cntText(val, max)}</span>
+          </div>
+          <div class="rf__wrap">
+            <input
+              class="rf__input"
+              id="rf-${name}"
+              name="${name}"
+              type="${type}"
+              placeholder="${placeholder}"
+              value="${val}"
+              maxlength="${max}"
+              aria-describedby="rf-${name}-hint rf-${name}-max"
+            />
+          </div>
+          <p class="rf__hint" id="rf-${name}-hint">${hint}</p>
+          <span class="sr-only" id="rf-${name}-max">최대 ${max}자</span>
+        </div>
+      `;
+    }
     return html`
       <div class="rf" data-field="${name}">
-        <label class="rf__label" for="rf-${name}">${label}</label>
+        <label class="rf__label" for="rf-${name}">${label}${req ? html`<span class="rf__req">*</span>` : ""}</label>
         <div class="rf__wrap">
           <input
             class="rf__input ${err ? "is-error" : ""} ${eye ? "has-suffix" : ""}"
@@ -152,7 +188,7 @@ export function mount(root, { nav }) {
     if (state.step === 2) {
       return html`
         ${field({ label: "경조사 담당자명", name: "managerName", placeholder: "담당자 성명을 입력해주세요" })}
-        ${field({ label: "부서·직위", name: "department", placeholder: "예) 총무팀 / 인사부 대리 / 영업본부 팀장" })}
+        ${field({ label: "부서·직위", name: "managerRole", placeholder: "예) 총무팀 / 인사부 대리 / 영업본부 팀장" })}
         ${field({ label: "담당자 연락처", name: "contact", placeholder: "010-0000-0000" })}
         <div class="rf-note">
           ${icon("info", { size: 13 })}
@@ -160,15 +196,22 @@ export function mount(root, { nav }) {
         </div>
       `;
     }
-    // step 3
+    /* step 3 — 칸 차례는 시안 A-06(2026-12-03): 사업자번호 | 회사명 → 계정 구분(전폭 · 선택) → 대표자명 | 계산서 수신 이메일 →
+       사업장 소재지 → 사업자등록증. 필수 다섯 칸에 별표. 다른 칸의 자리표시 · 첨부 칸 모양은 지금 틀 그대로(시안이 다시 그린 셸).
+       ⚠️ 사업자번호가 다른 계정과 겹쳐도 반응하지 않는다(오류 · 필수 전환 · 안내 없음 — 2차 결정 N17 ⓖ · 로그인 전 화면이
+       기존 고객 여부를 드러내지 않게). 이 화면에서 sharedBizKeys 를 부르지 말 것 — 계정 구분이 비면 직원이 승인할 때 채운다. */
     return html`
       <div class="rf-grid2">
-        ${field({ label: "사업자번호", name: "bizNumber", placeholder: "000-00-00000" })}
-        ${field({ label: "회사명", name: "companyName", placeholder: "법인명을 입력해주세요" })}
+        ${field({ label: "사업자번호", name: "bizNumber", placeholder: "000-00-00000", req: true })}
+        ${field({ label: "회사명", name: "companyName", placeholder: "법인명을 입력해주세요", req: true })}
       </div>
-      ${field({ label: "대표자명", name: "ceoName", placeholder: "대표자 성명을 입력해주세요" })}
-      ${field({ label: "사업장 소재지", name: "address", placeholder: "사업자등록증 상의 주소를 입력해주세요" })}
-      ${field({ label: "계산서 수신 이메일", name: "email", type: "email", placeholder: "계산서를 수신할 이메일 주소" })}
+      ${field({ label: "계정 구분", name: "department", placeholder: "예) 총무팀 · 정민수 변호사", opt: true, max: DEPT_MAX,
+        hint: "같은 회사에서 부서별로 따로 가입할 때 구분하는 이름입니다. 해당 없으면 비워 두세요." })}
+      <div class="rf-grid2 rf-grid2--stack">
+        ${field({ label: "대표자명", name: "ceoName", placeholder: "대표자 성명을 입력해주세요", req: true })}
+        ${field({ label: "계산서 수신 이메일", name: "email", type: "email", placeholder: "계산서를 수신할 이메일 주소", req: true })}
+      </div>
+      ${field({ label: "사업장 소재지", name: "address", placeholder: "사업자등록증 상의 주소를 입력해주세요", req: true })}
       <div class="rf" data-field="bizLicense">
         <label class="rf__label">사업자등록증<span class="rf__req">*</span></label>
         <input type="file" accept="image/*,application/pdf" data-license-input hidden />
@@ -379,7 +422,8 @@ export function mount(root, { nav }) {
       html`
         <div class="auth__title">
           <h1>제휴기업 회원가입</h1>
-          <p>모든 항목을 정확하게 입력해주세요</p>
+          ${/* 3단계만 선택 칸(계정 구분)이 있어 '모든 항목' 과 모순된다 — 그 단계에서만 시안 A-06 글로(1 · 2 · 4단계는 모든 칸이 필수라 그대로) */ ""}
+          <p>${state.step === 3 ? "별표(*) 항목은 꼭 입력해 주세요. ‘선택’ 항목은 비워 두어도 됩니다." : "모든 항목을 정확하게 입력해주세요"}</p>
         </div>
         <div class="rstep-bar">${stepIndicator()}</div>
         <form class="login-card" data-form="step" novalidate>
@@ -430,7 +474,7 @@ export function mount(root, { nav }) {
 
   function goNext() {
     if (state.step === 1 && check({ userId: "아이디를 입력해주세요", password: "비밀번호를 입력해주세요", passwordConfirm: "비밀번호를 확인해주세요" })) state.step = 2;
-    else if (state.step === 2 && check({ managerName: "담당자명을 입력해주세요", department: "부서·직위를 입력해주세요", contact: "연락처를 입력해주세요" })) state.step = 3;
+    else if (state.step === 2 && check({ managerName: "담당자명을 입력해주세요", managerRole: "부서·직위를 입력해주세요", contact: "연락처를 입력해주세요" })) state.step = 3;
     else if (state.step === 3) {
       const ok = check({ bizNumber: "사업자번호를 입력해주세요", companyName: "회사명을 입력해주세요", ceoName: "대표자명을 입력해주세요", address: "소재지를 입력해주세요", email: "이메일을 입력해주세요" });
       /* 사업자등록증은 승인 심사의 근거다 — 없으면 관리자가 무엇을 보고 승인할지가 없다. */
@@ -465,6 +509,7 @@ export function mount(root, { nav }) {
       companyName: f.companyName, bizNumber: f.bizNumber, ceoName: f.ceoName,
       /* 담당자 저장공간 줄(아래 setContactsOf)과 같은 모양으로 앞뒤 공백을 덜어 남긴다 — 예전엔 레코드에만 ' 검토자 '·'010-0000-0199 ' 가
          그대로 남아(실측) 정산 명세서·주문 화면의 거래처 대표 연락처(managerName·contact)가 담당자 줄과 글자가 달랐다. */
+      /* department = 3단계 '계정 구분'(빈 값이면 "") — 2단계 직위는 아래 담당자 줄의 role 에만 간다(M56 · 시안 A-06). */
       managerName: f.managerName.trim(), department: f.department.trim(), contact: f.contact.trim(),
       email: f.email, address: f.address, status: "승인대기", joinDate, invoiceDay: f.invoiceDay, clientNote: "",
       bizLicense: f.bizLicense,
@@ -478,7 +523,7 @@ export function mount(root, { nav }) {
        ⚠️ 담당자는 거래처별이다 — 로그인 거래처가 아니라 **방금 만든 거래처(id)** 버킷에 넣는다.
        버킷의 첫 담당자라 setContactsOf 의 불변식이 자동으로 정산담당으로 지정한다. */
     store.setContactsOf(id, [{
-      id: newContactId(), name: f.managerName.trim(), role: f.department.trim(), phone: f.contact.trim(),
+      id: newContactId(), name: f.managerName.trim(), role: f.managerRole.trim(), phone: f.contact.trim(),
       message: MSG_RECEIVE, isBilling: true,
     }]);
   }
@@ -556,6 +601,12 @@ export function mount(root, { nav }) {
         const msg = qs(wrap, ".rf__msg--error");
         if (msg) msg.remove();
       }
+    }
+
+    /* 3단계 계정 구분 — 글자 수만 고친다(단계를 다시 그리지 않는다 · 커서 · 한글 조합 보호) */
+    if (name === "department" && state.step === 3) {
+      const cnt = qs(root, "[data-cnt='department']");
+      if (cnt) cnt.textContent = cntText(input.value, DEPT_MAX);
     }
 
     // live strength + match updates (step 1)
