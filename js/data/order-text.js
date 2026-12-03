@@ -384,8 +384,10 @@ function splitRibbon(v, take, notes) {
  * 파싱 결과를 등록 모달 드래프트에 옮긴다 — **호출부가 규칙을 복제하지 않게** 여기 둔다.
  * ⚠️ 읽은 것만 덮는다. 빈 값으로 기존 입력을 지우면 "자동작성을 눌렀더니 적어 둔 게
  *    사라졌다" 가 된다.
- * ⚠️ 시각을 못 읽었으면 09:00 을 넣되 **요청사항에 그 사실이 남아 있다**(parseOrderText 가
- *    넣는다). 담당자가 '거래처가 9시를 지정했다' 고 읽으면 안 된다.
+ * ⚠️ 시각을 못 읽었으면 **날짜만** 넣는다('YYYY-MM-DD' · T 없음 — 2026-12-03 시안 O-3 · M33 '추측 금지').
+ *    예전엔 09:00 을 넣어 담당자가 '거래처가 9시를 지정했다' 고 읽을 수 있었다. 날짜만 값은 등록 창에서
+ *    '시각 미입력' 으로 보이고 필수 '배송 시각' 이 남는다. 그 사실(원문)은 요청사항에 남아 있다(parseOrderText 가 넣는다).
+ *    이미 **같은 날짜의 시각**이 있으면 그 시각을 지우지 않는다(위 '읽은 것만 덮는다' 와 같은 생각) — 다른 날이면 날짜만.
  */
 export function applyOrderText(draft, r) {
   if (!draft || !r) return [];
@@ -397,7 +399,10 @@ export function applyOrderText(draft, r) {
   set("ribbonSender", r.ribbonSender);
   set("product", r.product);
   if (r.amount) draft.amount = r.amount;
-  if (r.date) draft.deliverAt = `${r.date}T${r.time || "09:00"}`;
+  if (r.date) {
+    const [d0, t0] = String(draft.deliverAt || "").split("T");
+    draft.deliverAt = r.time ? `${r.date}T${r.time}` : (d0 === r.date && t0 ? draft.deliverAt : r.date);
+  }
   if (r.note) draft.request = draft.request ? `${draft.request}\n${r.note}` : r.note;
   return r.got;
 }

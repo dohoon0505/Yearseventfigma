@@ -4,7 +4,7 @@
    데이터는 store(ALL_PRODUCTS·contacts·profiles) 연동. 드롭다운/데이트피커는 ui.js 공용 헬퍼.
    페이지 규약: mount(root, { nav }) → cleanup. dom.js html``/on() 사용.
    ============================================================ */
-import { html, raw, setHTML, on, qs, qsa } from "../dom.js";
+import { html, raw, setHTML, on, qs, qsa, escapeHtml } from "../dom.js";
 import { store, ALL_PRODUCTS, productKey, receivingContacts } from "../store.js";
 import { currentClient } from "../util/client.js";
 import { pageTitle, makeDropdown, makeDatepicker } from "../ui.js";
@@ -13,19 +13,24 @@ import { openRowPicker } from "../util/order-dialogs.js";
 import { evaluateAddress, matchesProduct, regionSentences } from "../data/intake-rules.js";
 import { portalProductsOf } from "../data/portal-products.js";
 import { ensurePostcode, openPostcode } from "../util/postcode.js";
-import { BIZ, hourOptions, minOptions } from "../util/date.js";
-import { fmtPhone, phoneOk } from "../util/phone.js";
+import { BIZ, hourOptions, minOptions, IMM_HOURS, IMM_NEXT, immPhase, immBizSlot as immBizSlotAt } from "../util/date.js";
+import { fmtPhone } from "../util/phone.js";
 import { RIBBON_GROUPS } from "../data/ribbon-phrases.js";
-import { parseOrderUrl, AUTOFILL_HINT } from "../data/order-autofill.js";
+import { parseOrderUrl, AUTOFILL_HINT, LINK_AUTOFILL_ON } from "../data/order-autofill.js";
 import { CS_PHONE, CS_KAKAO_NAME, CS_KAKAO_URL } from "../data/contact.js";
 import { icon } from "../icons.js";
 import { b2bUpsert, b2bNewId, b2bNextOrderNo } from "../data/b2b-mock.js";
 import { intakeBlockOf } from "../util/settlement.js";
 import { histEntry } from "../data/order-history.js";
+import { rosterStates, rosterNote, rosterUnsendable, rosterSending, notifyCountText, ZERO_NOTIFY, unsentWhy, BAD_PHONE_TEXT } from "../data/notify-roster.js";
+import { putIfChanged } from "../util/region-alert-ui.js";
 
 /* 숫자 → 금액 문자열("70,000원"). (예전 짝 `parseWon` — 숫자 외 글자를 **지워** 읽던 모양 — 은 쓰는 곳이 없어 지웠다.
    금액을 읽어야 하면 지우지 않고 거부하는 util/order-fields.js 의 parseWon·readWonInput 을 쓸 것.) */
 const won = (n) => Number(n).toLocaleString("ko-KR") + "원";
+/* 주문 담당자 표기 '이름 · 직위' — 직위(부서)는 담당자 등록 창에서 비워 둘 수 있어 빈 조각은 뺀다(예전엔 '이름 · ' 로 끝났다).
+   드롭다운 트리거 글 · 펼친 줄 · 접수 확인 창 '주문 담당자' 줄이 같이 쓴다. */
+const mgrLabel = (c) => [c.name, c.role].filter(Boolean).join(" · ");
 
 /* 적용 단가 — 카탈로그 정가(`p.price`)가 아니라 **이 거래처의 계약 단가**를 쓴다.
    예전엔 이 화면만 정가를 써서, 같은 거래처가 '상품 규격 안내'에서는 계약가를
@@ -45,12 +50,14 @@ const NT_MAX = 5;
 
 /* ── 경조사 정의 (배너 · 카테고리 · 링크 안내문구) ───────────── */
 /* Y 카탈로그의 3단화환은 목(축)·근조 겸용이라 두 경조사가 같은 카테고리를 공유한다. */
+/* 카드 보조 문구는 두 벌 — `sub` 는 링크 자동작성을 감춘 동안(시안 O-9), `subLink` 는 켰을 때(`LINK_AUTOFILL_ON`). */
 const OCC = {
-  obit: { label: "근조 · 부고", cat: "경조화환",
+  obit: { label: "근조 · 부고", cat: "경조화환", sub: "장례식장 · 추모", subLink: "부고장 간편접수 지원",
     urlTitle: "부고장 링크가 있다면 붙여넣어주세요!", urlPh: "https:// 부고장 링크 붙여넣기" },
-  wed:  { label: "축하 · 행사", cat: "경조화환",
+  wed:  { label: "축하 · 행사", cat: "경조화환", sub: "결혼 · 개업 · 승진", subLink: "청첩장 · 초대장 간편접수 지원",
     urlTitle: "청첩장 또는 초대장 링크가 있다면 붙여넣어주세요!", urlPh: "https:// 청첩장 · 초대장 링크 붙여넣기" },
 };
+const occSub = (occ) => (LINK_AUTOFILL_ON ? OCC[occ].subLink : OCC[occ].sub);
 /* 해당 경조사 3단화환 (기존 카탈로그 재사용 — 기본/고급/특대). 정의는 data/portal-products.js 한 곳(지역 규칙 경고도 같은 정의를 쓴다). */
 const occProducts = (occ) => portalProductsOf(ALL_PRODUCTS, OCC[occ].cat);
 
@@ -61,31 +68,20 @@ const pad2 = (n) => String(n).padStart(2, "0");
    beforeOpen 00:00~09:00 · biz 09:00~18:30 · afterClose 18:30~24:00
    즉시배송 버튼은 biz/beforeOpen 에는 '즉시배송', afterClose 에는 '익일 빠른배송'으로 전환.
    ※ 야간배송을 없애면서 18:30~20:00(evening)과 20:00~(night)을 나눌 이유가 사라졌다 —
-     둘 다 '오늘은 마감, 내일 배송'으로 동일하게 처리된다. */
-const timePhase = (d) => {
-  const t = d.getHours() * 60 + d.getMinutes();
-  if (t < BIZ.openH * 60) return "beforeOpen";
-  if (t <= BIZ.closeH * 60 + BIZ.closeM) return "biz";
-  return "afterClose";
-};
+     둘 다 '오늘은 마감, 내일 배송'으로 동일하게 처리된다.
+   판정은 util/date.js immPhase 한 곳이다(2026-12-03 시안 O-3 — 관리자 등록 창의 즉시배송 버튼과 같은 규칙). */
+const timePhase = immPhase;
 const DOW = ["일", "월", "화", "수", "목", "금", "토"];
 const fmtYMD = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 /* 즉시배송 목표 — 영업시간 접수는 접수 + IMM_HOURS 시간, 영업 전·뒤 접수는 (오늘 · 다음 날) IMM_NEXT.
-   피커 자동입력(applyImmSlot) · 안내문(renderDelivNote) · 확인 줄(dateLabel)이 같은 값을 쓴다 — 문장에 숫자를 손으로 적지 말 것. */
-const IMM_HOURS = 4;
-const IMM_NEXT = { h: 12, m: 30 };
+   피커 자동입력(applyImmSlot) · 안내문(renderDelivNote) · 확인 줄(dateLabel)이 같은 값을 쓴다 — 문장에 숫자를 손으로 적지 말 것.
+   IMM_HOURS · IMM_NEXT 는 util/date.js 에서 온다(2026-12-03 시안 O-3 — 관리자 등록 창과 한 벌). */
 const hhmm = (h, m) => `${pad2(h)}:${pad2(m)}`;
 /* 시각 → 안내 낱말('낮 12시 30분' · '오전 11시' · '오후 1시 30분'). */
 const koClock = (h, m) => `${h < 12 ? "오전" : h === 12 ? "낮" : "오후"} ${h > 12 ? h - 12 : h}시${m ? ` ${m}분` : ""}`;
 /* 영업시간(biz) 즉시배송 예상 슬롯: 접수시각 + 4시간(분 30분 단위 반올림), 마감(18:30) 초과 시 마감으로 클램프.
-   드롭다운·안내문구·확인화면이 모두 이 값을 공유한다. */
-const immBizSlot = () => {
-  const d = new Date(Date.now() + IMM_HOURS * 36e5);
-  d.setMinutes(Math.round(d.getMinutes() / 30) * 30, 0, 0); // 60분이면 자동으로 다음 시로 넘어감
-  const closeT = BIZ.closeH * 60 + BIZ.closeM;
-  if (d.getHours() * 60 + d.getMinutes() > closeT) { d.setHours(BIZ.closeH); d.setMinutes(BIZ.closeM); }
-  return d;
-};
+   드롭다운·안내문구·확인화면이 모두 이 값을 공유한다. 계산은 util/date.js immBizSlot(지금 시각을 인자로). */
+const immBizSlot = () => immBizSlotAt(new Date());
 
 const DONE_SVG = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 /* 추가 수신자 행 삭제 (icons.js trash2 와 동일 형태) */
@@ -113,21 +109,21 @@ function markup() {
         <!-- STEP 1 · 경조사 및 상품 -->
         <section class="panel on" data-panel="1">
           <h2 class="q">어떤 경조사가 있으신가요?</h2>
-          <p class="q-sub">경조사를 선택하면 알맞은 주문 방법을 안내해 드립니다.</p>
+          ${LINK_AUTOFILL_ON ? html`<p class="q-sub">경조사를 선택하면 알맞은 주문 방법을 안내해 드립니다.</p>` : ""}
           <div class="sec-gap" style="margin-top:24px;">
             <div class="sec-label" style="justify-content:space-between;">경조사 구분 <small>상황에 따른 상품선택</small></div>
             <div class="occ-stack">
               <button class="intake-card intake-obit" data-occ="obit">
-                <span class="lbl"><b>근조 · 부고</b><span>부고장 간편접수 지원</span></span>
+                <span class="lbl"><b>근조 · 부고</b><span>${occSub("obit")}</span></span>
                 <span class="occ-right"><span class="ck">✓</span><span class="arrow">›</span></span>
               </button>
               <button class="intake-card intake-wedding" data-occ="wed">
-                <span class="lbl"><b>축하 · 행사</b><span>청첩장 · 초대장 간편접수 지원</span></span>
+                <span class="lbl"><b>축하 · 행사</b><span>${occSub("wed")}</span></span>
                 <span class="occ-right"><span class="ck">✓</span><span class="arrow">›</span></span>
               </button>
             </div>
           </div>
-          <div class="reveal" data-reveal="url">
+          ${LINK_AUTOFILL_ON ? html`<div class="reveal" data-reveal="url">
             <div class="urlbox">
               <div class="ub-title"><span data-ub-title>부고장 링크가 있다면 붙여넣어주세요!</span> <span class="obadge">간편</span></div>
               <p class="ub-desc">링크 하나로 배송지 정보까지 자동으로 입력됩니다.</p>
@@ -138,7 +134,7 @@ function markup() {
               <div class="url-msg" data-url-msg></div>
               <button class="direct-btn" data-direct-btn>링크 없이 직접 작성하기 →</button>
             </div>
-          </div>
+          </div>` : ""}
           <div class="reveal" data-reveal="prod">
             <div class="sec-gap" style="margin-top:32px;">
               <div class="sec-label">상품 선택 <small data-prod-hint></small></div>
@@ -156,7 +152,7 @@ function markup() {
           <p class="q-sub">화환을 받으실 장소와 시간을 알려주세요.</p>
           <div class="sec-gap">
             <div class="ofield">
-              <label>배송지 주소 <span class="auto-chip" data-auto-chip>링크에서 자동입력</span></label>
+              <label>배송지 주소${LINK_AUTOFILL_ON ? html` <span class="auto-chip" data-auto-chip>링크에서 자동입력</span>` : ""}</label>
               <div class="addr-row">
                 <input type="text" data-f-addr placeholder="장례식장 · 예식장 주소를 입력해 주세요" />
                 <button type="button" class="addr-find" data-addr-find hidden>주소검색</button>
@@ -269,18 +265,24 @@ function markup() {
                  누구에게 실제로 가는지 번호까지 보여야 오발송을 주문 전에 잡을 수 있다.
                  행 슬롯은 renderNotifyList()가 채운다(클릭 경로에서만 재렌더 — 입력 포커스 보호).
                  동적 행은 data-nte-* 접두사: 고정 행의 [data-nt] 핸들러와 겹치지 않게. -->
-            <div class="nt-extra">
+            <!-- 시안 O-07(2026-12-03): 줄마다 상태 꼬리표 · 같은 번호 한 번만 · 0명이면 접수 막힘. 판정은 data/notify-roster.js
+                 (관리자 B2B 등록 명단과 같은 식). 0명 이유는 두 곳 — 명단 아래 role=alert 하나(늘 있는 칸 · 안쪽만 넣고 뺀다)와
+                 버튼 위 같은 글(live 아님 · 버튼의 aria-describedby). -->
+            <div class="nt-extra" data-nt-box>
               <div class="nt-head">
                 <div class="ol">배송완료 알림<small>배송이 끝나면 문자로 알려 드립니다</small></div>
-                <span class="nt-count" data-nt-count></span>
+                <span class="nt-count" data-nt-count aria-live="polite"></span>
               </div>
               <div class="nt-rows" data-nt-rows></div>
               <button type="button" class="nt-add" data-nte-add>
                 <span class="nt-add__plus">+</span> 수신자 추가 <b data-nte-cnt>(0/${NT_MAX})</b>
               </button>
               <p class="nt-max" data-nte-max hidden>추가 수신자는 최대 ${NT_MAX}명까지 등록할 수 있습니다.</p>
+              <p class="nt-note" data-nte-note hidden>이름과 번호가 모두 빈 줄은 저장하지 않습니다.</p>
+              <p class="nt-why" data-nt-zero role="alert"></p>
             </div>
           </div>
+          <p class="nt-why nt-why--cta" id="ord-submit-why" data-submit-why></p>
           <div class="cta-row">
             <button class="btn-back" data-goto="3">이전</button>
             <button class="btn-next" data-submit>주문 접수하기</button>
@@ -402,14 +404,18 @@ export function mount(root, { nav }) {
     }
     $$("[data-occ]").forEach((b) => b.classList.toggle("sel", b.dataset.occ === occ));
     $("[data-prod-hint]").textContent = OCC[occ].label + " 상품";
-    $("[data-ub-title]").textContent = OCC[occ].urlTitle;
-    $("[data-url-input]").placeholder = OCC[occ].urlPh;
+    /* 링크 상자는 `LINK_AUTOFILL_ON` 일 때만 있다(시안 O-9) — 꺼져 있으면 그리지 않았으니 건드리지 않는다. */
+    const ubTitle = $("[data-ub-title]");
+    if (ubTitle) ubTitle.textContent = OCC[occ].urlTitle;
+    const urlIn = $("[data-url-input]");
+    if (urlIn) urlIn.placeholder = OCC[occ].urlPh;
     /* 청첩(wed) 전용: 받는분 성함 우측 측근(신랑측/신부측) 선택 노출 */
     const isWed = occ === "wed";
     $("[data-dd-side]").toggleAttribute("hidden", !isWed);
     $("[data-side-req]").toggleAttribute("hidden", !isWed);
     renderProducts(); refreshCtas();
-    reveal("url");
+    /* 링크를 감춘 동안에는 경조사를 고르면 곧바로 상품 목록이 선다('링크 없이 직접 작성하기' 를 거치지 않는다). */
+    reveal(LINK_AUTOFILL_ON ? "url" : "prod");
   }
   function renderProducts() {
     if (!state.occ) return;
@@ -501,7 +507,15 @@ export function mount(root, { nav }) {
     options: () => store.contactsOf().map((c) => c.id),
     get: () => (managerOf() || {}).id || "",
     set: (v) => { state.manager = v; },
-    label: (v) => { const c = store.contactsOf().find((x) => x.id === v); return c ? `${c.name} · ${c.role}` : "담당자 없음"; },
+    label: (v) => { const c = store.contactsOf().find((x) => x.id === v); return c ? mgrLabel(c) : "담당자 없음"; },
+    /* 펼친 목록 — 알림 수신을 꺼 둔 담당자 줄 오른쪽에 '알림 수신 꺼짐'(시안 O07-drop). 후보는 그대로 담당자 전원이다(주문 접수 ·
+       취소 안내(T1 · T11)는 수신 설정과 관계없다 · M15). 이스케이프한 HTML 문자열(공용 makeDropdown 약속). */
+    optHtml: (v) => {
+      const c = store.contactsOf().find((x) => x.id === v);
+      const lbl = escapeHtml(c ? mgrLabel(c) : "담당자 없음");
+      const off = c && !receivingContacts([c]).length;
+      return `<span class="dd-opt__l">${lbl}</span>${off ? ` <span class="dd-opt__r">알림 수신 꺼짐</span>` : ""}`;
+    },
   });
   /* 측근(신랑측/신부측) — 청첩 전용 필수선택(빈 값이면 "측근 선택" placeholder) */
   const SIDES = ["신랑측", "신부측"];
@@ -695,6 +709,10 @@ export function mount(root, { nav }) {
        고르게 하므로 평소엔 걸리지 않는다 — 날짜 제한이 바뀌어도 이 문이 지킨다. */
     const blk = intakeBlockOf(currentClient(), deliverAtOf(), new Date());
     if (blk) { go(2); showToast(blk.reason); return; }
+    /* 배송완료 알림을 받을 번호가 0명이면 창을 열지 않는다(시안 O-07 · M03 · 서버 422 ORDER_NO_NOTIFY_RECIPIENT). 버튼이 잠겨 평소엔
+       여기 오지 않는다 — 다른 길로 와도 막고 명단으로 데려간다. 그래서 확인 창의 체크 이유와 순서가 겹치지 않는다. */
+    if (!portalRoster().count) { focusRoster(); return; }
+    const mgr = managerOf();
     /* 접수하면 포털에서 직접 고칠 수 없다 — 그래서 확인 창이 접수 내용을 **다시 보여 준다**(2026-09-26, 공용 다이얼로그로 옮기며 —
        예전엔 상품·금액 한 줄만 보여 줘 마지막 확인이 이름뿐이었다). 캡션은 K-02 에서 '접수한 뒤에는 포털에서 직접 고칠 수 없어요' 로
        바꿨다 — 오른쪽 '출발하기 전에 알려 주면 고칠 수 있음' 과 부딪히지 않게(예전 '리본 문구·보내는분을 고칠 수 없어요'). */
@@ -717,6 +735,9 @@ export function mount(root, { nav }) {
             ${dlgRow({ k: "받는분", v: val(state.toName) })}
             ${dlgRow({ k: "리본 문구", top: true, v: val(state.ribbon) })}
             ${dlgRow({ k: "보내는분", top: true, v: val(state.sender) })}
+            ${/* 시안 K-02 합본 프레임이 그리고 O-7 때로 미룬 두 줄(2026-12-03 이식) — 접수 전 마지막으로 누가 주문 담당자이고 몇 명이 알림을 받는지 */ ""}
+            ${dlgRow({ k: "주문 담당자", v: val(mgr ? mgrLabel(mgr) : "") })}
+            ${dlgRow({ k: "배송완료 알림", v: val(notifyCountText(portalRoster().count)) })}
           </div>
         </section>
         <section class="ordsub__col">
@@ -820,11 +841,15 @@ export function mount(root, { nav }) {
     el.textContent = lines.join(" ");
   }
 
-  /* ── 합동 발송 추가 수신자 ──────────────────────────────
-     행 슬롯만 setHTML 로 갈아끼운다(renderProducts 와 같은 패턴).
-     추가·삭제 클릭 경로에서만 호출 — 입력 중 호출하면 포커스가 날아간다. */
+  /* ── 배송완료 알림 명단(시안 O-07 · 2026-12-03 · 명세 3.2 · 5.3 'T2 발송 규칙' · M48 · M49 · M03) ──────────────────
+     판정은 data/notify-roster.js `rosterStates` 하나다(관리자 B2B 등록 명단 `rosterOf` 와 같은 식) — 4단계 명단 꼬리표 · 머리 숫자 ·
+     확인 목록 요약 · 확인 창 · 완료 화면 · 0명 막힘 · 저장(notifySnapshot)이 모두 portalRoster() 를 본다.
+     줄 순서(= 같은 번호의 대표를 고르는 순서): 받는분 → 보내는분 → 자동 담당자(수신 ON) → 추가 수신자.
+     행 슬롯은 추가 · 삭제 · 4단계 진입(클릭 경로)에서만 다시 그린다 — 입력 · 스위치는 syncRoster() 가 제자리에서 고친다(커서 · 초점 보호). */
   const findExtra = (id) => state.notifyExtra.find((r) => r.id === id);
-  const extraIncomplete = (r) => r.on && (r.name.trim() || r.phone) && !(r.name.trim() && phoneOk(r.phone));
+  /* 형식 오류 줄은 그 연락처 칸을 떠난 뒤부터 보인다(입력 중 '010' 단계마다 오류가 서지 않게 — 작은 창 '오류 줄은 칸을 수정한 뒤부터' 와 같은 생각).
+     칸에 다시 입력하면 걷고, 떠날 때 다시 판정한다. */
+  const errShown = new Set();
 
   /* 발송인 프로필에 저장된 번호 — 프로필은 언제든 꺼내 쓰는 값이라 주문 시 여기서 당겨온다. */
   const senderPhone = () => {
@@ -833,46 +858,60 @@ export function mount(root, { nav }) {
   };
   /* 담당자 저장공간에서 수신함으로 설정된 담당자 — 주문서에 자동 편입된다. */
   const autoManagers = () => receivingContacts(store.contactsOf());
+  /* 명단 줄의 사람 이름 — 담당자는 '이름 직위'(시안 '할다운 비서'). 같은 번호 꼬리표('… 줄과 같은 번호')도 이 이름을 부른다. */
+  const ctName = (c) => [c.name, c.role].filter(Boolean).join(" ");
 
-  const fixedRow = (key, label, name, phone, on) => html`
-    <div class="nt-row nt-row--fixed">
-      <span class="nt-kind">${label}</span>
-      <span class="nt-who"><b>${name || "미입력"}</b>${phone ? html`<span>${phone}</span>` : ""}</span>
-      <button type="button" class="toggle" role="switch" aria-checked="${on ? "true" : "false"}"
-              data-nt="${key}" aria-label="${label} 배송완료 알림 수신">
+  function portalRoster() {
+    return rosterStates([
+      { key: "recipient", kind: "받는분", name: state.toName, phone: state.toPhone, on: state.notify.recipient },
+      { key: "sender", kind: "보내는분", name: state.sender, phone: senderPhone(), on: state.notify.sender },
+      ...autoManagers().map((c) => ({ key: `ct:${c.id}`, kind: "담당자", name: ctName(c), phone: c.phone, on: !state.managerOff.has(c.id), contact: c })),
+      ...state.notifyExtra.map((x) => ({ key: `x:${x.id}`, kind: "추가 수신자", name: x.name.trim(), phone: x.phone, on: x.on, extra: x })),
+    ]);
+  }
+
+  /* 고정 줄(받는분 · 보내는분 · 자동 담당자) — 이름 위 · 번호(없으면 '번호 없음') 아래 두 줄 · 꼬리표 · 스위치.
+     스위치 이름은 사람만 부르고(상태는 aria-checked · 이유는 꼬리표를 aria-describedby 로) 토글해도 바뀌지 않는다. */
+  const fixedRow = (key, kindLabel, name, phone, attr) => {
+    const tid = `nt-tag-${key.replace(/[^\w-]/g, "-")}`;
+    return html`
+    <div class="nt-row nt-row--fixed" data-ntr="${key}">
+      <span class="nt-kind">${kindLabel}</span>
+      <span class="nt-who"><b>${name || "미입력"}</b><span>${String(phone || "").trim() || "번호 없음"}</span></span>
+      <span class="nt-tag" data-ntr-tag id="${tid}"></span>
+      <button type="button" class="toggle" role="switch" aria-checked="false" ${raw(attr)}
+              aria-label="${`${kindLabel === "담당자(자동)" ? "담당자" : kindLabel} ${name || ""} 배송완료 알림 수신`}" aria-describedby="${tid}">
         <span class="toggle__knob"></span>
       </button>
     </div>`;
+  };
+  const delName = (x) => `${x.name.trim() || "추가 수신자"} 삭제`;
+  const togName = (x) => `${x.name.trim() || "추가 수신자"} 배송완료 알림 수신`;
 
   function renderNotifyList() {
     setHTML($("[data-nt-rows]"), html`
-      ${fixedRow("recipient", "받는분", state.toName, state.toPhone, state.notify.recipient)}
-      ${fixedRow("sender", "보내는분", state.sender, senderPhone(), state.notify.sender)}
-      ${autoManagers().map((c) => html`
-        <div class="nt-row nt-row--fixed">
-          <span class="nt-kind">담당자</span>
-          <span class="nt-who"><b>${c.name}</b><span>${c.phone}</span><em class="nt-auto">자동</em></span>
-          <button type="button" class="toggle" role="switch" aria-checked="${state.managerOff.has(c.id) ? "false" : "true"}"
-                  data-ntm="${c.id}" aria-label="담당자 ${c.name} 배송완료 알림 수신">
-            <span class="toggle__knob"></span>
-          </button>
-        </div>`)}
+      ${fixedRow("recipient", "받는분", state.toName, state.toPhone, `data-nt="recipient"`)}
+      ${fixedRow("sender", "보내는분", state.sender, senderPhone(), `data-nt="sender"`)}
+      ${autoManagers().map((c) => fixedRow(`ct:${c.id}`, "담당자(자동)", ctName(c), c.phone, `data-ntm="${escapeHtml(c.id)}"`))}
       ${state.notifyExtra.map((r) => html`
-        <div class="nt-row ${extraIncomplete(r) ? "nt-row--warn" : ""}" data-nte-row="${r.id}">
+        <div class="nt-row nt-row--x" data-nte-row="${r.id}" data-ntr="x:${r.id}">
+          <span class="nt-kind">추가 수신자</span>
           <input class="nt-in nt-in--name" type="text" maxlength="20" data-nte-name data-nte-id="${r.id}"
                  value="${r.name}" placeholder="이름 (예: 김과장)" aria-label="추가 수신자 이름" />
           <input class="nt-in nt-in--phone" type="text" inputmode="numeric" data-nte-phone data-nte-id="${r.id}"
-                 value="${r.phone}" placeholder="010-0000-0000" aria-label="추가 수신자 연락처" />
-          <button type="button" class="toggle" role="switch" aria-checked="${r.on ? "true" : "false"}"
-                  data-nte-toggle data-nte-id="${r.id}" aria-label="${r.name || "추가 수신자"} 배송완료 알림 수신">
+                 value="${r.phone}" placeholder="010-0000-0000" aria-label="추가 수신자 연락처" aria-describedby="nt-err-${r.id}" />
+          <span class="nt-tag" data-ntr-tag id="nt-tag-x-${r.id}"></span>
+          <button type="button" class="toggle" role="switch" aria-checked="false"
+                  data-nte-toggle data-nte-id="${r.id}" aria-label="${togName(r)}" aria-describedby="${`nt-tag-x-${r.id} nt-err-${r.id}`}">
             <span class="toggle__knob"></span>
           </button>
-          <button type="button" class="nt-del" data-nte-del data-nte-id="${r.id}" aria-label="수신자 삭제">${raw(TRASH_SVG)}</button>
+          <button type="button" class="nt-del" data-nte-del data-nte-id="${r.id}" aria-label="${delName(r)}">${raw(TRASH_SVG)}</button>
+          <p class="nt-err" data-nt-err id="nt-err-${r.id}"></p>
         </div>
       `)}
     `);
     syncAddBtn();
-    syncNotifySummary();
+    syncRoster();
   }
   /* 하위호환 별칭 — 추가·삭제 경로가 부르던 이름. */
   const renderNotifyExtra = renderNotifyList;
@@ -883,44 +922,86 @@ export function mount(root, { nav }) {
     const cnt = $("[data-nte-cnt]"); if (cnt) cnt.textContent = `(${n}/${NT_MAX})`;
     const add = $("[data-nte-add]"); if (add) add.disabled = full;
     const max = $("[data-nte-max]"); if (max) max.toggleAttribute("hidden", !full);
+    const note = $("[data-nte-note]"); if (note) note.toggleAttribute("hidden", !n);
   }
 
-  /* 배송완료 알림 수신자 요약 — 접수 확인·완료 화면이 공유한다.
-     ⚠️ **보낼 번호가 있는 사람만 센다.** 예전엔 스위치만 봐서, 받는분 번호를 비우고(선택 칸) 보내는분을 직접 적으면
-        아무도 받을 수 없는 두 줄까지 세어 '4명에게 발송' 이라고 했다(실제로는 담당자 2명 — 2026-10-15 실측).
-        추가 수신자(extra)는 처음부터 이 규칙이었다. */
-  function notifyParts() {
-    const base = [];
-    if (state.notify.recipient && phoneOk(state.toPhone)) base.push("받는분");
-    if (state.notify.sender && phoneOk(senderPhone())) base.push("보내는분");
-    const mgrs = autoManagers().filter((c) => !state.managerOff.has(c.id) && phoneOk(c.phone));
-    const extra = state.notifyExtra.filter((r) => r.on && r.name.trim() && phoneOk(r.phone));
-    return { base, mgrs, extra };
-  }
-  function notifyLabel() {
-    const { base, mgrs, extra } = notifyParts();
-    const parts = [...base];
-    if (mgrs.length) parts.push(`담당자 ${mgrs.length}명`);
-    if (!parts.length && !extra.length) return "받지 않음";
-    if (!extra.length) return parts.join(" · ");
-    if (!parts.length) return extra.length === 1 ? extra[0].name : `${extra[0].name} 외 ${extra.length - 1}명`;
-    return `${parts.join(" · ")} 외 ${extra.length}명`;
-  }
-  /* 완료 화면의 상세 줄 — 담당자·추가 수신자의 실제 번호를 남긴다. */
-  const notifyExtraDetail = () => {
-    const { mgrs, extra } = notifyParts();
-    return [...mgrs.map((c) => `${c.name} ${c.phone}`), ...extra.map((r) => `${r.name} ${r.phone}`)].join(" · ");
-  };
-  function syncNotifySummary() {
-    const el = $("[data-cf-notify]"); // go(4) 전에는 아직 없다
-    if (el) el.textContent = notifyLabel();
+  const ZERO_WHY = `${ZERO_NOTIFY}.`; /* 포털 이유 줄은 홀로 선 완결 문장이라 끝 마침표(시안 · 요청서 · 명세 3.2 — 관리자 푸터 글은 그대로) */
+  const zeroWhyBody = () => html`${icon("alert-triangle", { size: 15, cls: "nt-why__ic" })}<span>${ZERO_WHY}</span>`;
+  const setIf = (el, name, v) => { if (el && el.getAttribute(name) !== v) el.setAttribute(name, v); };
+  const textIf = (el, v) => { if (el && el.textContent !== v) el.textContent = v; };
+
+  /* 명단 제자리 갱신 — 다시 그리지 않고 줄마다 꼬리표 · 흐림 · 스위치 상태 · 형식 오류 줄, 머리 숫자, 확인 목록 요약, 0명 막힘을 고친다.
+     글 · 속성은 바뀔 때만 쓴다(머리 숫자 · 0명 이유는 live 칸이라 같은 글을 다시 쓰면 되풀이해 읽힌다). 입력 칸의 값은 건드리지 않는다.
+     같은 번호 판정은 다른 줄의 입력으로도 바뀌므로 줄 전부를 훑는다. */
+  function syncRoster() {
+    const R = portalRoster();
+    R.rows.forEach((r) => {
+      const row = $(`[data-ntr="${r.key}"]`);
+      if (!row) return;
+      const lock = rosterUnsendable(r);
+      /* 보낼 수 없는 줄(번호 없음 · 형식 오류)의 스위치는 꺼진 모양으로 잠근다(시안 O07-nonum) — 그래도 저장하는 on 은 사람의 의사 그대로다
+         (명세 5.3 규칙 2 · false 로 굳히지 않는다 · 번호가 생기면 잠금이 풀리고 원래 값이 다시 보인다). */
+      const sw = qs(row, ".toggle");
+      if (sw) {
+        setIf(sw, "aria-checked", !lock && r.on ? "true" : "false");
+        if (lock) setIf(sw, "aria-disabled", "true"); else if (sw.hasAttribute("aria-disabled")) sw.removeAttribute("aria-disabled");
+      }
+      /* 추가 수신자의 형식 오류는 꼬리표 대신 줄 아래 오류 한 줄(시안 O07-extra) — 칸을 떠난 뒤부터. */
+      const badX = r.extra && r.st === "BAD";
+      const tagText = badX ? "" : rosterNote(r, { send: "발송" });
+      const tag = qs(row, "[data-ntr-tag]");
+      textIf(tag, tagText);
+      if (tag) tag.className = `nt-tag${r.st === "SEND" ? " is-send" : r.st === "DUP" ? " is-dup" : ""}`;
+      row.classList.toggle("is-dim", r.st === "NONUM" || r.st === "BAD" || r.st === "OFF");
+      if (r.extra) {
+        const showErr = badX && errShown.has(r.extra.id);
+        /* 글은 관리자 명단 창과 같은 BAD_PHONE_TEXT(notify-roster.js 한 곳 — 브리프 '관리자 명단 창에 같은 뜻의 문장이 있으면 그 문장'). */
+        textIf(qs(row, "[data-nt-err]"), showErr ? BAD_PHONE_TEXT : "");
+        const ph = qs(row, "[data-nte-phone]");
+        setIf(ph, "aria-invalid", showErr ? "true" : "false");
+      }
+    });
+    const zero = !R.count;
     const cnt = $("[data-nt-count]");
-    if (cnt) {
-      const { base, mgrs, extra } = notifyParts();
-      const n = base.length + mgrs.length + extra.length;
-      cnt.textContent = n ? `${n}명에게 발송` : "받지 않음";
+    textIf(cnt, notifyCountText(R.count));
+    if (cnt) cnt.classList.toggle("is-zero", zero);
+    textIf($("[data-cf-notify]"), notifyCountText(R.count)); // go(4) 전에는 아직 없다
+    const box = $("[data-nt-box]"); if (box) box.classList.toggle("is-zero", zero);
+    const z = $("[data-nt-zero]"), w = $("[data-submit-why]");
+    if (zero) { if (z) putIfChanged(z, zeroWhyBody()); if (w) putIfChanged(w, zeroWhyBody()); }
+    else { if (z && z.childNodes.length) z.replaceChildren(); if (w && w.childNodes.length) w.replaceChildren(); }
+    /* 접수 버튼은 aria-disabled(초점은 간다) — 누르면 명단으로 데려간다. 이유는 버튼 위 줄을 aria-describedby 로 잇는다. */
+    const sb = $("[data-submit]");
+    if (sb) {
+      if (zero) { setIf(sb, "aria-disabled", "true"); setIf(sb, "aria-describedby", "ord-submit-why"); }
+      else { sb.removeAttribute("aria-disabled"); sb.removeAttribute("aria-describedby"); }
     }
+    return R;
   }
+  /* 0명으로 막혔을 때 — 명단으로 굴리고 첫 조작(켤 수 있는 첫 스위치 → '수신자 추가' → 첫 스위치)에 초점. 토스트는 띄우지 않는다(이유가 이미 두 곳에 있다). */
+  function focusRoster() {
+    const box = $("[data-nt-box]");
+    if (!box) return;
+    const sws = qsa(box, ".toggle");
+    const add = $("[data-nte-add]");
+    const target = sws.find((s) => s.getAttribute("aria-disabled") !== "true") || (add && !add.disabled ? add : null) || sws[0];
+    box.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (target) target.focus({ preventScroll: true });
+  }
+
+  /* 확인 목록 · 완료 화면의 '발송 안 함' 줄 — 보낼 수 없는 줄(번호 없음 · 형식 오류)을 '{줄 이름} {이름}' 으로 잇고 이유는 괄호로.
+     이유가 모두 같으면 끝에 한 번, 섞이면 줄마다(시안 O07-done '받는분 故 김예시 · 보내는분 예시상사 임직원 일동(번호 없음)'). */
+  function unsentLine(R) {
+    const list = R.rows.filter(rosterUnsendable);
+    if (!list.length) return "";
+    const who = (r) => `${r.kind} ${r.name || ""}`.trim();
+    const whys = new Set(list.map(unsentWhy));
+    return whys.size === 1
+      ? `${list.map(who).join(" · ")}(${[...whys][0]})`
+      : list.map((r) => `${who(r)}(${unsentWhy(r)})`).join(" · ");
+  }
+  /* 완료 화면의 작은 줄 — 실제로 알림이 가는 사람(서로 다른 번호마다 한 줄 · 시안 O07-done 은 이름만). 이름 없는 추가 수신자는 번호. */
+  const sendingNames = (R) => rosterSending(R).map((r) => r.name || String(r.phone || "").trim()).join(" · ");
 
   function renderConfirm() {
     const p = state.product;
@@ -947,7 +1028,7 @@ export function mount(root, { nav }) {
         <button class="edit" data-goto="3">변경</button></div>
       <!-- 알림 수신자: 컨트롤이 바로 아래 .opt-box 에 있어 '변경' 버튼은 두지 않는다 -->
       <div class="cf-row"><span class="cl">배송완료 알림</span>
-        <span class="cv" data-cf-notify>${notifyLabel()}</span>
+        <span class="cv" data-cf-notify>${notifyCountText(portalRoster().count)}</span>
         <span class="cf-noedit"></span></div>
     `);
     /* 주문 금액: 추가 배송비가 있으면 상품/배송비 내역을 함께 표기.
@@ -967,16 +1048,17 @@ export function mount(root, { nav }) {
   /* 배송완료 알림 명단 — 관리자 등록 모달의 notifySnapshot 과 **같은 모양**으로 남긴다(명세 5.3):
      recipient / sender / contact / extra. 끈 줄은 on:false, 번호 없는 줄은 phone:null — 끈 것인지 처음부터
      없던 것인지 나중에 가를 수 있어야 한다. 번호 없는 줄의 on 은 사람의 의사 그대로다(관리자 쪽 주석 참조). */
+  /* 2026-12-03(시안 O-07): 화면에 보인 그 명단(portalRoster) 그대로 — 빈 추가 수신자(EMPTY · N16 ⓓ)만 뺀다. 화면이 잠가 꺼진 모양으로
+     보이는 번호 없는 · 형식 오류 줄도 on 은 사람의 의사 그대로 남긴다(명세 5.3 규칙 2). 담당자 줄의 name 은 이름만(직위 없이 — 예전 그대로). */
   function notifySnapshot() {
     const ph = (v) => String(v || "").trim() || null;
     const pf = store.profilesOf().find((x) => senderTextOf(x) === state.sender) || null;
-    return [
-      { kind: "recipient", name: state.toName, phone: ph(state.toPhone), on: !!state.notify.recipient },
-      { kind: "sender", profileId: pf ? pf.id : null, name: pf ? pf.name : state.sender, phone: ph(senderPhone()), on: !!state.notify.sender },
-      ...autoManagers().map((c) => ({ kind: "contact", contactId: c.id, name: c.name, phone: ph(c.phone), on: !state.managerOff.has(c.id) })),
-      ...state.notifyExtra.filter((r) => r.name.trim() || r.phone)
-        .map((r) => ({ kind: "extra", name: r.name.trim(), phone: ph(r.phone), on: !!r.on })),
-    ];
+    return portalRoster().rows.filter((r) => r.st !== "EMPTY").map((r) => {
+      if (r.key === "recipient") return { kind: "recipient", name: state.toName, phone: ph(r.phone), on: r.on };
+      if (r.key === "sender") return { kind: "sender", profileId: pf ? pf.id : null, name: pf ? pf.name : state.sender, phone: ph(r.phone), on: r.on };
+      if (r.extra) return { kind: "extra", name: r.name, phone: ph(r.phone), on: r.on };
+      return { kind: "contact", contactId: r.contact.id, name: r.contact.name, phone: ph(r.phone), on: r.on };
+    });
   }
   /* 접수 = **실제 B2B 주문을 만든다**(2026-10-16 운영자 결정 — 포털 접수가 관리자 주문관리·실시간 주문내역·
      정산에 모두 나타난다). 금액은 화면에 보인 주문 금액(적용 단가 + 추가 배송비) 그대로다.
@@ -1011,16 +1093,25 @@ export function mount(root, { nav }) {
     /* 확인 창을 띄워 둔 사이 막혔을 수 있다 — 접수하는 순간 한 번 더 본다(서버 409 의 데모 대역). */
     const blk = intakeBlockOf(currentClient(), deliverAtOf(), new Date());
     if (blk) { go(2); showToast(blk.reason); return; }
+    /* 0명 막힘의 마지막 문(서버 422 ORDER_NO_NOTIFY_RECIPIENT 의 데모 대역) — 창을 띄워 둔 사이 바뀔 길은 없지만 같은 판정을 둔다. */
+    const R = portalRoster();
+    if (!R.count) { focusRoster(); return; }
     const c = managerOf();
     const rec = createOrder(c);
     if (!rec) { showToast("주문을 접수하지 못했습니다. 브라우저 저장 공간이 부족합니다."); return; }
+    /* 시안 O-07 완료 요약: '주문 담당자'(이름 직위 · 번호) · '배송완료 알림'(N명에게 발송 + 작은 줄에 실제로 받는 사람 이름) ·
+       '발송 안 함'(보낼 수 없는 줄이 있을 때만). 시안의 '—' 잇기는 쓰지 않는다(화면 글 규칙 ①) — 이름은 작은 줄로 나눈다. */
+    const names = sendingNames(R);
+    const unsent = unsentLine(R);
+    const mgrText = c ? [ctName(c), String(c.phone || "").trim()].filter(Boolean).join(" · ") : "담당자 없음";
     setHTML($("[data-done-box]"), html`
       <div class="cf-row"><span class="cl">주문번호</span><span class="cv num">${rec.orderNo}</span></div>
       <div class="cf-row"><span class="cl">상품</span><span class="cv">${state.product.product}</span></div>
       <div class="cf-row"><span class="cl">리본 문구</span><span class="cv">${state.ribbon}</span></div>
       <div class="cf-row"><span class="cl">배송</span><span class="cv">${dateLabel()}<small>${state.addr}</small></span></div>
-      <div class="cf-row"><span class="cl">담당자</span><span class="cv">${c ? `${c.name} (${c.phone})` : "담당자 없음"}</span></div>
-      <div class="cf-row"><span class="cl">배송완료 알림</span><span class="cv">${notifyLabel()}${notifyExtraDetail() ? html`<small>${notifyExtraDetail()}</small>` : ""}</span></div>
+      <div class="cf-row"><span class="cl">주문 담당자</span><span class="cv">${mgrText}</span></div>
+      <div class="cf-row"><span class="cl">배송완료 알림</span><span class="cv">${notifyCountText(R.count)}${names ? html`<small>${names}</small>` : ""}</span></div>
+      ${unsent ? html`<div class="cf-row"><span class="cl">발송 안 함</span><span class="cv">${unsent}</span></div>` : ""}
       <div class="cf-row"><span class="cl">주문 금액</span><span class="cv num done-amount">${won(amountOf(state.product, state.addr))}</span></div>
     `);
     $$("[data-panel]").forEach((p) => p.classList.remove("on"));
@@ -1042,15 +1133,16 @@ export function mount(root, { nav }) {
     dpMin.setTime(Date.now()); dpMin.setHours(0, 0, 0, 0);
     dpMax.setTime(dpMin.getTime()); dpMax.setDate(dpMax.getDate() + 30);
     state.date = fmtYMD(new Date(dpMin.getTime() + 864e5));
-    ["[data-url-input]", "[data-f-addr]", "[data-f-toname]", "[data-f-tophone]", "[data-ribbon-input]", "[data-sender-input]"].forEach((s) => { $(s).value = ""; });
-    const msg = $("[data-url-msg]"); msg.className = "url-msg"; msg.textContent = "";
-    $("[data-auto-chip]").classList.remove("show");
+    /* 링크 칸 · 메시지 · 칩은 `LINK_AUTOFILL_ON` 일 때만 있다(시안 O-9) — 없으면 건너뛴다(null 이면 초기화가 멈춘다). */
+    ["[data-url-input]", "[data-f-addr]", "[data-f-toname]", "[data-f-tophone]", "[data-ribbon-input]", "[data-sender-input]"].forEach((s) => { const el = $(s); if (el) el.value = ""; });
+    const msg = $("[data-url-msg]"); if (msg) { msg.className = "url-msg"; msg.textContent = ""; }
+    $("[data-auto-chip]")?.classList.remove("show");
     $$("[data-reveal]").forEach((r) => r.classList.remove("show"));
     $$("[data-occ]").forEach((b) => b.classList.remove("sel"));
     $("[data-dd-side]").setAttribute("hidden", "");
     $("[data-side-req]").setAttribute("hidden", "");
     setHTML($("[data-prod-list]"), "");
-    ntSeq = 0; renderNotifyList();
+    ntSeq = 0; errShown.clear(); renderNotifyList();
     setDeliv("sched");
     ddHour.renderTrigger(); ddMin.renderTrigger(); dpDate.renderTrigger(); ddMgr.renderTrigger(); ddSide.renderTrigger();
     updateCnt(); updateSenderCnt(); applyBizRule();
@@ -1087,7 +1179,7 @@ export function mount(root, { nav }) {
   });
   bind("input", "[data-f-addr]", (e, t) => {
     state.addr = t.value.trim();
-    if (state.viaUrl) { state.viaUrl = false; $("[data-auto-chip]").classList.remove("show"); }
+    if (state.viaUrl) { state.viaUrl = false; $("[data-auto-chip]")?.classList.remove("show"); }
     renderDelivFeeNote();
     refreshCtas();
   });
@@ -1104,19 +1196,21 @@ export function mount(root, { nav }) {
     state.sender = t.value.trim();
     updateSenderCnt(); refreshCtas();
   });
+  /* 명단 스위치 — 보낼 수 없는 줄(번호 없음 · 형식 오류)은 aria-disabled 로 잠겨 있다: 누르면 아무 일도 없다(이유는 꼬리표 · 오류 줄).
+     상태는 aria-checked 가 아니라 state 를 뒤집는다(잠긴 줄은 꺼진 모양이어도 저장값은 사람의 의사 그대로라서). */
+  const locked = (t) => t.getAttribute("aria-disabled") === "true";
   bind("click", "[data-ntm]", (e, t) => {
+    if (locked(t)) return;
     /* 담당자 행은 이 주문에서만 끈다 — 담당자 저장공간 설정은 건드리지 않는다. */
     const id = t.dataset.ntm; /* Contact.id — 표시 순번(no)이 아니다 */
-    const on = t.getAttribute("aria-checked") !== "true";
-    if (on) state.managerOff.delete(id); else state.managerOff.add(id);
-    t.setAttribute("aria-checked", on ? "true" : "false");
-    syncNotifySummary();
+    if (state.managerOff.has(id)) state.managerOff.delete(id); else state.managerOff.add(id);
+    syncRoster();
   });
   bind("click", "[data-nt]", (e, t) => {
+    if (locked(t)) return;
     const k = t.dataset.nt;
     state.notify[k] = !state.notify[k];
-    t.setAttribute("aria-checked", state.notify[k] ? "true" : "false");
-    syncNotifySummary();
+    syncRoster();
   });
   /* 추가 수신자 — 행 재렌더는 추가/삭제(클릭) 경로에서만. */
   bind("click", "[data-nte-add]", () => {
@@ -1128,32 +1222,60 @@ export function mount(root, { nav }) {
     if (el) el.focus();
   });
   bind("click", "[data-nte-del]", (e, t) => {
+    /* 순번은 다시 그리기 **전에** 잰다. 초점을 잃었을 때만 그 자리에 올라온 줄의 삭제 → 위 줄의 삭제 → '수신자 추가' 로
+       (관리자 명단 창 · 담당자 관리 창과 같은 생각 — 예전엔 body 로 빠졌다). */
+    const idx = state.notifyExtra.findIndex((r) => r.id === t.dataset.nteId);
     state.notifyExtra = state.notifyExtra.filter((r) => r.id !== t.dataset.nteId);
+    errShown.delete(t.dataset.nteId);
     renderNotifyExtra();
+    const a = document.activeElement;
+    if (a && a !== document.body && a.isConnected) return;
+    const dels = $$("[data-nte-del]");
+    const next = dels[idx] || dels[idx - 1] || $("[data-nte-add]");
+    if (next) next.focus();
   });
   bind("click", "[data-nte-toggle]", (e, t) => {
+    if (locked(t)) return;
     const r = findExtra(t.dataset.nteId);
     if (!r) return;
-    r.on = t.getAttribute("aria-checked") !== "true";
-    t.setAttribute("aria-checked", r.on ? "true" : "false");
-    t.closest(".nt-row").classList.toggle("nt-row--warn", extraIncomplete(r));
-    syncNotifySummary();
+    r.on = !r.on;
+    syncRoster();
   });
-  /* 입력 핸들러는 state 갱신 + 요약 텍스트 패치만 — renderNotifyExtra 를 부르면 포커스가 날아간다. */
+  /* 입력 핸들러는 state 갱신 + 제자리 갱신만 — renderNotifyExtra 를 부르면 포커스가 날아간다. 이름이 바뀌면 그 줄의 스위치 · 삭제 이름만 고친다. */
   bind("input", "[data-nte-name]", (e, t) => {
     const r = findExtra(t.dataset.nteId);
     if (!r) return;
     r.name = t.value;
-    syncNotifySummary();
+    const row = t.closest("[data-nte-row]");
+    const sw = row && qs(row, "[data-nte-toggle]"), del = row && qs(row, "[data-nte-del]");
+    if (sw && sw.getAttribute("aria-label") !== togName(r)) sw.setAttribute("aria-label", togName(r));
+    if (del && del.getAttribute("aria-label") !== delName(r)) del.setAttribute("aria-label", delName(r));
+    syncRoster();
   });
   bind("input", "[data-nte-phone]", (e, t) => {
     const r = findExtra(t.dataset.nteId);
     if (!r) return;
     t.value = fmtPhone(t.value);
     r.phone = t.value;
-    syncNotifySummary();
+    errShown.delete(r.id); /* 다시 입력하는 동안은 오류 줄을 걷는다 — 떠날 때 다시 판정 */
+    syncRoster();
   });
-  bind("click", "[data-submit]", openSubmitConfirm);
+  bind("focusout", "[data-nte-phone]", (e, t) => {
+    const r = findExtra(t.dataset.nteId);
+    if (!r) return;
+    errShown.add(r.id);
+    syncRoster();
+  });
+  /* 누른 채 둔 Enter 의 자동 반복은 버린다 — 스위치는 반복마다 켜졌다 꺼졌다 하고, 추가는 빈 줄을 다섯 개까지 만들고, 삭제는 초점이 다음 줄
+     삭제로 옮겨 가 줄을 모두 지우고, 접수는 막힌 채 명단으로 데려간 뒤 그 첫 스위치를 눌렀다(떼었다 누르면 그대로 먹힌다). */
+  bind("keydown", "[data-nt], [data-ntm], [data-nte-toggle], [data-nte-add], [data-nte-del], [data-submit]", (e) => {
+    if (e.repeat && e.key === "Enter") e.preventDefault();
+  });
+  /* 0명이면 접수 버튼이 aria-disabled 다(초점은 간다) — 누르면 확인 창 대신 명단으로 데려간다(시안 O07-zero). */
+  bind("click", "[data-submit]", (e, t) => {
+    if (t.getAttribute("aria-disabled") === "true") { focusRoster(); return; }
+    openSubmitConfirm();
+  });
   bind("click", "[data-done-new]", resetAll);
   bind("click", "[data-done-orders]", () => { cancelRedirect(); nav("#/app/orders"); });
 

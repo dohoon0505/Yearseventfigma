@@ -37,6 +37,7 @@ import { pageTitle, tableGrid, openModal, makeDropdown, makeDateTimePicker, rowT
 import { getDateRange, formatDateLabel, orderRowTone, byToneRank } from "../util/date.js";
 import { openCancelModal } from "../util/cancel-modal.js";
 import { onPhoneInput, phoneOk } from "../util/phone.js";
+import { rosterStates, rosterNote, dupWord, ZERO_NOTIFY, notifyCountText, BAD_PHONE_TEXT } from "../data/notify-roster.js";
 import { openOrderCreate } from "../util/order-create.js";
 import { openAutofill, MANUAL } from "../util/order-dialogs.js";
 import { bindRadioGroup, linkReason, openDialog, dlgActions } from "../util/dialog.js";
@@ -45,7 +46,8 @@ import { histEntry } from "../data/order-history.js";
 import { sharedBizKeys, displayName } from "../util/biz.js";
 import { store, ALL_PRODUCTS, productKey, priceNum, receivingContacts, MSG_RECEIVE } from "../store.js";
 import { invoiceDayOf, periodOf, periodLabel, fmtKoShortTime, fmtAt } from "../data/settlement-rules.js";
-import { readWonInput, settleWonInput, parseWon, MAX_ORDER_AMOUNT, DELIVER_AT_OK, dtpMarkup } from "../util/order-fields.js";
+import { readWonInput, settleWonInput, parseWon, MAX_ORDER_AMOUNT, DELIVER_AT_OK, DELIVER_DATE_OK, deliverAtState, dtpMarkup } from "../util/order-fields.js";
+import { immButton, dtNoteSlot, bindImmDeliver } from "../util/imm-deliver.js";
 import { settlementOf, settlementImpactOf, intakeBlockOf, withUnbilled, unbilledLine, unbilledWhy } from "../util/settlement.js";
 /* 잠긴 달·발행이 지난 거래 없는 달의 배송 전 주문을 다른 달로 옮길 때(E1) · 그 밖의 달의 배송 전 주문을 그런 달로 옮길 때(F1) — 막지
    않고 경고(2026-10-23 운영자 결정 · settlementImpactOf `closedMove`). 배송일시 줄·저장 줄·처리 이력이 같은 판정의 문장을 쓴다. 낱말은
@@ -73,7 +75,7 @@ import {
   b2bSetManager, b2bNewId, b2bNextOrderNo,
 } from "../data/b2b-mock.js";
 /* 취소 수수료 규칙(B2B·B2C 공통 · import 0 — 쓰기 함수가 같은 함수로 한 번 더 막는다). */
-import { cancelFeeError, orderFeeError } from "../data/order-rules.js";
+import { cancelFeeError, orderFeeError, notiStateOf } from "../data/order-rules.js";
 import { putIfChanged, regionAlertSlot, syncRegionAlert, amountBasisBody } from "../util/region-alert-ui.js";
 import { regionAlertOf, regionAlertText, regionSaveOf, amountBasisOf, regionRefillOf, surchargeChanged, addressRefillAllowed, detailBasisShown } from "../data/region-alert.js";
 
@@ -144,7 +146,7 @@ export function mount(root, { nav }) {
       if (state.clientId && o.clientId !== state.clientId) return false;
       if (state.tab !== "all" && o.status !== state.tab) return false;
       if (state.photo.length && !state.photo.includes(o.image ? "has" : "no")) return false;
-      if (state.noti.length && !state.noti.includes(o.notified ? "on" : "off")) return false;
+      if (state.noti.length && !state.noti.includes(notiStateOf(o))) return false; // 해당 없음(배송완료 아님)은 칩이 없어 빠진다(시안 O-5)
       if (s || e) {
         const d = parseFlexDate(state.dateBasis === "deliver" ? o.deliverAt : o.date);
         if (!d) return false;
@@ -218,8 +220,8 @@ export function mount(root, { nav }) {
     { label: "메모", width: "1fr", render: (r) => html`<div class="ellipsis ord-dim" title="${r.memo}">${r.memo || "-"}</div>` },
     { label: "현황", width: "92px", align: "center", render: (r) => statusBadge(r.status) },
     { label: "사진", width: "52px", align: "center", render: (r) => photoFlag(r.image) },
-    { label: "알림", width: "52px", align: "center", render: (r) => notiFlag(r.notified) },
-    { label: "관리", width: "56px", align: "center", render: (r) => editBtn(r.id) },
+    { label: "알림", width: "52px", align: "center", render: (r) => notiFlag(r) },
+    { label: "관리", width: "56px", align: "center", render: (r) => editBtn(r.id, { noti: true }) },
   ];
   function tableBody() {
     const rows = filtered();
@@ -1017,6 +1019,10 @@ export function mount(root, { nav }) {
      되돌아가 "" 가 된다. 그동안 '단가 기준' 줄이 이유를 말하고 푸터가 '주문금액' 을 필수로 센다(시안 O-01). */
   let cAmtBad = "";
   let cExtraSeq = 0;
+  /* 배송일시 칸의 즉시배송 버튼(시안 O-3) — 버튼으로 채운 { value, phase, time }. 창이 열린 동안만 산다(모드는 저장하지 않는다).
+     2단계를 다시 그려도(자동작성) 채운 사실을 잃지 않게 바인더 밖에 둔다. cImm 은 지금 바인더(칸 아래 한 줄을 고친다). */
+  let cImmKeep = { filled: null };
+  let cImm = null;
   /* 추가 수신자 상한(M50 · 포털 4단계와 같다). */
   const NT_MAX = 5;
   const cDds = [];
@@ -1100,31 +1106,14 @@ export function mount(root, { nav }) {
                   isReq: cDraft.requesterId === ct.id, src: "담당자 프로필" });
     });
     extras.forEach((x) => rows.push({ key: `x:${x.id}`, kind: "추가 수신자", name: trim(x.name), phone: x.phone, extra: x }));
-    rows.forEach((r) => {
-      const ph = trim(r.phone);
-      r.on = r.extra ? !!r.extra.on : !off.includes(r.key);
-      r.st = r.extra && !r.name && !ph ? "EMPTY" : r.locked ? "LOCK" : !ph ? "NONUM" : !phoneOk(ph) ? "BAD" : !r.on ? "OFF" : "SEND";
-    });
-    const groups = new Map();
-    rows.filter((r) => r.st === "SEND" || r.st === "OFF").forEach((r) => {
-      const d = digitsOf(r.phone);
-      if (!groups.has(d)) groups.set(d, []);
-      groups.get(d).push(r);
-    });
-    let count = 0;
-    groups.forEach((list) => {
-      const ons = list.filter((r) => r.on);
-      if (ons.length) count++;
-      const first = ons[0] || list[0];
-      list.forEach((r) => { if (r !== first) { r.dupOf = first.name || first.kind; if (r.st === "SEND") r.st = "DUP"; } });
-    });
-    return { rows, count };
+    /* 켜짐은 사람의 의사(끈 줄 키 · 추가 수신자 스위치)만 여기서 정하고, 줄 상태 · 같은 번호 묶기 · 인원은 포털 4단계와 같은
+       판정 한 벌(data/notify-roster.js `rosterStates` — 2026-12-03 시안 O-07 때 이 자리의 식을 그대로 옮겼다)에 맡긴다.
+       돌려받는 줄은 사본이지만 extra · profile 은 같은 객체를 가리킨다(명단 창이 r.extra 로 작업본 줄을 고친다). */
+    rows.forEach((r) => { r.on = r.extra ? !!r.extra.on : !off.includes(r.key); });
+    return rosterStates(rows);
   }
-  /* 같은 번호 표시 — '할다운 줄과 같은 번호'. 사람이 적은 이름 바로 뒤에 조사를 붙이지 않는다(받침에 따라 틀린 말이 된다 — CLAUDE.md
-     'UI 판단 기준') · 조사는 '줄' 에 붙인다(시안 '할다운과 같은 번호' 를 이렇게 바꿨다). */
-  const dupWord = (r) => `${r.dupOf} 줄과 같은 번호`;
-  const ZERO_NOTIFY = "배송완료 알림을 받을 연락처가 없습니다. 수신자를 한 명 이상 켜 주세요";
-  const notifyCountText = (n) => (n ? `${n}명에게 발송` : "받지 않음");
+  /* 같은 번호 표시(dupWord — '할다운 줄과 같은 번호' · 조사는 '줄' 에) · 0명 이유(ZERO_NOTIFY) · 머리 숫자(notifyCountText)도
+     data/notify-roster.js 의 낱말이다(포털 4단계와 한 벌). */
 
   /* 슬롯 하나만 갈아 끼우는 부분 갱신 — `card({ slot })` 이 만든 래퍼를 노린다.
      ⚠️ `setHTML` 은 Html 인스턴스가 아니면 이스케이프 없이 innerHTML 에 넣는다 —
@@ -1287,7 +1276,8 @@ export function mount(root, { nav }) {
   /* 정산 달 — 배송일시의 달(2026-10-15 결정 · 명세 4.3). 등록을 받을 수 없는 달은 intakeBlockOf 하나가 판정한다(잠긴 달 · 발행이 지난
      거래 없는 달 — 사용자 답 3). 시안 O-01: 칸(배송일시 칸 빨강 + 자물쇠) · 카드 머리(오른쪽 캡션) · 푸터 세 곳이 같은 달을 말한다. */
   const cLock = () => {
-    if (!cDraft || !cDraft.clientId || !DELIVER_AT_OK.test(String(cDraft.deliverAt || ""))) return null;
+    /* 날짜만 있어도(시각 미입력 — 시안 O-3) 달은 판정한다: 잠긴 달이면 시각을 채우기 전부터 알린다(DELIVER_DATE_OK). */
+    if (!cDraft || !cDraft.clientId || !DELIVER_DATE_OK.test(String(cDraft.deliverAt || ""))) return null;
     return intakeBlockOf(cDraft.clientId, cDraft.deliverAt, new Date());
   };
   /** 명세서가 이미 나갔고 아직 고칠 수 있는 달이면 그 달 정산(settlementOf) — 아니면 null.
@@ -1295,13 +1285,13 @@ export function mount(root, { nav }) {
    *     '등록하면 9월 명세서 금액이 바뀝니다' 를 '배송완료하면 …' 으로 바꿔 말한다(그때 상세 창이 같은 확인 창을 띄운다 · D3). */
   const cIssuedOpen = () => {
     const c = cDraft && cClient();
-    const ym = cDraft && DELIVER_AT_OK.test(String(cDraft.deliverAt || "")) ? ymOf(cDraft.deliverAt) : "";
+    const ym = cDraft && DELIVER_DATE_OK.test(String(cDraft.deliverAt || "")) ? ymOf(cDraft.deliverAt) : "";
     if (!c || !ym) return null;
     const s = settlementOf(c, ym, new Date());
     return s && s.issued && s.status !== "NONE" && s.editable ? s : null;
   };
   function ymCapOf() {
-    const ym = cDraft && DELIVER_AT_OK.test(String(cDraft.deliverAt || "")) ? ymOf(cDraft.deliverAt) : "";
+    const ym = cDraft && DELIVER_DATE_OK.test(String(cDraft.deliverAt || "")) ? ymOf(cDraft.deliverAt) : "";
     if (!ym || !cDraft.clientId) return { text: "화원에 전달되는 내용", tone: "" };
     const m = monthNo(ym);
     const l = cLock();
@@ -1352,8 +1342,7 @@ export function mount(root, { nav }) {
      ⚠️ 명단이 바뀔 때(받는분 칸 · 프로필 · 창의 완료) 레일을 통째로 다시 그리지 않는다 — 창이 닫히며 초점을 돌려준 '명단 편집'·
         '+ 수신자 추가' 버튼이 갈려 나가 초점이 body 로 빠진다. 머리 숫자 · 줄 목록 · 0명 안내 · 두 버튼의 글자만 고친다(syncRailNotify). */
   const railRowBody = (r) => {
-    const note = { NONUM: "번호 없음 · 발송 안 함", BAD: "번호 형식 오류 · 발송 안 함", OFF: "이 주문에서 끔",
-      DUP: r.dupOf ? `${dupWord(r)} · 한 번만` : "", LOCK: "발송 프로필을 고르면 포함됩니다" }[r.st] || "";
+    const note = rosterNote(r);   // 보내는 줄은 빈 글(레일은 꼬리표 없이 이름 · 번호만)
     const dim = r.st === "OFF" || r.st === "LOCK";
     const phone = r.st === "NONUM" || r.st === "LOCK" ? "" : trim(r.phone);
     const nm = r.name || "이름 없음";
@@ -1445,7 +1434,7 @@ export function mount(root, { nav }) {
     const exMsg = (r) => ({
       EMPTY: { text: "빈 줄이라 완료하면 저장하지 않습니다", tone: "" },
       NONUM: { text: "번호를 입력하지 않았습니다 · 발송 안 함(줄은 남습니다)", tone: "amber" },
-      BAD: { text: "번호 형식이 맞지 않습니다 · 발송 안 함(010-0000-0000 처럼 입력해 주세요)", tone: "red" },
+      BAD: { text: BAD_PHONE_TEXT, tone: "red" }, // 포털 4단계 추가 수신자 줄과 같은 글(data/notify-roster.js 한 곳 · 고침 A4)
       OFF: { text: "이 주문에서 끔(꺼진 채로 저장됩니다)", tone: "" },
       DUP: { text: r.dupOf ? `${dupWord(r)}라 한 번만 보냅니다` : "", tone: "" },
     }[r.st] || { text: "", tone: "" });
@@ -1649,6 +1638,7 @@ export function mount(root, { nav }) {
     cReqManualSnap = { name: "", phone: "" };
     cCliOpen = false;
     cOver = null; cAmtBad = "";
+    cImmKeep = { filled: null }; cImm = null;
 
     /* ── step1: 거래처 ── */
     const cliRows = () => {
@@ -1795,7 +1785,9 @@ export function mount(root, { nav }) {
        '발주정보'(머리 오른쪽 = 정산 달 안내) = [배송일시 | 리본문구] · [배송지] · [받는분 | 연락처] · [발송 프로필 | 요청사항].
        ⚠️ 상세 창(S-06 · orderInfoBody)과 **다른 모달**이다 — 서술자(renderFields)를 쓰지 않고 이 화면 마크업을 직접 그린다.
        리본문구는 글자 칸이다(시안은 7개 문구 목록이었다 — 텍스트 인식이 적어 오는 문구·거래처가 정한 문구를 받아야 한다).
-       배송일시 칸 오른쪽은 '즉시배송' 버튼 자리다(요청서 O-3 시안 대기 — 이 이식에서는 자리만 · 기능 없음). */
+       배송일시 칸 오른쪽은 '즉시배송'(마감 뒤 '익일 빠른배송') 버튼이다(시안 O-3 · util/imm-deliver.js). 첫 줄만 격자가 1.5fr : 1fr 이고
+       (시안 · .ordnew-dtrow), 꼬리표 · 도착 목표 · 시각 미입력 경고는 그 줄 바로 아래 전폭 한 줄(#cnew-dtnote — 늘 있는 live 칸)이다
+       (1280 에서 칸 313px 라 버튼 옆에 꼬리표가 들지 않는다 — 시안 그림도 트리거가 두 줄로 꺾였다). */
     const step2Body = () => {
       const cl = cClient();
       const nC = cDraft.clientId ? store.contractCount(cDraft.clientId) : 0;
@@ -1836,12 +1828,13 @@ export function mount(root, { nav }) {
             <b class="ord-card__t">발주정보</b>
             <span class="ord-card__cap ordnew-ymcap ${y.tone ? `is-${y.tone}` : ""}" id="cnew-ym">${y.text}</span>
           </div>
-          <div class="ord-row">
+          <div class="ord-row ordnew-dtrow">
             <span class="ord-k" id="cnew-dt-k">배송일시</span>
-            <div class="ordnew-dtw" data-slot="dtw">${dtpMarkup()}</div>
+            <div class="ordnew-dtw ordnew-dtbox" data-slot="dtw">${dtpMarkup()}${immButton()}</div>
             <label class="ord-k" for="cnew-ribbon">리본문구</label>
             <input class="ord-in" id="cnew-ribbon" data-f="ribbonPhrase" value="${cDraft.ribbonPhrase}" placeholder="예) 삼가 고인의 명복을 빕니다" />
           </div>
+          ${dtNoteSlot("cnew-dtnote")}
           <div class="ord-row ord-row--full ord-row--top">
             <label class="ord-k" for="cnew-addr">배송지</label>
             <textarea class="ord-in ordnew-addr" id="cnew-addr" data-f="address" rows="1" placeholder="장례식장 · 예식장 주소"
@@ -1923,7 +1916,8 @@ export function mount(root, { nav }) {
     const missing2 = () => {
       const out = [];
       if (!cDraft.product) out.push("주문상품"); else if (cAmtBad) out.push("주문금액");
-      if (!DELIVER_AT_OK.test(String(cDraft.deliverAt || ""))) out.push("배송일시");
+      /* 날짜만 있으면 남은 필수는 '배송 시각'(시안 O-3) · 둘 다 없으면 '배송일시'. 날짜만 값은 저장되지 않는다(명세 — 날짜만이면 거부). */
+      if (!DELIVER_AT_OK.test(String(cDraft.deliverAt || ""))) out.push(deliverAtState(cDraft.deliverAt) === "date" ? "배송 시각" : "배송일시");
       if (!trim(cDraft.address)) out.push("배송지");
       if (!trim(cDraft.recipientName)) out.push("받는분");
       if (!trim(cDraft.ribbonPhrase)) out.push("리본문구");
@@ -1968,7 +1962,7 @@ export function mount(root, { nav }) {
       onSubmit: submitCreate,
       onClose: () => {
         cDestroy();
-        createModal = null; cDraft = null; cOver = null; cAmtBad = "";
+        createModal = null; cDraft = null; cOver = null; cAmtBad = ""; cImm = null; cImmKeep = { filled: null };
         cRenderReq = null; cRenderList = null; cRenderCli = null; cRenderSum = null; cReqRadios = null;
       },
     });
@@ -2161,12 +2155,20 @@ export function mount(root, { nav }) {
     if (dtp) {
       const tr = qs(dtp, ".ord-dtp__trigger");
       /* 칸 이름('배송일시') + 값 · 정산 달 안내를 설명으로(시안 O-01 aria-describedby). */
-      if (tr) { tr.id = "cnew-dt"; tr.setAttribute("aria-labelledby", "cnew-dt-k cnew-dt"); tr.setAttribute("aria-describedby", "cnew-ym"); }
-      cDds.push(makeDateTimePicker(dtp, {
+      /* 칸 아래 한 줄(꼬리표 · 도착 목표 · 시각 미입력 경고 — 시안 O-3)도 설명으로 잇는다. */
+      if (tr) { tr.id = "cnew-dt"; tr.setAttribute("aria-labelledby", "cnew-dt-k cnew-dt"); tr.setAttribute("aria-describedby", "cnew-ym cnew-dtnote"); }
+      const dtSet = (v) => { cDraft.deliverAt = v; syncYm(); createModal && createModal.syncFooter(); if (cImm) cImm.sync(); };
+      /* 칸 아래 한 줄은 피커가 닫힌 뒤에 맞춘다(onClose — 열린 채 줄이 서면 창 높이가 변해 패널이 뛰었다 · 고침 A1). */
+      const picker = makeDateTimePicker(dtp, { get: () => cDraft.deliverAt, set: dtSet, min: DP_MIN, max: DP_MAX, onClose: () => { if (cImm) cImm.sync(); } });
+      cDds.push(picker);
+      /* 즉시배송 버튼 — 누르면 슬롯 값으로 채우고 피커만 맞춘다(스텝을 다시 그리지 않는다 · 초점은 버튼에 남는다). 1분 타이머는 destroy 가 푼다. */
+      const reqEl = qs(pane, "#cnew-req");
+      cImm = bindImmDeliver(pane, {
+        slot: qs(pane, "#cnew-dtnote"), keep: cImmKeep, picker, set: dtSet, watch: reqEl,
         get: () => cDraft.deliverAt,
-        set: (v) => { cDraft.deliverAt = v; syncYm(); createModal && createModal.syncFooter(); },
-        min: DP_MIN, max: DP_MAX,
-      }));
+        request: () => (reqEl ? reqEl.value : cDraft.request),
+      });
+      cDds.push(cImm);
     }
     qsa(pane, "textarea.ord-in").forEach(autosize);
     syncYm(); syncAmt();
@@ -2484,9 +2486,15 @@ export function mount(root, { nav }) {
       hint: "창을 닫고 다시 누르세요",
     };
   }
+  /** '주문 정보 수정 N건' 이력 줄(바뀐 칸 목록 keys 와 함께) — 수정한 칸이 없으면 null. 저장 버튼(commitSave)과 주문취소가 앞서 쓰는
+   *  작업본 저장이 **같은 함수**를 쓴다(2026-12-03 고침 A3 — 예전엔 취소 길만 이 줄을 남기지 않아 포털의 '접수 뒤 수정됨' 이 빠졌다). */
+  function editLineOf(at) {
+    const n = dirtyCount();
+    if (!n) return null;
+    return { ...histEntry("edit", `주문 정보 수정 ${n}건`, at), keys: DIRTY_KEYS.filter((k) => String(editing[k] ?? "") !== String(baseline[k] ?? "")) };
+  }
   /** 쓰기 — 실패하면(저장 공간 한도) false 를 돌려 확인 창을 닫지 않는다(적은 사유를 잃지 않게). */
   function commitSave(imp, note) {
-    const n = dirtyCount();
     const stored = findOrder(editing.id);
     const merged = { ...editing, amount: Number(editing.amount) || 0 }; // 칸은 readWonInput 이 받은 숫자만 쓴다
     let autoDone = false;
@@ -2502,7 +2510,10 @@ export function mount(root, { nav }) {
     /* 이력은 레코드와 **한 번에** 저장한다(쓰기 하나 — 둘로 나누면 둘째가 실패할 때 '수정했는데 이력 없음' 이 남는다). */
     const hist = [...((stored && stored.history) || [])];
     const at = fmtAt(new Date());
-    if (n) hist.push(histEntry("edit", `주문 정보 수정 ${n}건`, at));
+    /* 바뀐 칸 목록 `keys` 를 같은 줄에 함께 남긴다(시안 L-2 · 2026-12-03) — 관리자 화면의 글 · 모양은 그대로이고, 포털 상세 창이
+       거래처가 보는 칸만 골라 '접수 뒤 수정됨' 을 말한다(data/portal-orders.js editedOf — 처리 메모 · 사진 · 인수자만 바뀐 저장은 세지 않는다). */
+    const edl = editLineOf(at);
+    if (edl) hist.push(edl);
     /* 지역 규칙 알림(시안 O-11 · 브리프 1.5) — 배송지나 상품을 바꾼 저장이 주의 알림(배송 불가 · 허용 상품 아님)에 걸려 있고 그 알림이 저장본의
        확인 기록과 다를 때만 한 줄 · 같은 쓰기에 regionAck(주의 알림이 없어진 저장이면 비운다 · 바꾸지 않은 저장은 그대로). 판정은 저장 전
        상태로 한다(같은 저장이 배송완료로 바꿔도 — 상자가 '이대로 저장하면 한 줄이 남습니다' 라고 말한 것과 어긋나지 않게). 저장을 막지 않는다. */
@@ -2863,7 +2874,10 @@ export function mount(root, { nav }) {
           /* 지역 규칙 알림 줄 · regionAck 도 저장 버튼(commitSave)과 같은 판정으로 같은 쓰기에(시안 O-11) — 옮김 줄보다 앞. */
           const cAt = fmtAt(new Date());
           const rsC = regionSaveOf({ mode: "save", stored: stNow, next: rec, at: cAt });
+          /* 함께 저장되는 수정도 저장 버튼과 같은 '주문 정보 수정 N건' 줄(keys 포함)을 맨 앞에 남긴다(고침 A3 — 포털 '접수 뒤 수정됨' 이 그 줄을 본다). */
+          const edC = editLineOf(cAt);
           const addC = [
+            ...(edC ? [edC] : []),
             ...(rsC.line ? [histEntry("region", rsC.line, cAt)] : []),
             ...(cmv ? [histEntry("edit", closedMoveLine(cmv))] : []),
           ];

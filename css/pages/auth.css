@@ -612,6 +612,33 @@
   gap: 14px;
 }
 
+/* 가입 3단계 '계정 구분'(시안 A-06 · 2026-12-03) — 라벨 줄 = [라벨 + '선택' 꼬리표 … 글자 수 n/40].
+   꼬리표는 라벨 안(칸 이름이 '계정 구분 선택'), 글자 수는 라벨 밖 형제(aria-hidden — 이름에 섞이지 않게).
+   .rf--cnt 의 relative 는 안쪽 .sr-only('최대 40자')의 기준이다 — 없으면 기준이 문서가 되어 굴림 칸 밖으로 삐져나간다. */
+.rf--cnt { position: relative; }
+.rf__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rf__opt {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: var(--r-sm);
+  background: var(--c-fill-2);
+  color: var(--c-text-3);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+.rf__cnt {
+  font-size: var(--fs-12);
+  color: var(--c-text-4);
+  white-space: nowrap;
+}
+
 /* 예전 '계약서 전자서명' 버튼 규칙(.rf-sign*)은 버튼과 함께 지웠다(T2 · V20 · 2026-11-11). */
 
 /* ── nav buttons ────────────────────────────────────────── */
@@ -863,4 +890,6 @@
 .rf-inv__tbl td { color: var(--c-text-2); }
 @media (max-width: 420px) {
   .rf-inv__steps li { grid-template-columns: 1fr; gap: 2px; }
+  /* 시안 A-06 이 한 줄 두 칸으로 묶은 '대표자명 | 계산서 수신 이메일' — 좁은 폭에서는 이식 전처럼 한 칸씩(자리표시가 잘렸다 · 390 폭 글 자리 98px). */
+  .rf-grid2--stack { grid-template-columns: 1fr; }
 }

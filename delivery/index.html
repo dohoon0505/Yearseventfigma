@@ -2,123 +2,28 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- 탭 제목은 모든 상태에서 같다 — 인수자 · 주문 값을 싣지 않는다(탭 목록 · 방문 기록에 남는다 · 시안 L-01 메모) -->
     <title>배송완료 리포트 | 올해의경조사</title>
     <meta name="robots" content="noindex" />
+    <!-- 토큰 주소가 다른 사이트로 새지 않게(명세 8.3 · 처리방침 제15조 ③ 과 같은 뜻) -->
+    <meta name="referrer" content="no-referrer" />
+    <!-- 카카오톡으로 다시 전달할 때 미리보기 카드 — 정적 문구(주문 값 · 그림 · 주소 메타 없음) -->
+    <meta property="og:title" content="올해의경조사 배송완료 리포트" />
+    <meta property="og:description" content="경조상품의 배송 사진과 완료 내용을 확인할 수 있습니다." />
     <link rel="icon" type="image/png" href="../assets/Black_Logo_Simbol.png" />
 
     <!-- Pretendard — 우리 서버에서 낸다(약관 v0.3 B6 · V15 · 2026-11-11 — 예전 jsDelivr CDN · relative to /delivery/) -->
     <link rel="stylesheet" href="../fonts/pretendard/pretendard.css" />
 
-    <!-- 거래처(user) 디자인 시스템 (relative to /delivery/) -->
+    <!-- Shared styles (relative to /delivery/) — 공용 .lightbox 는 components.css -->
     <link rel="stylesheet" href="../css/tokens.css" />
     <link rel="stylesheet" href="../css/base.css" />
+    <link rel="stylesheet" href="../css/components.css" />
     <link rel="stylesheet" href="../css/pages/delivery-public.css" />
   </head>
   <body>
-    <div class="dc">
-      <!-- 헤더: 브랜드 · 문서종류 -->
-      <header class="dc__header">
-        <div class="dc__brand">
-          <img class="dc__logo" src="../assets/Black_Logo_Simbol.png" alt="올해의경조사" />
-          <span class="dc__brandname">올해의경조사</span>
-        </div>
-        <span class="dc__doctype">배송완료 리포트</span>
-      </header>
-
-      <main class="dc__main">
-        <article class="paper">
-          <!-- 문서 머리 -->
-          <header class="masthead reveal" style="--rd: 0.06s">
-            <div class="masthead__top">
-              <p class="masthead__eyebrow">배송완료 리포트</p>
-              <span class="masthead__no mono" id="order-no">No.—</span>
-            </div>
-            <h1 class="masthead__title" id="hero-headline">
-              화환 배송을 완료했습니다
-            </h1>
-          </header>
-
-          <!-- 배송완료 이미지 (2:3 세로비율) -->
-          <figure class="evidence reveal" style="--rd: 0.12s">
-            <div class="evidence__fig">
-              <img
-                class="evidence__img"
-                id="photo"
-                src="./sample.png"
-                alt="현장에 전달된 경조화환 사진"
-              />
-              <span class="evidence__chip">
-                <svg class="icon" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M20 6 9 17l-5-5" />
-                </svg>
-                배송완료
-              </span>
-              <button
-                class="evidence__zoom"
-                id="photo-zoom"
-                type="button"
-                aria-label="배송 사진 크게 보기"
-              ></button>
-            </div>
-          </figure>
-
-          <hr class="rule" />
-
-          <!-- 수령인 -->
-          <section class="stub reveal" style="--rd: 0.18s">
-            <p class="sectitle">수령 확인</p>
-            <div class="resolve__actual">
-              <p class="resolve__k">경조화환 수령자 · 현장 확인</p>
-              <p class="resolve__name" id="receiver-name">—</p>
-            </div>
-          </section>
-
-          <hr class="rule" />
-
-          <!-- 주문 정보 -->
-          <section class="ledger reveal" style="--rd: 0.24s">
-            <p class="sectitle">주문 정보</p>
-            <dl class="ledger__list">
-              <div class="lrow">
-                <dt class="lrow__k">주문일시</dt>
-                <dd class="lrow__v" id="v-date">—</dd>
-              </div>
-              <div class="lrow">
-                <dt class="lrow__k">배송주소</dt>
-                <dd class="lrow__v" id="v-place">—</dd>
-              </div>
-              <div class="lrow">
-                <dt class="lrow__k">받는분</dt>
-                <dd class="lrow__v" id="v-recipient">—</dd>
-              </div>
-              <div class="lrow">
-                <dt class="lrow__k">보내는분</dt>
-                <dd class="lrow__v" id="v-sender">—</dd>
-              </div>
-            </dl>
-          </section>
-
-          <!-- 진위 확인 푸터 -->
-          <footer class="docfoot reveal" style="--rd: 0.3s">
-            <div class="docfoot__brand">
-              <img class="docfoot__logo" src="../assets/Black_Logo_Simbol.png" alt="" />
-              <span class="docfoot__name">올해의경조사</span>
-            </div>
-            <p class="docfoot__legal">
-              본 페이지는 배송 완료 시점에 자동 생성된 배송완료 리포트입니다.
-              <span class="mono" id="foot-no">No.—</span>
-            </p>
-            <div class="seal" aria-hidden="true">
-              <span class="seal__ring"></span>
-              <span class="seal__top">배송완료</span>
-              <span class="seal__date" id="seal-date"></span>
-            </div>
-          </footer>
-        </article>
-      </main>
-    </div>
-
-    <script src="../js/public-delivery.js"></script>
+    <div id="app" class="dc"></div>
+    <script type="module" src="../js/public-delivery.js"></script>
   </body>
 </html>

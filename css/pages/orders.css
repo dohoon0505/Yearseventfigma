@@ -1,11 +1,11 @@
 /* ============================================================
-   orders.css — RealTimeOrders (실시간 주문처리 내역)
+   orders.css — 포털 '실시간 주문내역' (#/app/orders · 시안 L-2 · 2026-12-03)
+   색은 tokens.css 토큰만. 필터 카드 · 표는 공용 .bf-* · tableGrid 이고 여기는 이 화면 스코프(.page-orders)만 둔다.
    ============================================================ */
 .page-orders {
   padding: 24px;
 }
-/* 폭은 1300px 까지 — 예전 `width: 1300px` 고정은 본문 칸(좌우 패딩 뺀 폭 — 1280 창에서 1,012px · 1440 에서 1,172px)보다 넓어 필터 카드와 표가
-   오른쪽으로 넘쳤다(가로 스크롤 264px · '주소지' 검색칸이 화면 밖). 넓은 창에서는 예전과 같다. */
+/* 폭은 1300px 까지 — 예전 `width: 1300px` 고정은 본문 칸보다 넓어 필터 카드와 표가 오른쪽으로 넘쳤다. */
 .orders-inner {
   width: 100%;
   max-width: 1300px;
@@ -14,114 +14,67 @@
   gap: 16px;
 }
 
-/* ── Filter panel ───────────────────────────────────────── */
+/* ── 필터 카드 한 줄 ─────────────────────────────────────── */
 .orders-chips {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  flex-wrap: wrap;
 }
-/* 상태 칩 — 색 의미(주문접수=파랑 · 배송완료=초록)를 살려 .bf-seg 대신 존치.
-   활성 칩만 JS 가 --st-bg/--st-fg 를 주입하고, 색 리터럴은 STATUS_STYLE(토큰)에만 있다. */
+/* 상태 버튼 다섯(+건수) — 고른 것은 상태와 상관없이 검정(시안). */
 .orders-statbtn {
-  padding: 6px 12px;
-  border-radius: 4px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
   font-size: var(--fs-13);
-  font-weight: var(--fw-medium);
+  font-weight: var(--fw-bold);
+  white-space: nowrap;
   background: var(--c-surface);
-  color: var(--c-text-muted);
-  border: 1px solid var(--c-border);
-  /* 고를 때 바뀌는 색만 흘린다 — 예전 `transition: all` 은 초점 테두리(전역 인디고 2px)까지 흘려, Tab 으로 닿을 때마다 글자색·3px 에서
-     인디고·2px 로 0.15초 동안 번지며 나타났다(2026-10-19 실측 — 다른 버튼의 테두리는 바로 선다). */
+  color: var(--c-text-2);
+  border: 1px solid var(--c-border-input-2);
+  cursor: pointer;
+  /* 고를 때 바뀌는 색만 흘린다 — `transition: all` 은 초점 테두리(전역 인디고 2px)까지 흘려 Tab 으로 닿을 때마다 번졌다(2026-10-19). */
   transition: background-color 0.15s, color 0.15s, border-color 0.15s;
 }
+.orders-statbtn:hover { border-color: var(--c-border-strong); }
 .orders-statbtn.is-active {
-  background: var(--st-bg);
-  color: var(--st-fg);
-  border-color: var(--st-fg);
-}
-.orders-statbtn--all.is-active {
   background: var(--c-text-strong);
   color: var(--c-surface);
   border-color: var(--c-text-strong);
 }
-/* 탭 행 없이 메인 행을 3단 적층하는 orders 전용 — 페이지 한정 오버라이드(특이도 ↑) */
-.page-orders .bf-row + .bf-row { border-top: 1px solid var(--c-divider); }
-.orders-check {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  user-select: none;
-  margin-left: 16px;
-}
-.orders-check:first-of-type {
-  margin-left: 0;
-}
-.orders-check input {
-  accent-color: var(--c-orange);
-  width: 14px;
-  height: 14px;
-}
-.orders-check span {
-  font-size: var(--fs-13);
-  color: var(--c-text-muted);
-}
-.orders-check span.is-on {
-  color: var(--c-orange);
-}
-.orders-flow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-  font-size: var(--fs-13);
-  color: var(--c-text-faint);
-}
-.orders-flowtag {
-  padding: 2px 8px;
-  border-radius: 3px;
-  font-size: var(--fs-13);
-}
-.orders-daterange {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid var(--c-border-input-2);
-  border-radius: 4px;
-  padding: 6px 12px;
-  margin-right: 16px;
-  background: var(--c-surface-hover);
-}
-.orders-daterange span {
-  font-size: var(--fs-13);
-  color: var(--c-text-2);
-}
-.orders-daterange .icon {
-  color: var(--c-text-faint);
-}
+.orders-statcnt { font-weight: var(--fw-medium); }
+.or-srch { width: 200px; height: 34px; }
 
-/* ── Notice + count + table ─────────────────────────────── */
-.orders-notice {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--c-notice-bg);
-  border: 1px solid var(--c-notice-border);
-  border-radius: 4px;
-  padding: 8px 16px;
-}
-.orders-notice p {
-  font-size: var(--fs-14);
+/* ── 건수 줄 ─────────────────────────────────────────────── */
+.orders-count {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  font-size: var(--fs-12);
   color: var(--c-text-4);
 }
-.orders-count {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-  font-size: var(--fs-13);
-  color: var(--c-text-muted);
+.or-total { font-size: var(--fs-13); font-weight: var(--fw-bold); color: var(--c-text-strong); }
+.or-total strong { color: var(--c-text-strong); }
+.orders-count .rt-leg { color: var(--c-text-2); }
+.or-help { margin-left: auto; font-size: var(--fs-12); color: var(--c-text-4); }
+
+/* ── 표(9열) ───────────────────────────────────────────────
+   1280 에 9열을 넣으려고 이 화면만 칸 글자 13px · 좌우 10px(시안도 13px). 열 폭 변수는 orders.js columns 가 읽는다(폴백 = 넓은 창 값). */
+.page-orders {
+  --or-no: 118px; --or-when: 112px; --or-to: 96px; --or-prod: 128px;
+  --or-amt: 110px; --or-st: 90px; --or-req: 110px; --or-photo: 52px;
 }
-.orders-count strong {
-  color: var(--c-text-strong);
+@media (max-width: 1400px) {
+  .page-orders {
+    /* 배송요청일시는 '12월 13일 13:30'(13px 약 89px) + 칸 여백 20 이 들어가야 해서 넓은 창과 같은 112px 다(1280 실측 — 104 면 말줄임).
+       찾기 칸은 1280 에서도 200px(시안 160 은 돋보기 아이콘이 없는 칸이라 자리표시가 잘렸다 · 필터 한 줄에 여유가 있다). */
+    --or-no: 112px; --or-when: 112px; --or-to: 84px; --or-prod: 116px;
+    --or-amt: 104px; --or-st: 86px; --or-req: 96px; --or-photo: 48px;
+  }
 }
+.page-orders .table-grid__cell { padding: 10px; font-size: var(--fs-13); }
+.page-orders .table-grid__head .table-grid__cell { font-size: var(--fs-12); font-weight: var(--fw-semibold); color: var(--c-text-4); white-space: nowrap; }
+.page-orders .table-grid__row .table-grid__cell { color: var(--c-text); min-height: 46px; }
+/* 취소 줄은 글자를 흐리게(줄 바탕은 --row-tone 이 칠한다 — 배경을 건드리지 않는다). 주문번호 · 수수료는 진한 그대로. */
+.page-orders .table-grid__row.ordrow--void .table-grid__cell { color: var(--c-text-4); }
 .orders-trunc {
   flex: 1;
   min-width: 0;
@@ -129,36 +82,139 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 주문번호 — 상세를 여는 진짜 버튼(키보드 입구 · 줄에는 tabindex 를 달지 않는다). */
+.or-no {
+  padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; font-weight: var(--fw-bold); color: var(--c-text-strong);
+  text-decoration: underline; text-underline-offset: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
+.or-amt-void { display: flex; flex-direction: column; line-height: 1.35; }
+.or-amt-void__was { text-decoration: line-through; color: var(--c-text-4); }
+.or-amt-void__fee { font-size: var(--fs-12); font-weight: var(--fw-bold); color: var(--c-text-strong); white-space: nowrap; }
 .orders-badge {
-  padding: 4px 8px;
-  border-radius: 4px;
-  font-size: var(--fs-13);
-  font-weight: var(--fw-medium);
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: var(--fs-12);
+  font-weight: var(--fw-bold);
   white-space: nowrap;
 }
+/* 사진 — 배송완료 줄에만(시안 30px 흰 버튼 · 회색 테두리). 표 끝 칸이라 링(바깥 4px)이 칸 여백 안에 든다. */
 .orders-photo {
-  width: 32px;
-  height: 32px;
-  border-radius: 5px;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0 auto;
-  transition: background 0.15s;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-input-2);
+  color: var(--c-text-2);
+  cursor: pointer;
+  transition: background-color 0.15s;
 }
-.orders-photo.has {
-  background: var(--c-photo-bg);
-  border: 1px solid rgba(241, 90, 42, 0.3);
-  color: var(--c-orange);
+.orders-photo:hover { background: var(--c-surface-3); }
+
+/* ── 결과 0건 — 표 자리의 빈 카드 ─────────────────────────── */
+.or-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 56px 24px; text-align: center;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: 12px;
 }
-.orders-photo.has:hover {
-  background: var(--c-photo-accent);
+.or-empty__t { font-size: var(--fs-16); font-weight: var(--fw-bold); color: var(--c-text-strong); }
+.or-empty__d { font-size: var(--fs-14); color: var(--c-text-2); word-break: keep-all; }
+.or-empty__btn { height: 40px; padding: 0 16px; }
+
+/* ── 상세 창(시안 L02-d-* · 읽기 전용) ─────────────────────
+   셸은 공용 openDialog 680(.dlg-* — 머리 · 발 고정 · 본문만 굴림). 창은 document.body 에 붙어 .page-orders 스코프가 닿지 않으므로
+   패널 스코프 `.modal-panel--ordview` 다. 치수는 시안 값 · 색은 토큰만. */
+.modal-panel--ordview .ov-body { display: flex; flex-direction: column; gap: 18px; padding: 20px 24px; }
+/* 본문이 굴림 칸(flex column)이라 자식이 줄어들면 넘칠 때 '취소된 주문입니다' 띠가 34px 에서 눌렸다(1440x900 취소 창 실측) — 줄지 않게. */
+.modal-panel--ordview .ov-body > * { flex: 0 0 auto; }
+/* 본문이 넘치면 크롬이 그 굴림 칸을 Tab 정거장으로 삼는다(창 안에 다른 조작이 없다 · 1280x720) — 바깥 링은 패널(overflow:hidden)에
+   양옆이 잘려 안쪽으로 그린다(초점 ① 잘림 규칙). */
+.modal-panel--ordview .ov-body:focus-visible { outline-offset: -2px; }
+/* 진행 줄 — 세 칸 같은 폭 · 지금 단계만 진한 면(글자로도 · aria-current 로도 말한다). */
+.modal-panel--ordview .ov-steps { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.modal-panel--ordview .ov-step {
+  flex: 1 1 0; min-width: 0; height: 34px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: var(--fs-13); font-weight: var(--fw-bold);
+  background: var(--c-fill-2); color: var(--c-text-2);
 }
-.orders-photo.no {
-  background: var(--c-fill-1);
-  border: 1px solid var(--c-border-light);
-  color: var(--c-text-dim);
+.modal-panel--ordview .ov-step.is-now { background: var(--c-text-strong); color: var(--c-surface); }
+.modal-panel--ordview .ov-canceled {
+  height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  font-size: var(--fs-13); font-weight: var(--fw-bold);
+  background: var(--c-fill-hover); color: var(--c-text);
 }
-.orders-photo.no:hover {
-  background: var(--c-divider);
+/* 정보 줄 — 라벨 96px | 값. 긴 값은 줄바꿈(말줄임 없음 — 확인하러 오는 창이라 끝까지 보인다). */
+.modal-panel--ordview .ov-dl { margin: 0; }
+.modal-panel--ordview .ov-dl__row {
+  display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px;
+  padding: 8px 0; border-top: 1px solid var(--c-border);
+}
+.modal-panel--ordview .ov-dl dt { font-size: var(--fs-13); color: var(--c-text-4); line-height: 1.5; }
+.modal-panel--ordview .ov-dl dd {
+  margin: 0; min-width: 0; font-size: var(--fs-14); font-weight: var(--fw-semibold); color: var(--c-text);
+  line-height: 1.5; overflow-wrap: anywhere;
+}
+/* '접수 뒤 수정됨' 꼬리표 — 값 글 뒤에 붙는다(줄이 꺾이면 다음 줄로 통째로). */
+.modal-panel--ordview .ov-edited {
+  display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 6px; vertical-align: 1px;
+  font-size: var(--fs-12); font-weight: var(--fw-bold); line-height: 1.4; white-space: nowrap;
+  background: var(--c-blue-soft-2); color: var(--c-indigo-hover);
+}
+/* 안내 상자(접수 뒤 수정) */
+.modal-panel--ordview .ov-note {
+  display: flex; align-items: flex-start; gap: 8px; margin: 0;
+  padding: 10px 12px; border-radius: 8px; background: var(--c-blue-soft-2);
+  font-size: var(--fs-13); line-height: 1.5; color: var(--c-text); word-break: keep-all;
+}
+.modal-panel--ordview .ov-note svg { flex: 0 0 auto; margin-top: 2px; color: var(--c-indigo-hover); }
+/* 배송완료 — 왼쪽 180px 사진 칸(3:4) + 오른쪽 정보 줄. */
+.modal-panel--ordview .ov-split { display: flex; align-items: flex-start; gap: 16px; }
+.modal-panel--ordview .ov-split__main { flex: 1 1 auto; min-width: 0; }
+.modal-panel--ordview .ov-photo { flex: 0 0 180px; display: flex; flex-direction: column; gap: 6px; }
+.modal-panel--ordview .ov-photo__btn {
+  display: block; width: 180px; height: 240px; padding: 0; overflow: hidden; cursor: zoom-in;
+  border-radius: 10px; border: 1px solid var(--c-border-input-2); background: var(--c-fill-press);
+}
+.modal-panel--ordview .ov-photo__btn img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* 사진이 칸을 꽉 채운 버튼이라 바깥 링이 본문 굴림 칸 가장자리에 닿지 않게 안쪽으로(초점 ① 잘림 규칙). */
+.modal-panel--ordview .ov-photo__btn:focus-visible { outline-offset: -2px; }
+.modal-panel--ordview .ov-photo__cap { margin: 0; font-size: var(--fs-12); line-height: 1.5; color: var(--c-text-2); word-break: keep-all; }
+/* 날짜 · 시각 한 덩어리 — 180px 칸에서 '11월 28일' / '17:00 배송완료' 로 갈렸다(꺾여도 이 덩어리 밖에서). */
+.modal-panel--ordview .ov-photo__cap .ov-nw { white-space: nowrap; }
+/* 취소 상자 — 정보 줄과 같은 96px 격자(줄 선 없음 · 값은 한 단계 굵게). */
+.modal-panel--ordview .ov-cancel {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 12px 14px; border-radius: 10px;
+  border: 1px solid var(--c-border-input-2); background: var(--c-surface-2);
+}
+.modal-panel--ordview .ov-dl--plain .ov-dl__row { padding: 0; border-top: 0; }
+.modal-panel--ordview .ov-dl--plain { display: flex; flex-direction: column; gap: 6px; }
+.modal-panel--ordview .ov-dl--plain dd { font-weight: var(--fw-bold); }
+.modal-panel--ordview .ov-cancel__sub { display: block; margin-top: 2px; font-size: var(--fs-12); font-weight: var(--fw-semibold); color: var(--c-text-2); word-break: keep-all; }
+.modal-panel--ordview .ov-cancel__note { margin: 0; font-size: var(--fs-12); line-height: 1.5; color: var(--c-text-2); word-break: keep-all; }
+/* 처리 이력 — 거래처용 줄만(data/portal-orders clientHistoryOf). 상자 안 두 번째 스크롤러는 두지 않는다(창 본문이 굴린다). */
+.modal-panel--ordview .ov-hist {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 14px; border-radius: 10px; border: 1px solid var(--c-border);
+}
+.modal-panel--ordview .ov-hist__t { margin: 0; font-size: var(--fs-13); font-weight: var(--fw-bold); color: var(--c-text-strong); }
+.modal-panel--ordview .ov-hist__list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.modal-panel--ordview .ov-hist__row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: var(--fs-13); line-height: 1.5; }
+.modal-panel--ordview .ov-hist__lbl { min-width: 0; font-weight: var(--fw-semibold); color: var(--c-text); overflow-wrap: anywhere; }
+.modal-panel--ordview .ov-hist__at { flex: 0 0 auto; color: var(--c-text-4); white-space: nowrap; }
+/* 강제 색(고대비)은 면을 지운다 — 지금 단계 · 꼬리표 · 띠를 테두리로 가른다. */
+@media (forced-colors: active) {
+  .modal-panel--ordview .ov-step,
+  .modal-panel--ordview .ov-canceled { border: 1px solid CanvasText; }
+  .modal-panel--ordview .ov-step.is-now { border-width: 3px; }
+  .modal-panel--ordview .ov-edited,
+  .modal-panel--ordview .ov-note { border: 1px solid CanvasText; }
 }

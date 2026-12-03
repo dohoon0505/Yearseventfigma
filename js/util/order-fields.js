@@ -61,6 +61,11 @@ export const dash = (v) => (v != null && String(v).trim() ? v : "-");
 export const fmtFull = (s) => (s ? String(s).replace(/\//g, "-").replace("T", " ") : "-");
 /** 배송일시가 **날짜와 시각 모두** 있는지(명세 4.3 · M32 — 등록·수정·포털 공통 필수). 등록 모달 두 곳의 필수 판정이 쓴다. */
 export const DELIVER_AT_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+/** 배송일시에 **날짜가** 있는지(시각은 있든 없든 — 2026-12-03 시안 O-3). 날짜만 있는 작업본도 정산 달 안내 · 막힘(intakeBlockOf)은
+    판정한다 — 필수 판정은 그대로 DELIVER_AT_OK 다(날짜만이면 '배송 시각' 이 남은 필수). */
+export const DELIVER_DATE_OK = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/;
+/* 날짜만 값의 갈래 · 낱말은 util/date.js 한 곳(피커 ui.js 도 부른다) — 등록 창은 여기서 받아도 된다. */
+export { deliverAtState, NO_TIME_WORD, NEED_TIME_TEXT } from "./date.js";
 
 /* 위 세 포맷을 전부 받는 파서 (없거나 깨지면 null) */
 export function parseFlexDate(s) {
