@@ -46,7 +46,9 @@ import { histEntry } from "../data/order-history.js";
 import { sharedBizKeys, displayName } from "../util/biz.js";
 import { store, ALL_PRODUCTS, productKey, priceNum, receivingContacts, MSG_RECEIVE } from "../store.js";
 import { invoiceDayOf, periodOf, periodLabel, fmtKoShortTime, fmtAt } from "../data/settlement-rules.js";
-import { readWonInput, settleWonInput, parseWon, MAX_ORDER_AMOUNT, DELIVER_AT_OK, DELIVER_DATE_OK, deliverAtState, dtpMarkup } from "../util/order-fields.js";
+import { readWonInput, settleWonInput, parseWon, MAX_ORDER_AMOUNT, DELIVER_AT_OK, DELIVER_DATE_OK, deliverAtState, dtpMarkup, reqMark, fieldWrap } from "../util/order-fields.js";
+/* 비울 수 없는 칸(시안 O-04 · 명세 4.3 · 6.4 ORDER_FIELD_REQUIRED) — 상세 창의 판정 · 이유 글. 배송완료 토스트 글도 여기(B2C 와 같은 글). */
+import { requiredGapsOf, requiredLineOf, requiredKeysOf, deliveredToast } from "../data/order-required.js";
 import { immButton, dtNoteSlot, bindImmDeliver } from "../util/imm-deliver.js";
 import { settlementOf, settlementImpactOf, intakeBlockOf, withUnbilled, unbilledLine, unbilledWhy } from "../util/settlement.js";
 /* 잠긴 달·발행이 지난 거래 없는 달의 배송 전 주문을 다른 달로 옮길 때(E1) · 그 밖의 달의 배송 전 주문을 그런 달로 옮길 때(F1) — 막지
@@ -67,6 +69,7 @@ import {
   dateCell, addrCell, photoFlag, notiFlag, amtCell, editBtn, onRowOpen,
   makeImageBox, openStaffPicker, openDeleteConfirm, editIndexOf, focusAfterDelete, focusAfterClose, focusAfterSave, focusAfterStep,
   ordHeader, bindOrdMenu, card, renderFields, autosize, railV2, summaryBodyV2, historyBody, histScrollEnd, footerV2,
+  setSaveLine, dropCountLead, joinReason, syncFieldMarks,
 } from "../util/order-screen.js";
 /* ⚠️ 주문 레코드는 **저장 함수로만** 고친다(b2bUpsert·b2bPushHistory·b2bCancel·…) — b2b-mock 이 변경분을
    store 에 영속한다. `findOrder()` 로 받은 레코드에 pushHistory·필드 대입을 직접 하면 새로고침에 사라진다. */
@@ -296,15 +299,19 @@ export function mount(root, { nav }) {
      발주정보 서술자 — 상세 창이 쓴다(아래 detailDeliverFields · DIRTY_KEYS). 등록 창은 같은 키를 직접 그린다. */
   const DELIVER_FIELDS = [
     { k: "deliverAt", label: "배송일시", type: "datetime", full: true },
-    { k: "address", label: "배송지", type: "textarea", full: true, ph: "배송지 주소를 입력하세요" },
-    { k: "recipientName", label: "받는분", type: "text", ph: "예) 故 김○○" },
+    { k: "address", label: "배송지", type: "textarea", full: true, ph: "배송지 주소를 입력하세요", req: true },
+    { k: "recipientName", label: "받는분", type: "text", ph: "예) 故 김○○", req: true },
     { k: "recipientPhone", label: "연락처", type: "tel", ph: "010-0000-0000" },
-    { k: "ribbonPhrase", label: "리본문구", type: "text", full: true, ph: "예) 삼가 고인의 명복을 빕니다" },
-    { k: "ribbonSender", label: "보내는분", type: "text", full: true, ph: "예) ○○회사 임직원 일동" },
+    { k: "ribbonPhrase", label: "리본문구", type: "text", full: true, ph: "예) 삼가 고인의 명복을 빕니다", req: true },
+    { k: "ribbonSender", label: "보내는분", type: "text", full: true, ph: "예) ○○회사 임직원 일동", req: true },
     { k: "request", label: "요청사항", type: "textarea", full: true, ph: "거래처가 남긴 요청사항" },
   ];
   /* 적용 단가는 파생값이라 dirty 대상이 아니다 */
   const DIRTY_KEYS = ["ordererName", "product", "amount", ...DELIVER_FIELDS.map((d) => d.k), "receiver", "memo", "image"];
+  /* 비울 수 없는 칸(시안 O-04) — 주문상품 · 배송일시 · 배송지 · 받는분 · 리본문구 · 보내는분. 판정 · 이유 글은 data/order-required.js.
+     '주문 요청자' 칸은 넣지 않는다(명세 6.4 필수값 표에 없다 — 표의 요청자 행은 접수 · 취소 안내를 받는 요청자 기록으로 이 칸과 다른 값). */
+  const REQ_KEYS = requiredKeysOf("B2B");
+  const editedKeys = () => (baseline ? DIRTY_KEYS.filter((k) => String(editing[k] ?? "") !== String(baseline[k] ?? "")) : []);
 
   const canComplete = () => !!editing?.image && !!String(editing?.receiver || "").trim();
   /** 이 레코드를 저장하면 배송완료로 바뀌는가 — 주문접수 + 사진 + 인수자(commitSave 의 자동 전환). 저장 전 판정도 **같은 모양**을 본다
@@ -625,9 +632,10 @@ export function mount(root, { nav }) {
   /* 발주정보 첫 줄 — 배송일시 피커(190px) + 같은 줄 안내(시안 S-06). 안내 글자·색은 syncDeliv 가 정한다(다시 그리지 않는다). */
   const delivRow = () => html`
     <div class="ord-row ord-row--full">
-      <label class="ord-k" for="${DELIV_ID}">배송일시</label>
+      <label class="ord-k" for="${DELIV_ID}">배송일시${reqMark()}</label>
       <div class="ord-delivf" data-slot="delivf">
         ${dtpMarkup()}
+        <span class="ord-fw__tag" data-tag="deliverAt" hidden></span>
         <span class="ord-delivf__why" id="${DELIV_WHY}" data-slot="delivwhy"></span>
       </div>
     </div>`;
@@ -705,16 +713,16 @@ export function mount(root, { nav }) {
       </div>
       <div class="ord-row">
         <label class="ord-k" for="ord-orderer">주문 요청자</label>
-        <input class="ord-in" id="ord-orderer" data-f="ordererName" value="${editing.ordererName ?? ""}" placeholder="예) 총무팀 · 한지훈" />
+        ${fieldWrap("ordererName", html`<input class="ord-in" id="ord-orderer" data-f="ordererName" value="${editing.ordererName ?? ""}" placeholder="예) 총무팀 · 한지훈" />`)}
         <span class="ord-k">연락처</span><span class="ord-val ord-val--num" data-slot="reqphone" title="${rp.title}">${rp.text}</span>
       </div>
       <div class="ord-row">
-        <span class="ord-k">주문상품</span><div class="ord-prodcell" data-slot="prodcell">${prodCell()}</div>
+        <span class="ord-k">주문상품${reqMark()}</span>${fieldWrap("product", html`<div class="ord-prodcell" data-slot="prodcell">${prodCell()}</div>`, { req: true })}
         <span class="ord-k">알림 수신</span><span class="ord-val ${nt.empty ? "is-empty" : ""}" data-slot="notify" title="${nt.title}">${nt.text}</span>
       </div>
       <div class="ord-row ord-row--full">
         <label class="ord-k" for="${AMT_ID}">주문금액</label>
-        <div class="ord-amtf" data-slot="amtbox">${amtBox()}</div>
+        ${fieldWrap("amount", html`<div class="ord-amtf" data-slot="amtbox">${amtBox()}</div>`)}
       </div>
       ${/* '단가 기준'(시안 O-11) — 카드 마지막 줄 · 칸은 늘 있고 말할 것이 있을 때만 줄이 선다(빈 칸 = 줄 높이 0 · 라벨 감춤 · 위 줄 아래 선도
            걷어 예전과 같다 — components.css 'O-11'). ⚠️ 칸 안쪽 앞뒤에 공백을 두지 않는다(:empty). */ ""}
@@ -726,7 +734,8 @@ export function mount(root, { nav }) {
   function deliverBody() {
     const defs = detailDeliverFields(editing);
     const i = defs.findIndex((d) => d.k === "address");
-    return html`${delivRow()}${renderFields(defs.slice(0, i + 1), editing)}${regionAlertSlot(RALERT_ID, dAlertView(), "row")}${renderFields(defs.slice(i + 1), editing)}`;
+    const MARKS = { marks: true }; // 칸마다 [경고 표지][칸][꼬리표] 감싸개(order-fields fieldWrap · 시안 O-04)
+    return html`${delivRow()}${renderFields(defs.slice(0, i + 1), editing, MARKS)}${regionAlertSlot(RALERT_ID, dAlertView(), "row")}${renderFields(defs.slice(i + 1), editing, MARKS)}`;
   }
 
   /* 요약 — 상품 · 담당자 · 'M월 정산' 줄. 거래처·귀속월은 시안대로 주문정보 카드로 옮겼다.
@@ -888,22 +897,25 @@ export function mount(root, { nav }) {
     let text, cls, tip = "", ask = false;
     if (feeLow) { text = feeLow.message; cls = "is-block"; }
     else if (pre) { text = lockSentence(pre, pre.isOld ? "다른 달로 옮길" : "그 달로 옮길"); cls = "is-block"; tip = pre.reason; }
-    else if (unsaved) { text = n ? `수정한 항목 ${n}개 · ${unsaved}` : unsaved; cls = "is-block"; tip = unsavedTip; }
+    /* '수정한 항목 N개' 는 오른쪽 칩이 말한다(시안 O-04 · order-screen setSaveLine) — 왼쪽 글에서는 그 앞마디를 던다. */
+    else if (unsaved) { text = unsaved; cls = "is-block"; tip = unsavedTip; }
     else if (!n) { text = savedAt ? `저장됨 · ${savedAt}` : "변경 없음"; cls = savedAt ? "is-saved" : ""; }
     /* 그 밖의 저장 줄은 util/settlement.js::orderSaveLineOf 한 곳이 고른다(시험이 같은 함수를 부른다 · 2026-10-23 검증):
        이 저장이 배송완료로 바꾸는데 그 달이 잠겼다(D3 — 막지 않고 금액이 그 달에 들지 않는다는 것만) → 확인 창이 뜰 저장 → 배송 전 주문을
        잠긴 달에서(E1) · 잠긴 달로(F1) 옮기는 중(막지 않고 경고 — E1 이면 앞에 '실제 배송일일 때만 · 9월(동의를 마친 달)에서 옮김' 한 마디 ·
        배송일시 줄은 1280 폭에서 '…실제 배송일일 때만 …' 쯤 말줄임이라 주의 낱말도 싣는다 · F1 은 새 달 사정(closedMoveTail) 한 마디만 —
-       같은 저장이 배송완료로 바꾸면 그 사정은 표지 문장이 이미 말한다) → '수정한 항목 N개'. */
-    else { ({ text, tip, ask } = orderSaveLineOf(imp, n, imp ? monthsLine(imp) : "")); cls = "is-dirty"; }
-    const stat = qs(p, "[data-slot='dirty']");
-    if (stat) {
-      stat.textContent = text;
-      stat.className = `ord-ft__stat ${cls}`;
-      if (tip) stat.title = tip; else stat.removeAttribute("title");
-    }
+       같은 저장이 배송완료로 바꾸면 그 사정은 표지 문장이 이미 말한다) → '수정한 항목 N개'(정본 글은 그대로 — 화면에서만 앞마디를 던다). */
+    else { ({ text, tip, ask } = orderSaveLineOf(imp, n, imp ? monthsLine(imp) : "")); cls = "is-dirty"; text = dropCountLead(text, n); }
+    /* 빈 필수 칸(시안 O-04)이 **가장 먼저**다 — '저장 잠김' 알약 + 굵은 '필수 N건: …' 뒤에 다른 막는 이유(수수료 · 잠긴 정산 달)나
+       정산 안내('저장 전에 확인합니다 · …')를 그대로 잇는다. 빈 칸과 수수료 막힘은 둘 다 입력한 값이 틀린 것(서버 400)이고 시안은
+       빈 칸을 먼저로 그렸다 · 잠긴 달(409)은 그 뒤다. 저장 버튼 잠금과 이 글은 같은 판정에서 나온다. */
+    const gaps = requiredGapsOf(editing, "B2B");
+    const req = n && gaps.length ? requiredLineOf(gaps) : null;
+    setSaveLine(p, { text, cls, tip, count: n, lock: req ? { head: req.head, tail: joinReason(req.tail, text) } : null });
     const btn = qs(p, "[data-action='save']");
-    if (btn) { btn.disabled = !n || !!pre || !!feeLow; btn.textContent = !n ? "저장" : ask ? "변경사항 저장…" : "변경사항 저장"; }
+    if (btn) { btn.disabled = !n || !!pre || !!feeLow || !!req; btn.textContent = !n ? "저장" : ask && !req ? "변경사항 저장…" : "변경사항 저장"; }
+    /* 칸 표시 — 빈 필수 칸의 경고 표지 · '비어 있음 · 필수' · 저장 줄을 그 칸의 설명으로 잇기 · 수정한 칸의 '수정함'(다시 그리지 않는다). */
+    syncFieldMarks(p, { gaps, edited: editedKeys(), reqKeys: REQ_KEYS, reasonEl: qs(p, "[data-slot='dirty']"), blocked: !!req });
     linkAmtWhy(amtBlocked(pre, feeLow));
     syncDeliv(imp);
     syncSettleRow(imp);
@@ -2430,7 +2442,11 @@ export function mount(root, { nav }) {
      확인 창을 지나고(사유 → b2bUpsert ctx.note → 정산 금액 변경 기록), 그 밖에는 바로 쓴다(리본 문구·발행 전 달). */
   function saveOrder() {
     if (!editing) return;
-    if (!editing.clientId || !editing.product) { toast("거래처와 주문상품은 필수입니다", "warn"); return; }
+    if (!editing.clientId) { toast("거래처는 필수입니다", "warn"); return; }
+    /* 비울 수 없는 칸이 비었으면 저장하지 않는다(시안 O-04 · 서버 400 ORDER_FIELD_REQUIRED 의 데모 대역) — 저장 줄이 이미 막지만 누르는 순간 한 번 더.
+       수수료 · 정산 판정보다 먼저(syncDirty 와 같은 순서). */
+    { const gaps = requiredGapsOf(editing, "B2B");
+      if (gaps.length) { syncDirty(); toast(`저장하지 못했습니다. ${requiredLineOf(gaps).head}`, "warn"); focusAfterSave(panelOf()); return; } }
     const stored = findOrder(editing.id);
     /* 취소한 주문의 금액 < 수수료(서버 400 대역) — 저장 줄이 이미 막지만 누르는 순간 한 번 더 본다. 정산 판정보다 먼저(syncDirty 와 같은 순서). */
     if (orderFeeError(mergedNow(), stored)) { syncDirty(); toast(writeFail(mergedNow(), stored), "warn"); focusAfterSave(panelOf()); return; }
@@ -2549,8 +2565,9 @@ export function mount(root, { nav }) {
        바뀐 명세서 금액을 말하지 않았다. */
     const tail = mark ? unbilledWhy(mark)
       : `${settleAfter(imp)}${note && imp && imp.confirm.length ? ". 사유를 변경 기록에 남겼습니다" : ""}`;
+    /* 배송완료 토스트는 알림을 '발송된다' 고 단정하지 않는다(시안 O-04 — 발송을 요청한 것이고 결과는 따로 정해진다 · B2C 와 같은 글). */
     toast(autoDone
-      ? `${merged.notified ? "배송완료 처리됨 · 거래처 알림톡이 자동 발송됩니다" : "배송완료 처리됨 · 받을 사람이 없어 알림톡은 발송되지 않습니다"}. ${tail}`
+      ? [deliveredToast(merged.notified), tail].filter(Boolean).join(" ")
       : `저장했습니다. ${tail}`, mark ? "warn" : undefined); // 표지를 달았으면 운영 담당이 따로 처리할 일이 남는다
     focusAfterSave(panelOf()); // 잠긴 저장 버튼에 있던 초점 → '닫기'(order-screen)
     return true;
@@ -2647,12 +2664,12 @@ export function mount(root, { nav }) {
     refreshList();
     refreshAmtBox(); // 배송완료가 되어 명세서가 나간 달에 금액을 보태게 됐으면 금액 칸이 '명세서 나감' 모양으로(amtOpenOf)
     renderHd(); renderSum(); renderHist(); syncDirty(); // 사진·인수자가 함께 저장됐으면 '수정한 항목' 에서 빠진다 · 요약은 '배송 완료'
-    const head = !done ? `${next}로 변경했습니다`
-      : rec.notified ? "배송완료로 전환 · 거래처 알림톡이 발송됩니다" : "배송완료로 전환 · 받을 사람이 없어 알림톡은 발송되지 않습니다";
+    /* 배송완료 토스트 — '발송을 요청했습니다'(시안 O-04 · 저장 길과 같은 글 · 마침표로 끝나는 두 문장이라 꼬리는 띄어쓰기로 잇는다). */
+    const head = !done ? `${next}로 변경했습니다` : deliveredToast(rec.notified);
     /* 정산 꼬리 — 저장 버튼과 같은 규칙(settleAfter). 표지를 달았으면 그 까닭과 할 일(운영 담당이 바로빌에서 처리 — D3). */
     const tail = !done ? "" : mark ? unbilledWhy(mark)
       : `${settleAfter(imp)}${note && imp && imp.confirm.length ? ". 사유를 변경 기록에 남겼습니다" : ""}`;
-    toast(tail ? `${head}. ${tail}` : head, mark ? "warn" : undefined);
+    toast(tail ? (done ? `${head} ${tail}` : `${head}. ${tail}`) : head, mark ? "warn" : undefined);
     focusAfterStep(panelOf()); // 새 '지금' 단계는 disabled 라 초점을 못 받는다 — 다음 단계로(order-screen)
     /* 확인 창을 지나 쓴 경우 창이 닫히며 연 버튼(다시 그려져 떨어졌다)으로 초점을 돌려주지 못해 body 로 빠진다 — 창이 닫힌 뒤 한 번 더. */
     queueMicrotask(() => focusAfterStep(panelOf()));
@@ -2843,6 +2860,9 @@ export function mount(root, { nav }) {
     on(panel, "click", "[data-action='order-cancel']", () => {
       menu.close(); // 주문취소 창이 닫히면 초점이 ··· 로 돌아온다
       if (!editing || editing.status === "취소") return;
+      /* 주문취소는 작성 중인 수정을 함께 저장한다 — 필수 칸을 비운 채면 빈 값이 저장되므로 받지 않는다(저장과 같은 판정 · 시안 O-04). */
+      { const g = dirtyCount() ? requiredGapsOf(editing, "B2B") : [];
+        if (g.length) { toast(`취소하지 못했습니다. ${requiredLineOf(g).head}`, "warn"); return; } }
       const hit = cancelHit();
       if (hit) { toast(lockMsg(hit, "취소할"), "warn"); return; }
       openCancelModal({

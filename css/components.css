@@ -3927,3 +3927,100 @@ label.ordnew-clisrch { cursor: text; }
    같은 특이도(0,2,0)의 `.ord-hist__row.is-latest`(옅은 회색 면)보다 뒤에 있어 이긴다. 최신 줄의 진한 글자는 그대로. */
 .ord-hist__row.is-region { background: var(--c-warn-soft-bg); }
 @media (forced-colors: active) { .ord-hist__row.is-region { outline: 1px solid CanvasText; outline-offset: -1px; } }
+
+/* ══ O-02 'B2C 주문 등록 창' · O-04 '주문 상세 창 저장 막기' (2026-12-04 이식) ══════════════════════════════════════
+   구성 · 내용 · 상태 · 글은 시안, 모양은 이 코드의 부품이다(시안은 앱 디자인 시스템 없이 그려졌다). 새 토큰 없음.
+   시안 색 → 토큰: #b3261e → --c-danger-ink · 분홍 면 → --c-danger-bg · #eceefb / #3d4fc4 → --c-blue-soft-2 / --c-indigo(O-11 '상품 고르기 전' ·
+   O-3 꼬리표와 같은 짝) · 다크 레일 흐린 글자 → --c-rail-muted · 점선 → --c-border-strong.
+
+   [O-04 — 주문 상세 창 둘(B2B · B2C) · 등록 창(B2C)의 필수 별표]
+   - .ord-req        라벨 끝 별표(장식 — aria-hidden · 필수는 칸의 aria-required 가 말한다).
+   - .ord-fw         칸 감싸개 [경고 표지][칸][꼬리표](order-fields fieldWrap). 표지 · 꼬리표가 숨은 동안 칸이 감싸개를 다 써 예전 폭 그대로다.
+   - .ord-in.is-miss 빈 필수 칸 — 분홍 면 + 빨간 테두리(1px + 안쪽 1px — 두께가 달라져도 높이가 흔들리지 않게 · O-3 호박 테두리와 같은 수법)
+                     + 자리표시 '비어 있음 · 필수'. 색에만 기대지 않는다(세모 표지 · 글자 · 저장 줄의 칸 이름).
+   - .ord-fw__tag    '수정함'(인디고 짝) · 번호 꼴이 틀리면 '형식 틀림'(.is-bad — 빨간 글자).
+   - .ord-ft__cnt    '수정한 항목 N개' — 푸터 오른쪽 칩(닫기 앞). 왼쪽 글 자리는 막는 이유 · 정산 안내가 쓴다.
+   - .ord-ft__lock   '저장 잠김' 알약(자물쇠) — 빈 필수 칸으로 잠겼을 때 저장 줄 맨 앞. 그때 저장 줄 글자는 진한 글자다(.is-req — 빨강은 알약이 맡는다).
+   ⚠️ `.ord-in` · `.ord-ft__stat` 은 거래처 정보 창 · 등록 창도 쓴다 — 여기 규칙은 새 클래스(.is-miss · .is-req · .ord-fw*)에만 건다. */
+.ord-req { margin-left: 2px; color: var(--c-danger-ink); font-weight: var(--fw-semibold); }
+.ord-fw { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ord-fw > .ord-in, .ord-fw > .dd, .ord-fw > .ord-dtp, .ord-fw > .ord-prodcell, .ord-fw > .ord-amtf { flex: 1 1 auto; min-width: 0; }
+.ord-fw:has(> textarea) { align-items: flex-start; }
+.ord-fw__miss { flex: 0 0 auto; display: inline-flex; color: var(--c-danger-ink); }
+.ord-fw:has(> textarea) > .ord-fw__miss { margin-top: 9px; }
+.ord-fw__tag {
+  flex: 0 0 auto; padding: 1px 7px; border-radius: var(--r-sm);
+  background: var(--c-blue-soft-2); color: var(--c-indigo);
+  font-size: var(--fs-12); font-weight: var(--fw-bold); line-height: 1.5; white-space: nowrap;
+}
+.ord-fw:has(> textarea) > .ord-fw__tag { margin-top: 7px; }
+.ord-fw__tag.is-bad { padding: 0; background: none; color: var(--c-danger-ink); }
+.ord-fw__miss[hidden], .ord-fw__tag[hidden] { display: none; }
+.ord-in.is-miss, .ord-in.is-miss:hover {
+  background: var(--c-danger-bg); border-color: var(--c-danger-ink); box-shadow: inset 0 0 0 1px var(--c-danger-ink);
+}
+.ord-in.is-miss:focus { background: var(--c-surface); border-color: var(--c-danger); box-shadow: var(--ring-error); }
+.ord-in.is-miss::placeholder { color: var(--c-danger-ink); font-size: var(--fs-13); font-weight: var(--fw-semibold); }
+/* 고르기 칸(주문상품 · 배송일시)이 비었을 때 — 카드 안 드롭다운 톤 규칙(0,3,0)보다 높게 건다. 지금 화면에서는 생기지 않는 값이다
+   (상품은 고르기로만 바뀌고 날짜만 있는 배송일시는 저장되지 않는다) — 서버가 붙어 그런 주문이 들어올 때의 자리다. */
+.modal-panel--ord .ord-card .dd-trigger.is-miss,
+.modal-panel--ord .ord-dtp .ord-dtp__trigger.is-miss { background: var(--c-danger-bg); border-color: var(--c-danger-ink); }
+.ord-ft__cnt {
+  flex: 0 0 auto; padding: 3px 9px; border-radius: var(--r-sm);
+  background: var(--c-blue-soft-2); color: var(--c-indigo);
+  font-size: var(--fs-12); font-weight: var(--fw-bold); white-space: nowrap;
+}
+.ord-ft__cnt[hidden] { display: none; }
+.ord-ft__stat.is-req { color: var(--c-text-strong); }
+.ord-ft__lock {
+  display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; padding: 2px 8px; border-radius: var(--r-sm);
+  background: var(--c-danger-ink); color: var(--c-surface);
+  font-size: var(--fs-12); font-weight: var(--fw-bold); line-height: 1.5; white-space: nowrap; vertical-align: 1px;
+}
+.ord-ft__lock .icon { flex: 0 0 auto; }
+.ord-ft__why { font-weight: var(--fw-bold); }
+@media (forced-colors: active) {
+  .ord-in.is-miss { border: 2px solid CanvasText; box-shadow: none; }
+  .ord-ft__lock, .ord-ft__cnt, .ord-fw__tag { border: 1px solid CanvasText; }
+}
+
+/* [O-02 — B2C 주문 등록 창] 셸은 B2B 등록 창(O-01)과 같다(같은 `.ordnew--b2b` 스코프 + B2C 만의 `.ordnew--b2c`). 아래는 B2C 에만 있는 것.
+   - 주문경로 카드: 3열 · 이름과 설명 한 줄씩(말줄임 — 이름 20자 · 설명 30자) · 많아지면 묶음이 **스스로 굴린다**(결제 · 접수 카드가 화면
+     밖으로 밀려나지 않게 — 1단계의 다른 목록 `.ordnew-clilist` · `.ordnew-req` 와 같은 약속 · 세로 820 이하에서는 더 낮게). 고른 카드는
+     이 창이 처음부터 쓰던 주황 `is-on`(시안의 검정 테두리 + 체크 → O-01 이식 때의 대응 그대로).
+   - .ordnew-chan__none: '사용' 인 주문경로가 없을 때 카드 자리의 점선 상자(이유 · 할 일 · 'B2C 유입설정 열기' — 버튼은 `.ordnew-clirow__btn` 모양).
+   - .ordnew-mgrrow: 주문 담당자 칩을 '결제 · 접수' 카드의 한 줄에 둔다(칩 마크업은 B2B 와 같다 — 여백 · 모서리만 줄 안에 맞춘다).
+   - .ordnew-fld: 칸 + 그 아래 도움말 / 오류 줄(주문자 연락처 · 보내는분). 오류 줄은 role=alert 라 감출 때 hidden 을 쓴다.
+   - 레일: `.ordnew-rterm--kv`(이름 · 값 묶음 상자) · `.ordnew-rterm__k2`(흐린 이름) · 값이 비면 `.is-empty`. */
+.ordnew--b2c .ordnew-chan { gap: 7px; padding: 10px 18px 12px; max-height: 336px; overflow-y: auto; }
+.ordnew--b2c .ordnew-chan__card { gap: 1px; min-width: 0; padding: 7px 12px; scroll-margin: 6px; }
+.ordnew--b2c .ordnew-chan__n,
+.ordnew--b2c .ordnew-chan__d { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ordnew--b2c .ordnew-chan__n { font-size: var(--fs-14); }
+.ordnew--b2c .ordnew-chan__d { min-height: 18px; font-size: var(--fs-12); color: var(--c-text-3); }
+.ordnew-chan__none {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  margin: 12px 18px 14px; padding: 16px 18px; border: 1px dashed var(--c-border-strong); border-radius: var(--r-lg);
+}
+.ordnew-chan__nonet { display: flex; align-items: center; gap: 7px; font-size: var(--fs-15); color: var(--c-text-strong); }
+.ordnew-chan__nonet .icon { flex: 0 0 auto; color: var(--c-danger-ink); }
+.ordnew-chan__noned { font-size: var(--fs-13); line-height: 1.6; color: var(--c-text-3); word-break: keep-all; }
+.ordnew-chan__none .ordnew-clirow__btn { display: inline-flex; align-items: center; gap: 5px; }
+.ordnew--b2c .ordnew-mgrrow .ordnew-mgr { padding: 0; border-radius: 0; max-height: 84px; }
+.ordnew-fld { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ordnew-fld__help, .ordnew-fld__err { margin: 0; padding: 0 8px; font-size: var(--fs-12); line-height: 1.4; word-break: keep-all; }
+/* 도움말이 선 줄은 아래 여백을 줄인다 — 1280x720 에서 2단계가 평소 굴리지 않게(도움말 두 줄이 더해진 만큼을 여기서 되찾는다). */
+.ordnew--b2c .ord-row:has(> .ordnew-fld) { padding-bottom: 3px; }
+.ordnew-fld__help { color: var(--c-text-3); }
+.ordnew-fld__err { display: flex; align-items: flex-start; gap: 5px; color: var(--c-danger-ink); font-weight: var(--fw-semibold); }
+.ordnew-fld__err .icon { flex: 0 0 auto; margin-top: 2px; }
+.ordnew-fld__help[hidden], .ordnew-fld__err[hidden] { display: none; }
+.ordnew-rterm__k2 { display: block; font-size: var(--fs-12); color: var(--c-rail-muted); }
+.ordnew-rterm--kv .ordnew-rterm__v { margin-top: 1px; font-weight: var(--fw-bold); }
+.ordnew-rterm--kv .ordnew-rterm__v + .ordnew-rterm__k2 { margin-top: 8px; }
+.ordnew-rterm--kv .ordnew-rterm__k + .ordnew-rterm__k2 { margin-top: 6px; }
+.ordnew-rterm__v.is-empty { color: var(--c-rail-muted); font-weight: var(--fw-normal); }
+/* 세로가 짧은 화면 — 주문경로 묶음이 먼저 양보한다(기본 규칙 뒤에 둔다 — 미디어쿼리는 특이도를 올리지 않는다). */
+@media (max-height: 820px) {
+  .ordnew--b2c .ordnew-chan { max-height: 270px; }
+}

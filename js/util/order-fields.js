@@ -13,6 +13,7 @@
    짝이 되는 스타일은 css/components.css 의 `.ord-card*`·`.ord-row`·`.ord-in*`.
    ============================================================ */
 import { html } from "../dom.js";
+import { icon } from "../icons.js";
 import { BIZ } from "./date.js";
 
 /* ── 표기 ──────────────────────────────────────────────── */
@@ -174,14 +175,26 @@ function fieldCell(d, order) {
     inputmode="${numeric ? "numeric" : "text"}" placeholder="${d.ph ?? ""}" />`;
 }
 
-export function renderFields(defs, order) {
+/* ── 필수 표시 · 칸 감싸개 (시안 O-02 · O-04 — 2026-12-04) ─────────────────────
+   - reqMark(): 라벨 끝의 별표. 장식이라 `aria-hidden` 이고, 필수라는 사실은 칸의 `aria-required` 가 읽힌다.
+   - fieldWrap(k, 칸): 주문 상세 창의 칸 하나를 [빈 필수 칸 경고 표지][칸][꼬리표('수정함' · '형식 틀림')] 로 감싼다.
+     표지와 꼬리표는 처음엔 숨겨 두고 order-screen.js `syncFieldMarks` 가 **제자리에서** 보이고 감춘다(카드를 다시 그리지 않는다 —
+     커서 · 한글 조합 보호). 감춘 동안은 칸이 감싸개를 다 써서 예전과 같은 폭이다. */
+export const reqMark = () => html`<span class="ord-req" aria-hidden="true">*</span>`;
+export const fieldWrap = (k, inner, { req = false } = {}) => html`<span class="ord-fw" data-fw="${k}">${req
+  ? html`<span class="ord-fw__miss" data-miss="${k}" aria-hidden="true" hidden>${icon("alert-triangle", { size: 15 })}</span>` : ""}${inner}<span class="ord-fw__tag" data-tag="${k}" hidden></span></span>`;
+
+/** 서술자 `req: true` 면 라벨에 별표를 단다. 셋째 인자 `{ marks: true }`(주문 상세 창 둘)면 칸마다 fieldWrap 으로 감싼다 —
+ *  넘기지 않으면 칸 마크업은 예전과 한 글자도 다르지 않다. */
+export function renderFields(defs, order, opts = {}) {
   const out = [];
   let buf = [];
+  const cell = (d) => (opts.marks && d.k && !d.lock && d.type !== "static" ? fieldWrap(d.k, fieldCell(d, order), { req: !!d.req }) : fieldCell(d, order));
   const flush = () => {
     if (!buf.length) return;
     const top = buf.some((d) => d.type === "textarea");
     out.push(html`<div class="ord-row ${buf.length === 1 ? "ord-row--full" : ""} ${top ? "ord-row--top" : ""}">
-      ${buf.map((d) => html`<label class="ord-k">${d.label}</label>${fieldCell(d, order)}`)}
+      ${buf.map((d) => html`<label class="ord-k">${d.label}${d.req ? reqMark() : ""}</label>${cell(d)}`)}
     </div>`);
     buf = [];
   };
