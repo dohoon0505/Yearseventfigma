@@ -10,6 +10,7 @@ import { seedHistory, pushHistory } from "./order-history.js";
 import { cancelFeeError, orderFeeError } from "./order-rules.js";
 import { formatDateLabel, mockDates } from "../util/date.js";
 import { seedB2cChannelName } from "./b2c-channel-seed.js";
+import { b2cNotifyOk, b2cNotifyLine, DELIVERED_LINE } from "./order-required.js";
 
 /* 날짜는 DATA_NOW 기준 상대 생성 — 절대값으로 박아두면 시간이 흐르면서
    기간 필터·대쉬보드의 "오늘" 집계에 걸리는 행이 하나도 없어진다.
@@ -162,8 +163,12 @@ export function b2cSetStatus(id, status) {
   if (!o || o.status === status) return;
   o.status = status;
   if (status === "배송완료") {
-    o.notified = true; // 배송완료 → 알림톡 자동 발송(API)
-    pushHistory(o, "delivered", "배송완료 · 알림톡 발송");
+    /* 배송완료 알림은 주문자에게만 간다 — 주문자 번호가 맞는 번호일 때만 발송을 요청한 것으로 친다(시안 O-04 · 명세 5.3 · M58 —
+       예전엔 번호가 없어도 notified=true 였다). 이력은 B2B 와 같은 꼴 두 줄(전환 줄 + 알림 줄 · 사람 이름 없음 — 약관 v0.3 P2).
+       시드의 옛 줄 '배송완료 · 알림톡 발송' 은 그대로 둔다(저장된 글을 고치지 않는다). */
+    o.notified = b2cNotifyOk(o);
+    pushHistory(o, "delivered", DELIVERED_LINE);
+    pushHistory(o, "delivered", b2cNotifyLine(o));
   } else if (status === "취소") {
     pushHistory(o, "cancel", "주문취소");
   } else {

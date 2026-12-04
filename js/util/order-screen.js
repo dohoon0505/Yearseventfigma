@@ -23,6 +23,8 @@ import { HIST_DOT } from "../data/order-history.js";
 import { notiStateOf } from "../data/order-rules.js";
 import { won, pad2, dash, fmtFull, parseFlexDate, dtpMarkup, card, renderFields, autosize } from "./order-fields.js";
 import { openRowPicker } from "./order-dialogs.js";
+import { linkReason } from "./dialog.js";
+import { MISSING_PLACEHOLDER, EDITED_TAG, PHONE_BAD_TAG } from "../data/order-required.js";
 import { attachmentOf } from "./image.js";
 
 /* 폼 프리미티브는 order-fields.js 가 소유한다 — 기존 호출부가 깨지지 않게 재수출만 한다.
@@ -665,7 +667,7 @@ export function railV2({ order, imgInner, cap = "저장 시 배송완료 전환"
     <aside class="ord-side">
       <div class="ord-side__h">
         <b class="ord-side__t">처리</b>
-        <span class="ord-side__cap" title="주문접수 상태에서 사진·인수자를 함께 저장하면 배송완료로 변경되고 알림톡이 자동 발송됩니다">${cap}</span>
+        <span class="ord-side__cap" title="주문접수 상태에서 사진·인수자를 함께 저장하면 배송완료로 변경되고 배송완료 알림 발송을 요청합니다">${cap}</span>
       </div>
       <div class="ord-drop ${order.image ? "has" : ""}" data-slot="imgbox" data-action="img-zoom"
         title="${order.image ? "클릭하여 크게 보기" : "클릭하여 업로드"}">${imgInner}</div>
@@ -829,10 +831,13 @@ export function historyBody(order) {
 
 /* ── 푸터 ─────────────────────────────────────────────────── */
 export function footerV2({ dirty, savedAt }) {
-  const stat = savedAt && !dirty ? `저장됨 · ${savedAt}` : dirty ? `수정한 항목 ${dirty}개` : "변경 없음";
-  const cls = savedAt && !dirty ? "is-saved" : dirty ? "is-dirty" : "";
+  /* 시안 O-04(2026-12-04) — '수정한 항목 N개' 는 왼쪽 글이 아니라 **오른쪽 칩**(닫기 앞)이다. 왼쪽 글 자리는 막는 이유 · 정산 안내 ·
+     '변경 없음' · '저장됨' 이 쓴다(setSaveLine 이 두 자리를 함께 고친다). 칩은 live 가 아니다(입력마다 읽히지 않게). */
+  const stat = dirty ? "" : savedAt ? `저장됨 · ${savedAt}` : "변경 없음";
+  const cls = savedAt && !dirty ? "is-saved" : "";
   return html`
     <span class="ord-ft__stat ${cls}" data-slot="dirty">${stat}</span>
+    <span class="ord-ft__cnt" data-slot="dirtycnt" ${dirty ? "" : "hidden"}>${dirty ? `수정한 항목 ${dirty}개` : ""}</span>
     <button class="hm-btn hm-btn--secondary" data-action="close">닫기</button>
     <button class="hm-btn hm-btn--primary" data-action="save" ${dirty ? "" : "disabled"}>
       ${dirty ? "변경사항 저장" : "저장"}</button>`;
@@ -841,3 +846,84 @@ export function footerV2({ dirty, savedAt }) {
 /* ── 주문서 삭제 확인 ────────────────────────────────────────
    되돌릴 수 없는 일이라 체크 한 번을 받는다(시안). note 를 주면 도메인 경고를
    덧붙인다 — B2B 는 그 달 청구의 근거라 반드시 알려야 한다. */
+
+/* ── 저장 줄 · 칸 표시 (시안 O-04 '주문 상세 창 저장 막기' · 2026-12-04 — B2B · B2C 상세 공용) ─────────────────────
+   두 상세 창의 syncDirty 가 입력마다 부른다 — **글자 · 클래스 · 속성만** 바꾼다(카드 · 푸터를 다시 그리지 않는다). */
+
+/** 저장 줄(푸터 왼쪽)과 '수정한 항목 N개' 칩을 제자리에서 고친다.
+ *  `lock = { head, tail }` 이면 빈 필수 칸으로 잠긴 모습이다 — '저장 잠김' 알약(자물쇠 · 색에만 기대지 않는다) + 굵은 앞마디('필수 1건: 리본문구')
+ *  + 뒤 글(정산 안내 · 다른 막는 이유 · 주문자 연락처의 까닭). 아니면 `text` 한 줄과 `cls`(is-block · is-dirty · is-saved · "").
+ *  같은 글이면 다시 쓰지 않는다(이 자리는 live 가 아니지만 칸의 aria-describedby 로 이어져 있어 조각을 갈면 읽는 중에 끊긴다). */
+export function setSaveLine(panel, { text = "", cls = "", tip = "", lock = null, count = 0 } = {}) {
+  if (!panel) return;
+  const stat = qs(panel, "[data-slot='dirty']");
+  if (stat) {
+    const key = lock ? `L|${lock.head}|${lock.tail}` : `T|${text}`;
+    if (stat.dataset.k !== key) {
+      stat.dataset.k = key;
+      if (lock) setHTML(stat, html`<span class="ord-ft__lock">${icon("lock", { size: 12 })}저장 잠김</span> <b class="ord-ft__why">${lock.head}</b>${lock.tail}`);
+      else stat.textContent = text;
+    }
+    stat.className = `ord-ft__stat ${lock ? "is-block is-req" : cls}`;
+    if (tip) stat.title = tip; else stat.removeAttribute("title");
+  }
+  const cnt = qs(panel, "[data-slot='dirtycnt']");
+  if (cnt) {
+    const t = count ? `수정한 항목 ${count}개` : "";
+    if (cnt.textContent !== t) cnt.textContent = t;
+    cnt.hidden = !count;
+  }
+}
+/** 저장 줄에서 '수정한 항목 N개' 앞마디를 던다 — 그 숫자는 오른쪽 칩이 말한다(정본 글 orderSaveLineOf 는 그대로 둔다 · 시험이 그 글을 본다). */
+export function dropCountLead(text, n) {
+  const lead = `수정한 항목 ${n}개`;
+  const t = String(text || "");
+  if (t === lead) return "";
+  return t.startsWith(`${lead} · `) ? t.slice(lead.length + 3) : t;
+}
+/** 빈 칸 이유 뒤에 다른 이유 · 안내를 잇는다 — 앞 글이 마침표로 끝나면 띄어쓰기로, 아니면 ' · ' 로. */
+export const joinReason = (tail, rest) => (!rest ? tail : /\.$/.test(tail) ? `${tail} ${rest}` : `${tail} · ${rest}`);
+
+const markCtlOf = (panel, k) =>
+  qs(panel, `input[data-f='${k}'], textarea[data-f='${k}']`)
+  || qs(panel, `[data-dd-f='${k}'] .dd-trigger`)
+  || (k === "deliverAt" ? qs(panel, "[data-dtp] .ord-dtp__trigger") : null);
+/** 칸 표시를 제자리에서 고친다.
+ *  - 빈 필수 칸: 경고 표지([data-miss]) · 칸 `.is-miss` · 자리표시 '비어 있음 · 필수' · `aria-invalid` · 저장 줄을 설명으로 잇기(linkReason).
+ *  - 수정한 칸: 꼬리표([data-tag]) '수정함'. 번호 꼴이 틀린 칸은 '형식 틀림'(빨강). 빈 칸에는 꼬리표를 겹치지 않는다(자리표시가 말한다).
+ *  @param gaps     data/order-required requiredGapsOf 결과
+ *  @param edited   수정한 칸 키(Set · 배열)
+ *  @param reqKeys  이 창에서 비울 수 없는 칸의 키
+ *  @param reasonEl 저장 줄(막힌 이유가 적히는 자리)
+ *  @param blocked  저장 줄이 지금 그 이유를 말하고 있는가(수정한 항목이 있을 때) */
+export function syncFieldMarks(panel, { gaps = [], edited = [], reqKeys = [], reasonEl = null, blocked = false } = {}) {
+  if (!panel) return;
+  const gapBy = new Map(gaps.map((g) => [g.k, g]));
+  const ed = edited instanceof Set ? edited : new Set(edited);
+  qsa(panel, "[data-miss]").forEach((el) => { el.hidden = !gapBy.has(el.dataset.miss); });
+  qsa(panel, "[data-tag]").forEach((el) => {
+    const k = el.dataset.tag;
+    const g = gapBy.get(k);
+    const bad = !!g && g.why === "phone";
+    const text = bad ? PHONE_BAD_TAG : EDITED_TAG;
+    if (el.textContent !== text) el.textContent = text;
+    el.classList.toggle("is-bad", bad);
+    el.hidden = !(bad || (ed.has(k) && !g));
+  });
+  for (const k of reqKeys) {
+    const ctl = markCtlOf(panel, k);
+    if (!ctl) continue;
+    const g = gapBy.get(k);
+    /* 빈 칸(· 날짜만 있는 배송일시)은 분홍 면 `.is-miss`, 번호 꼴이 틀린 칸은 값이 보이게 흰 면 + 빨간 테두리 `.is-bad`(시안 O-04). */
+    ctl.classList.toggle("is-miss", !!g && g.why !== "phone");
+    if (k === "ordererPhone") ctl.classList.toggle("is-bad", !!g && g.why === "phone");
+    if (ctl.matches("input, textarea")) {
+      if (ctl.dataset.ph === undefined) ctl.dataset.ph = ctl.getAttribute("placeholder") || "";
+      const ph = g && g.why === "empty" ? MISSING_PLACEHOLDER : ctl.dataset.ph;
+      if (ctl.getAttribute("placeholder") !== ph) ctl.setAttribute("placeholder", ph);
+      ctl.setAttribute("aria-required", "true");
+    }
+    if (reasonEl) linkReason(ctl, reasonEl, !!g && blocked);
+    if (g) ctl.setAttribute("aria-invalid", "true");
+  }
+}

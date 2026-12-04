@@ -7,7 +7,9 @@
    - 우측 처리 레일(현장사진 3:4·인수자·처리 메모)은 모드와 무관하게 항상 활성.
    - 주문접수 처리 = 즉시 반영(b2cSetStatus + 슬롯 재렌더) · 주문취소 = 즉시 반영(작업본 저장 → b2cCancel · 수수료는 주문금액까지).
      저장 = 반영 후 모달 유지(읽기 복귀). 닫기/X/ESC 만 모달을 닫는다.
-   - 자동 배송완료: 주문접수 상태 + 사진 + 인수자 → 저장 시 배송완료·알림톡 자동.
+   - 자동 배송완료: 주문접수 상태 + 사진 + 인수자 → 저장 시 배송완료 · 배송완료 알림 발송 요청(주문자 번호가 맞을 때만 — 시안 O-04).
+   - 비울 수 없는 칸(시안 O-04 · data/order-required.js): 주문자 · 주문자 연락처 · 주문상품 · 배송일시 · 배송지 · 받는분 · 리본문구 · 보내는분.
+     비면 저장이 잠기고 저장 줄이 칸 이름으로 이유를 말한다 · 칸 자리에는 경고 표지와 '비어 있음 · 필수' · 수정한 칸에는 '수정함' 꼬리표.
    - 신규 등록: 같은 모달, 레일·상태 액션 숨김, 강제 편집 모드, 등록 시 닫힘.
    표기·필터 카드·표 셀·모달 구역/레일/사진·담당자 지정은 거래처 주문관리와
    100% 공유한다 → js/util/order-screen.js (짝 CSS 는 components.css 의 .ord-*).
@@ -23,8 +25,8 @@ import { icon } from "../icons.js";
 import { pageTitle, tableGrid, openModal, makeDropdown, makeDateTimePicker, rowToneLegend } from "../ui.js";
 import { getDateRange, formatDateLabel, orderRowTone, byToneRank } from "../util/date.js";
 import { openCancelModal } from "../util/cancel-modal.js";
-import { onPhoneInput } from "../util/phone.js";
-import { readWonInput, settleWonInput, DELIVER_AT_OK, deliverAtState, dtpMarkup } from "../util/order-fields.js";
+import { onPhoneInput, phoneOk } from "../util/phone.js";
+import { readWonInput, settleWonInput, dtpMarkup, reqMark } from "../util/order-fields.js";
 import { immButton, dtNoteSlot, bindImmDeliver } from "../util/imm-deliver.js";
 import { openOrderCreate } from "../util/order-create.js";
 import { openAutofill } from "../util/order-dialogs.js";
@@ -37,6 +39,7 @@ import {
   dateCell, addrCell, photoFlag, notiFlag, amtCell, editBtn, onRowOpen,
   makeImageBox, openStaffPicker, openDeleteConfirm, editIndexOf, focusAfterDelete, focusAfterClose, focusAfterSave, focusAfterStep,
   ordHeader, bindOrdMenu, card, renderFields, autosize, railV2, summaryBodyV2, historyBody, histScrollEnd, footerV2,
+  setSaveLine, joinReason, syncFieldMarks,
 } from "../util/order-screen.js";
 import {
   staffOptions, B2C_PAY_STATES, B2C_STATUSES, B2C_PRODUCTS,
@@ -56,6 +59,11 @@ import { cancelFeeError, orderFeeError, notiStateOf } from "../data/order-rules.
 import { store } from "../store.js";
 import { regionAlertOf, regionAlertText, regionSaveOf, amountBasisOf, surchargeChanged, regionRefillOf, detailBasisShown } from "../data/region-alert.js";
 import { putIfChanged, regionAlertSlot, syncRegionAlert, amountBasisBody } from "../util/region-alert-ui.js";
+/* 비울 수 없는 칸(시안 O-02 · O-04 · 명세 4.3 · 6.4) — 등록 창 2단계와 상세 창이 같은 판정 · 같은 이유 글을 쓴다. 배송완료 알림 글도 여기. */
+import {
+  requiredGapsOf, requiredLineOf, requiredKeysOf, ORDERER_PHONE_WHY, PHONE_SHAPE_TEXT, PHONE_SHAPE_HELP,
+  b2cNotifyOk, b2cNotifyLine, DELIVERED_LINE, deliveredToast,
+} from "../data/order-required.js";
 
 /* 표기·상태배지·필터 마크업은 거래처 주문관리와 100% 공유 — util/order-screen.js */
 const TABS = tabDefs(B2C_STATUSES);
@@ -262,22 +270,24 @@ export function mount(root, { nav }) {
 
   /* 주문정보 — 4번째 칸이 주문금액(확정). 상품을 고르면 금액이 따라온다. */
   const ORDER_FIELDS = [
-    { k: "ordererName", label: "주문자", type: "text", ph: "예) 홍길동" },
-    { k: "ordererPhone", label: "연락처", type: "tel", ph: "010-0000-0000" },
-    { k: "product", label: "주문상품", type: "select" },
+    { k: "ordererName", label: "주문자", type: "text", ph: "예) 홍길동", req: true },
+    { k: "ordererPhone", label: "연락처", type: "tel", ph: "010-0000-0000", req: true },
+    { k: "product", label: "주문상품", type: "select", req: true },
     { k: "amount", label: "주문금액", type: "won" },
   ];
   /* 발주정보 — 두 화면이 글자까지 같다 */
   const DELIVER_FIELDS = [
-    { k: "deliverAt", label: "배송일시", type: "datetime", full: true },
-    { k: "address", label: "배송지", type: "textarea", full: true, ph: "배송지 주소를 입력하세요" },
-    { k: "recipientName", label: "받는분", type: "text", ph: "예) 故 김○○" },
+    { k: "deliverAt", label: "배송일시", type: "datetime", full: true, req: true },
+    { k: "address", label: "배송지", type: "textarea", full: true, ph: "배송지 주소를 입력하세요", req: true },
+    { k: "recipientName", label: "받는분", type: "text", ph: "예) 故 김○○", req: true },
     { k: "recipientPhone", label: "연락처", type: "tel", ph: "010-0000-0000" },
-    { k: "ribbonPhrase", label: "리본문구", type: "text", full: true, ph: "예) 삼가 고인의 명복을 빕니다" },
-    { k: "ribbonSender", label: "보내는분", type: "text", full: true, ph: "예) 홍길동 · ○○회사 임직원 일동" },
+    { k: "ribbonPhrase", label: "리본문구", type: "text", full: true, ph: "예) 삼가 고인의 명복을 빕니다", req: true },
+    { k: "ribbonSender", label: "보내는분", type: "text", full: true, ph: "예) 홍길동 · ○○회사 임직원 일동", req: true },
     { k: "request", label: "요청사항", type: "textarea", full: true, ph: "고객이 남긴 요청사항" },
   ];
   const DIRTY_KEYS = [...ORDER_FIELDS, ...DELIVER_FIELDS].map((d) => d.k).concat(["receiver", "memo", "image"]);
+  /* 비울 수 없는 칸의 키 — 판정 · 이유 글은 data/order-required.js(등록 창 2단계와 같은 판정). 서술자의 `req` 는 별표와 경고 표지 자리다. */
+  const REQ_KEYS = requiredKeysOf("B2C");
 
   /* ── 지역 규칙 알림 · '단가 기준' 줄(시안 O-11 — 등록 2단계 · 상세 공용 조각) ──
      알림 칸은 **배송지 줄 바로 다음 형제**다 — 공유 renderFields(B2B 상세도 쓴다)를 고치지 않고 서술자를 배송지 앞뒤로 나눠 그리고
@@ -289,17 +299,10 @@ export function mount(root, { nav }) {
   const unitOf = (product) => (product ? store.appliedPrice(null, product) : 0); // 정가(b2c-mock productPrice 와 같은 수)
   const autoOf = (product, addr) => store.autoAmount(null, product, addr);        // 정가 + 추가 배송비 · 상품이 없으면 0
   const ADDR_AT = DELIVER_FIELDS.findIndex((d) => d.k === "address") + 1;
+  const MARKS = { marks: true }; // 상세 창 — 칸마다 [경고 표지][칸][꼬리표] 감싸개(order-fields fieldWrap · 시안 O-04)
   const deliverBody = (o, slotId, view) =>
-    html`${renderFields(DELIVER_FIELDS.slice(0, ADDR_AT), o)}${regionAlertSlot(slotId, view, "row")}${renderFields(DELIVER_FIELDS.slice(ADDR_AT), o)}`;
-  /* 등록 2단계의 발주정보 — 배송일시 줄만 직접 그린다(시안 O-3 · 즉시배송 버튼 + 칸 아래 한 줄 #cb2c-dtnote). 공유 renderFields 와 상세 창이
-     함께 쓰는 서술자(DELIVER_FIELDS)는 고치지 않고 첫 서술자(배송일시)만 건너뛴다 — 상세 창은 deliverBody 그대로(버튼 없음 · N28 ⓖ). */
-  const createDeliverBody = (o, slotId, view) => html`
-    <div class="ord-row ord-row--full">
-      <span class="ord-k" id="cb2c-dt-k">배송일시</span>
-      <div class="ordnew-dtbox">${dtpMarkup()}${immButton()}</div>
-    </div>
-    ${dtNoteSlot("cb2c-dtnote")}
-    ${renderFields(DELIVER_FIELDS.slice(1, ADDR_AT), o)}${regionAlertSlot(slotId, view, "row")}${renderFields(DELIVER_FIELDS.slice(ADDR_AT), o)}`;
+    html`${renderFields(DELIVER_FIELDS.slice(0, ADDR_AT), o, MARKS)}${regionAlertSlot(slotId, view, "row")}${renderFields(DELIVER_FIELDS.slice(ADDR_AT), o, MARKS)}`;
+  /* (등록 2단계의 발주정보는 2026-12-04 시안 O-02 부터 등록 창이 직접 그린다 — 아래 step2Body. 상세 창은 deliverBody 그대로: 즉시배송 버튼 없음 · N28 ⓖ.) */
   /* 라벨은 묶을 컨트롤이 없어 span(규격 — 다이얼로그 라벨 줄). 칸 안에 공백 글자를 두지 않는다(:empty 가 맞도록). */
   const basisRow = (id, body) =>
     html`<div class="ord-row ord-row--full ord-basisrow"><span class="ord-k">단가 기준</span><div class="ord-basis" id="${id}" data-slot="basis" role="status" aria-live="polite">${body}</div></div>`;
@@ -355,7 +358,7 @@ export function mount(root, { nav }) {
           <div class="ord-pane">
             <div class="ord-cols">
               <div class="ord-colL">
-                ${card({ title: "주문정보", cap: "고객 접수 내용", body: html`${renderFields(ORDER_FIELDS, editing)}${basisRow("b2c-basis", dBasisBody())}` })}
+                ${card({ title: "주문정보", cap: "고객 접수 내용", body: html`${renderFields(ORDER_FIELDS, editing, MARKS)}${basisRow("b2c-basis", dBasisBody())}` })}
                 ${card({ title: "발주정보", cap: "화원 전달 내용", body: deliverBody(editing, "b2c-ralert", dAlertView()) })}
               </div>
               <div class="ord-colR">
@@ -400,17 +403,26 @@ export function mount(root, { nav }) {
   /* 입력마다 호출된다 — textContent 만 바꾼다(재렌더 금지).
      취소한 주문의 금액을 수수료보다 작게 고치면 저장을 막고 이 자리가 이유를 말한다(명세 5.3 불변식 `cancel_fee ≤ amount` — 취소한
      뒤에도 · data/order-rules `orderFeeError`). 칸은 그대로 둔다(B2B 상세의 저장 줄과 같은 말 · 같은 판정). */
+  /* 빈 필수 칸(시안 O-04)이 가장 먼저다 — '저장 잠김' 알약 + 굵은 '필수 N건: …' + (주문자 연락처면 왜 필요한지) 뒤에 수수료 막힘을 잇는다
+     (둘 다 입력한 값이 틀린 것이고 시안은 빈 칸을 먼저로 그렸다). '수정한 항목 N개' 는 오른쪽 칩이 말한다(order-screen setSaveLine).
+     저장 버튼 잠금과 이 글은 같은 판정에서 나온다. */
+  const editedKeys = () => (baseline ? DIRTY_KEYS.filter((k) => String(editing[k] ?? "") !== String(baseline[k] ?? "")) : []);
   function syncDirty() {
     const p = panelOf(); if (!p) return;
     const n = dirtyCount();
     const feeLow = n ? orderFeeError(mergedNow(), findOrder(editing.id)) : null;
-    const stat = qs(p, "[data-slot='dirty']");
-    if (stat) {
-      stat.textContent = feeLow ? feeLow.message : n ? `수정한 항목 ${n}개` : savedAt ? `저장됨 · ${savedAt}` : "변경 없음";
-      stat.className = `ord-ft__stat ${feeLow ? "is-block" : n ? "is-dirty" : savedAt ? "is-saved" : ""}`;
-    }
+    const gaps = requiredGapsOf(editing, "B2C");
+    const req = n && gaps.length ? requiredLineOf(gaps) : null;
+    setSaveLine(p, {
+      text: feeLow ? feeLow.message : n ? "" : savedAt ? `저장됨 · ${savedAt}` : "변경 없음",
+      cls: feeLow ? "is-block" : !n && savedAt ? "is-saved" : "",
+      lock: req ? { head: req.head, tail: joinReason(req.tail, feeLow ? feeLow.message : "") } : null,
+      count: n,
+    });
     const btn = qs(p, "[data-action='save']");
-    if (btn) { btn.disabled = !n || !!feeLow; btn.textContent = n ? "변경사항 저장" : "저장"; }
+    if (btn) { btn.disabled = !n || !!feeLow || !!req; btn.textContent = n ? "변경사항 저장" : "저장"; }
+    /* 칸 표시 — 빈 필수 칸의 경고 표지 · '비어 있음 · 필수' · 저장 줄을 그 칸의 설명으로 잇기 · 수정한 칸의 '수정함'(다시 그리지 않는다). */
+    syncFieldMarks(p, { gaps, edited: editedKeys(), reqKeys: REQ_KEYS, reasonEl: qs(p, "[data-slot='dirty']"), blocked: !!req });
     linkAmtWhy(!!feeLow);
     syncRegion();
   }
@@ -477,15 +489,21 @@ export function mount(root, { nav }) {
   /* 배송일시 칸의 즉시배송 버튼(시안 O-3) — 버튼으로 채운 사실(창이 열린 동안만 · 저장하지 않는다)과 지금 바인더. B2B 등록 창과 같다. */
   let cImmKeep = { filled: null };
   let cImm = null;
+  /* 주문자 연락처의 번호 꼴이 틀렸다고 **알린 상태**(시안 O-02) — 칸을 떠났거나 자동작성이 채운 뒤부터 켜고, 맞는 번호가 되거나 비우면 끈다
+     (입력하는 동안 한 글자마다 빨갛게 하지 않는다 · 포털 4단계 추가 수신자와 같은 때). 필수 판정 자체는 늘 phoneOk 다(등록은 잠긴다). */
+  let cPhoneBad = false;
+  /* 등록 창이 열린 동안의 문서 누름 리스너를 떼는 함수(주문자 연락처 오류 줄을 누름이 끝난 뒤에 세운다 — bindCreateDelegates). */
+  let cOffPress = null;
   const cDds = [];
   const cDestroy = () => { cDds.forEach((d) => d.destroy()); cDds.length = 0; };
 
   /* 주문경로 — 번호로 지금 이름 · 설명을 찾는다(B2C 유입설정 목록 · data/b2c-channels.js). */
   const chanName = () => b2cChannelName(cDraft.channelId);
-  const chanDesc = () => (b2cChannelById(cDraft.channelId) || {}).description || "";
   /* 사용 중인 주문경로가 하나도 없으면 등록을 막는다(시안 X-4 alloff · 브리프 2절) — 셸의 기존 막힘 자리(block · 푸터 빨강)에서 말한다.
      새 모양은 없다(카드 칸이 비어 보일 뿐 — 등록 창 쪽 모양은 요청서 O-2 몫). */
-  const NO_ROUTE_BLOCK = "사용 중인 주문경로가 없습니다. B2C 유입설정에서 주문경로를 ‘사용’으로 변경해 주세요.";
+  const NO_ROUTE_HEAD = "사용 중인 주문경로가 없습니다.";
+  const NO_ROUTE_TEXT = "B2C 유입설정에서 주문경로를 ‘사용’으로 변경해 주세요.";
+  const NO_ROUTE_BLOCK = `${NO_ROUTE_HEAD} ${NO_ROUTE_TEXT}`;
   /* 2단계 '주문자 · 결제' 카드 캡션 — 그 카드의 `ordnew-paycard` 는 칠하는 규칙이 없는 고리다(글자만 고칠 자리를 찾는다). */
   const payCap = () => [chanName(), cDraft.payStatus].filter(Boolean).join(" · ") || "경로 미선택";
 
@@ -520,6 +538,7 @@ export function mount(root, { nav }) {
     cDraft = draftOrder();
     cOver = null;
     cImmKeep = { filled: null }; cImm = null;
+    cPhoneBad = false;
 
     /* 주문 담당자 — 내부 직원은 5명뿐이다. 작은 '선택' 버튼으로 다이얼로그를 열 이유가
        없어 칩으로 펼친다(B2B 등록 모달과 같은 마크업 · `.ordnew-mgr`).
@@ -541,26 +560,46 @@ export function mount(root, { nav }) {
         </div>`;
     };
 
-    /* ── step1: 주문경로 · 결제 ──
-       주문경로 카드는 **누름 버튼**(`aria-pressed`)이라 Tab 으로 하나씩 지난다(화살표 약속이 없다 — 6장이 두 줄이라 화살표로
-       옮기면 위아래가 모호하다). 결제 상태·주문 담당자 칩은 **라디오 그룹**이라 화살표로 옮기고 Tab 은 그룹을 한 정거장으로
-       지난다(roving tabindex — 고른 칸, 없으면 첫 칸만 0 · 키와 tabindex 는 아래 bindCreateDelegates 의 공용 `bindRadioGroup`).
-       셋 다 고를 때 다시 그리지 않는다.
-       카드는 B2C 유입설정의 '사용' 인 주문경로가 목록 순서대로다(시안 X-4 — 처음엔 여섯 · 늘면 줄이 늘 뿐이고 넘침 모양은 요청서 O-2 몫).
-       data-cchan 값은 주문경로 번호(id)다. */
-    const step1Body = () => html`
+    /* ── step1: 주문경로 · 결제 · 접수(시안 O-02 · 2026-12-04) ──
+       카드 둘 — '주문경로'(캡션 끝에 '사용 중 N곳') · '결제 · 접수'(결제 상태 | 접수일시 · 그 아래 주문 담당자 줄).
+       주문경로 카드는 **누름 버튼**(`aria-pressed`)이라 Tab 으로 하나씩 지난다(화살표 약속이 없다 — 여러 줄이라 화살표로 옮기면 위아래가
+       모호하다). 결제 상태·주문 담당자 칩은 **라디오 그룹**이라 화살표로 옮기고 Tab 은 그룹을 한 정거장으로 지난다(roving tabindex —
+       키와 tabindex 는 아래 bindCreateDelegates 의 공용 `bindRadioGroup`). 셋 다 고를 때 다시 그리지 않는다.
+       카드는 B2C 유입설정의 '사용' 인 주문경로가 목록 순서대로다(data-cchan = 주문경로 번호). 많아지면(시안 14장) 카드 묶음이 스스로
+       굴러 결제 · 접수 카드가 화면 밖으로 밀려나지 않는다(components.css `.ordnew-chan` — 1단계의 다른 목록과 같은 약속). 이름 20자 ·
+       설명 30자는 한 줄 말줄임이고 전문은 title.
+       '사용' 인 주문경로가 하나도 없으면 카드 자리에 이유와 'B2C 유입설정 열기'(그 화면으로 간다 — 이 창은 닫힌다).
+       ⚠️ 주문 담당자 — 시안은 '지금 로그인한 직원으로 남습니다' 한 줄이지만 따르지 않았다: 신규는 담당자 미지정으로 시작하고
+          (CLAUDE.md '주문서 등록 모달' — 자동 배정하면 '미지정 주문을 열면 피커가 뜬다' 는 장치가 죽는다) 칩으로 고른다(B2B 등록 창과
+          같은 마크업). 자리만 시안대로 '결제 · 접수' 카드의 한 줄이다. */
+    const routes = () => b2cChannelList({ enabled: true });
+    const step1Body = () => {
+      const list = routes();
+      return html`
       <section class="ord-card">
         <div class="ord-card__head">
           <b class="ord-card__t">주문경로</b>
-          <span class="ord-card__cap">어디서 들어온 주문인지 남깁니다</span>
+          <span class="ord-card__cap">${list.length ? `어디서 들어온 주문인지 남깁니다 · 사용 중 ${list.length}곳` : "어디서 들어온 주문인지 남깁니다"}</span>
         </div>
+        ${list.length ? html`
         <div class="ordnew-chan" data-slot="chan" role="group" aria-label="주문경로">
-          ${b2cChannelList({ enabled: true }).map((c) => html`
+          ${list.map((c) => html`
             <button type="button" class="ordnew-chan__card ${cDraft.channelId === c.id ? "is-on" : ""}"
               data-cchan="${c.id}" aria-pressed="${cDraft.channelId === c.id ? "true" : "false"}">
-              <span class="ordnew-chan__n">${c.name}</span>
-              <span class="ordnew-chan__d">${c.description}</span>
+              <span class="ordnew-chan__n" title="${c.name}">${c.name}</span>
+              <span class="ordnew-chan__d" title="${c.description}">${c.description}</span>
             </button>`)}
+        </div>` : html`
+        <div class="ordnew-chan__none">
+          <p class="ordnew-chan__nonet">${icon("alert-triangle", { size: 16 })}<b>${NO_ROUTE_HEAD}</b></p>
+          <p class="ordnew-chan__noned">${NO_ROUTE_TEXT} 변경한 뒤 이 창을 다시 열면 카드가 보입니다.</p>
+          <button type="button" class="ordnew-clirow__btn" data-action="go-channels">B2C 유입설정 열기 ${icon("arrow-right", { size: 13 })}</button>
+        </div>`}
+      </section>
+      <section class="ord-card">
+        <div class="ord-card__head">
+          <b class="ord-card__t">결제 · 접수</b>
+          <span class="ord-card__cap">결제 상태와 접수일시</span>
         </div>
         <div class="ord-row">
           ${/* 묶을 컨트롤 id 가 없다(버튼 셋) — `for` 없는 label 은 눌러도 아무 일이 없으니 span 으로 두고 이름은 그룹의 aria-label 이 준다 */ ""}
@@ -570,79 +609,210 @@ export function mount(root, { nav }) {
               <button type="button" class="seg-pill__btn ${cDraft.payStatus === v ? "is-on" : ""}"
                 data-cpay="${v}" role="radio" aria-checked="${cDraft.payStatus === v ? "true" : "false"}">${v}</button>`)}
           </div>
-          ${/* 이 칸은 id 가 있으니 `for` 로 묶는다 — 예전엔 for 가 없어 라벨을 눌러도 칸으로 가지 않았고, Tab 으로 닿으면 이름 없이
-               값('2026-10-19 10:00')만 읽혔다(검토 실측). 등록 창은 한 번에 하나라 id 가 겹치지 않는다(openCreate 의 가드). */ ""}
+          ${/* 이 칸은 id 가 있으니 `for` 로 묶는다 — 등록 창은 한 번에 하나라 id 가 겹치지 않는다(openCreate 의 가드). */ ""}
           <label class="ord-k" for="cnew-received">접수일시</label>
           <input class="ord-in ord-in--num" id="cnew-received" data-cf="receivedAt" value="${cDraft.receivedAt}" />
         </div>
-      </section>
-      ${card({ title: "주문 담당자", cap: "이 주문을 처리할 우리 직원", body: mgrBody(), slot: "cmgr" })}`;
+        <div class="ord-row ord-row--full ordnew-mgrrow" data-slot="cmgr">
+          <span class="ord-k">주문 담당자</span>
+          ${mgrBody()}
+        </div>
+      </section>`;
+    };
 
-    /* ── step2: 주문 내용 — 상세 모달과 **같은 서술자 배열**을 읽는다 ── */
-    /* 캡션 문자열은 여기 한 곳 — 1단계에서 경로·결제를 고르면 bindCreateDelegates 가 같은 함수로 글자만 고친다
-       (예전엔 1단계만 다시 그려 이 캡션이 등록 창을 연 순간의 '경로 미선택' 으로 남아 있었다 — 실측). */
-    /* O-11: 주문금액 줄 다음 '단가 기준' 줄(늘 — 상품을 고르기 전에는 '상품을 고르면 …') · 배송지 줄 다음 지역 규칙 알림 칸. */
+    /* ── step2: 주문자 · 결제 + 발주정보(시안 O-02 · 2026-12-04) ──
+       B2B 등록 창 2단계와 같은 짜임으로 **이 화면 마크업을 직접 그린다**(예전엔 상세 창과 같은 서술자 renderFields — 줄 짝이 달라졌다):
+       '주문자 · 결제' = [주문자 | 연락처(+ 도움말)] · [주문상품 | 주문금액] · [단가 기준(O-11 그대로)].
+       '발주정보' = [배송일시 + 즉시배송 | 리본문구] · (칸 아래 한 줄 #cb2c-dtnote — O-3) · [배송지] · (지역 규칙 알림 칸 — O-11) ·
+                   [받는분 | 연락처(선택)] · [보내는분(+ 도움말) | 요청사항].
+       필수 칸은 라벨에 별표(주문자 · 주문자 연락처 · 주문상품 · 배송일시 · 배송지 · 받는분 · 리본문구 · 보내는분 — data/order-required.js).
+       주문자 연락처 아래 도움말은 왜 필수인지('배송완료 알림을 받는 번호입니다.')를, 보내는분 아래는 어디에 쓰이는지를 말한다.
+       번호 꼴이 틀리면(칸을 떠난 뒤부터 · cPhoneBad) 도움말 자리에 빨간 오류 줄 — 입력 중에는 스텝을 다시 그리지 않고 cSyncPhone 이
+       그 칸만 고친다. 캡션 문자열은 payCap() 한 곳(1단계에서 경로 · 결제를 고르면 글자만 고친다). */
+    const PHONE_ERR = `${PHONE_SHAPE_TEXT}. ${PHONE_SHAPE_HELP}.`;
     const step2Body = () => html`
-      ${card({ title: "주문자 · 결제", cap: payCap(), cls: "ordnew-paycard",
-               body: html`${renderFields(ORDER_FIELDS, cDraft)}${basisRow("cb2c-basis", cBasisBody())}` })}
-      ${card({ title: "발주정보", cap: "화원 전달 내용", body: createDeliverBody(cDraft, "cb2c-ralert", cAlertView()) })}`;
+      <section class="ord-card ordnew-paycard">
+        <div class="ord-card__head">
+          <b class="ord-card__t">주문자 · 결제</b>
+          <span class="ord-card__cap">${payCap()}</span>
+        </div>
+        <div class="ord-row ord-row--top">
+          <label class="ord-k" for="cb2c-oname">주문자${reqMark()}</label>
+          <input class="ord-in" id="cb2c-oname" data-f="ordererName" value="${cDraft.ordererName}" placeholder="예) 홍길동" aria-required="true" />
+          <label class="ord-k" for="cb2c-ophone">연락처${reqMark()}</label>
+          <div class="ordnew-fld">
+            <input class="ord-in ord-in--num ${cPhoneBad ? "is-bad" : ""}" id="cb2c-ophone" data-f="ordererPhone" value="${cDraft.ordererPhone}"
+              inputmode="numeric" placeholder="010-0000-0000" aria-label="주문자 연락처" aria-required="true"
+              aria-invalid="${cPhoneBad ? "true" : "false"}" aria-describedby="${cPhoneBad ? "cb2c-ophone-err" : "cb2c-ophone-help"}" />
+            <p class="ordnew-fld__help" id="cb2c-ophone-help" ${cPhoneBad ? "hidden" : ""}>${ORDERER_PHONE_WHY}</p>
+            <p class="ordnew-fld__err" id="cb2c-ophone-err" role="alert" ${cPhoneBad ? "" : "hidden"}>${icon("alert-triangle", { size: 13 })}<span>${PHONE_ERR}</span></p>
+          </div>
+        </div>
+        <div class="ord-row">
+          <span class="ord-k" id="cb2c-prod-k">주문상품${reqMark()}</span>
+          <div class="dd ord-fdd" data-dd-f="product">
+            <button type="button" class="dd-trigger" id="cb2c-prod" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="cb2c-prod-k cb2c-prod"></button>
+            <div class="dd-panel" role="listbox" aria-label="주문상품"></div>
+          </div>
+          <label class="ord-k" for="cb2c-amt">주문금액</label>
+          <input class="ord-in ord-in--won" id="cb2c-amt" data-f="amount" value="${won(Number(cDraft.amount) || 0)}" inputmode="numeric" aria-describedby="cb2c-basis" />
+        </div>
+        ${basisRow("cb2c-basis", cBasisBody())}
+      </section>
+      <section class="ord-card">
+        <div class="ord-card__head">
+          <b class="ord-card__t">발주정보</b>
+          <span class="ord-card__cap">화원에 전달되는 내용</span>
+        </div>
+        <div class="ord-row ordnew-dtrow">
+          <span class="ord-k" id="cb2c-dt-k">배송일시${reqMark()}</span>
+          <div class="ordnew-dtw ordnew-dtbox ${cDraft.deliverAt ? "" : "is-empty"}" data-slot="dtw">${dtpMarkup()}${immButton()}</div>
+          <label class="ord-k" for="cb2c-ribbon">리본문구${reqMark()}</label>
+          <input class="ord-in" id="cb2c-ribbon" data-f="ribbonPhrase" value="${cDraft.ribbonPhrase}" placeholder="예) 삼가 고인의 명복을 빕니다" aria-required="true" />
+        </div>
+        ${dtNoteSlot("cb2c-dtnote")}
+        <div class="ord-row ord-row--full ord-row--top">
+          <label class="ord-k" for="cb2c-addr">배송지${reqMark()}</label>
+          <textarea class="ord-in ordnew-addr" id="cb2c-addr" data-f="address" rows="1" placeholder="배송지 주소를 입력하세요"
+            aria-required="true" aria-describedby="cb2c-ralert">${cDraft.address}</textarea>
+        </div>
+        ${regionAlertSlot("cb2c-ralert", cAlertView(), "row")}
+        <div class="ord-row">
+          <label class="ord-k" for="cb2c-rname">받는분${reqMark()}</label>
+          <input class="ord-in" id="cb2c-rname" data-f="recipientName" value="${cDraft.recipientName}" placeholder="예) 故 김○○" aria-required="true" />
+          <label class="ord-k" for="cb2c-rphone">연락처</label>
+          <input class="ord-in ord-in--num" id="cb2c-rphone" data-f="recipientPhone" value="${cDraft.recipientPhone}"
+            inputmode="numeric" placeholder="받는분 번호 · 선택" aria-label="받는분 연락처" />
+        </div>
+        <div class="ord-row ord-row--top">
+          <label class="ord-k" for="cb2c-sender">보내는분${reqMark()}</label>
+          <div class="ordnew-fld">
+            <input class="ord-in" id="cb2c-sender" data-f="ribbonSender" value="${cDraft.ribbonSender}" placeholder="예) 홍길동 · ○○회사 임직원 일동"
+              aria-required="true" aria-describedby="cb2c-sender-help" />
+            <p class="ordnew-fld__help" id="cb2c-sender-help">배송완료 알림톡 첫 문장에 들어갑니다.</p>
+          </div>
+          <label class="ord-k" for="cb2c-req">요청사항</label>
+          <textarea class="ord-in ordnew-reqtxt" id="cb2c-req" data-f="request" rows="1" placeholder="고객이 남긴 요청사항">${cDraft.request}</textarea>
+        </div>
+      </section>`;
 
-    /* ── 레일 ── */
+    /* ── 레일(시안 O-02 — B2B 등록 창 레일과 같은 조각) ──
+       첫 블록 = 주문경로(이름 · 설명 — B2B 의 '거래처' 자리) · 상자 '결제' · 2단계면 '주문상품 · 주문금액'(상품을 고른 뒤)과
+       '배송완료 알림 · 주문자에게만 발송'(받는 번호 = 주문자 연락처 · 알림 첫 문장의 보내는분 — 비었으면 '입력 전') · 맨 아래 안내.
+       B2C 에는 알림 명단이 없다(주문자에게만 보낸다 — 명세 5.3). 맨 아래 안내는 사실에 맞게 바꿨다(예전 '경로는 정산 집계의 기준입니다…'
+       — B2C 주문은 정산에 포함되지 않고 주문경로는 주문 목록과 대시보드 숫자에 쓰인다).
+       ⚠️ 시안 맨 위의 '1단계 / 2 · …' 한 줄은 넣지 않았다 — 레일에 스텝 표시를 두지 않는 규약(2026-09-16 사용자 지시 · B2B 와 같다).
+       레일은 값이 바뀔 때마다 통째로 다시 그린다(조작 · live 칸이 없어 초점 · 낭독에 닿지 않는다). */
     const railBody = (i) => {
+      const ch = cDraft.channelId ? b2cChannelById(cDraft.channelId) : null;
+      const phone = String(cDraft.ordererPhone || "").trim();
+      const sender = String(cDraft.ribbonSender || "").trim();
+      const kv = (k, v, empty) => html`<span class="ordnew-rterm__k2">${k}</span><p class="ordnew-rterm__v ${v ? "" : "is-empty"}">${v || empty}</p>`;
       return html`
-        <div class="ord-side__h"><b class="ord-side__t">${chanName() || "주문경로 미선택"}</b></div>
-        ${cDraft.channelId ? html`
-          <div class="rail-card">
-            <p class="rail-card__k">유입</p><p class="rail-card__v">${chanDesc()}</p>
-            ${cDraft.payStatus ? html`<p class="rail-card__k" style="margin-top:9px">결제</p><p class="rail-card__v">${cDraft.payStatus}</p>` : ""}
-          </div>` : ""}
+        <div class="ordnew-rcli">
+          <span class="ordnew-rcli__k">주문경로</span>
+          <b class="ordnew-rcli__nm ${ch ? "" : "is-empty"}">${ch ? ch.name : "고르기 전"}</b>
+          ${ch && ch.description ? html`<span class="ordnew-rcli__meta">${ch.description}</span>` : ""}
+        </div>
+        <div class="ordnew-rterm ordnew-rterm--kv">${kv("결제", cDraft.payStatus, "고르기 전")}</div>
         ${i === 1 && cDraft.product ? html`
-          <div class="rail-card">
-            <p class="rail-card__k">주문상품</p><p class="rail-card__v">${cDraft.product}</p>
-            <p class="rail-card__k" style="margin-top:9px">주문금액</p><p class="rail-card__v">${won(Number(cDraft.amount) || 0)}</p>
+          <div class="ordnew-rterm ordnew-rterm--kv">
+            ${kv("주문상품", cDraft.product, "")}
+            ${kv("주문금액", won(Number(cDraft.amount) || 0), "")}
           </div>` : ""}
-        <p class="ord-side__note">경로는 정산 집계의 기준입니다. 실제 유입 경로와 다르게 두면 매출이 어긋납니다.</p>`;
+        ${i === 1 ? html`
+          <div class="ordnew-rterm ordnew-rterm--kv">
+            <span class="ordnew-rterm__k">배송완료 알림 · 주문자에게만 발송</span>
+            ${kv("받는 번호(주문자 연락처)", phone, "입력 전")}
+            ${kv("알림 첫 문장의 보내는분", sender, "입력 전")}
+          </div>` : ""}
+        <p class="ordnew-rnote">주문경로는 주문 목록과 대시보드 집계에 쓰입니다. 매출 채널에 이어진 주문경로의 주문은 그 채널 숫자에 포함됩니다.</p>`;
     };
 
     const missing1 = () => {
       /* 고를 주문경로가 없으면 필수를 말하지 않는다 — 고를 카드가 없는데 '주문경로' 를 고르라고 하면 막다른 길이다.
-         대신 아래 block 이 이유를 말하고 '다음' 을 잠근다(셸의 block 은 필수가 다 찼을 때만 보인다). */
-      if (!b2cChannelList({ enabled: true }).length) return [];
+         대신 아래 block 이 '다음' 을 잠그고(셸의 block 은 필수가 다 찼을 때만 본다) status1 이 이유를 말한다. */
+      if (!routes().length) return [];
       const out = [];
       if (!cDraft.channelId) out.push("주문경로");
       if (!cDraft.payStatus) out.push("결제 상태");
       return out;
     };
-    const block1 = () => (b2cChannelList({ enabled: true }).length ? "" : NO_ROUTE_BLOCK);
-    const missing2 = () => {
-      const need = [["ordererName", "주문자"], ["product", "주문상품"], ["address", "배송지"],
-                    ["recipientName", "받는분"], ["ribbonPhrase", "리본문구"]];
-      const out = need.filter(([k]) => !String(cDraft[k] ?? "").trim()).map(([, l]) => l);
-      /* 배송일시는 필수다 — 날짜와 시각 모두(명세 4.3 · M32, B2B 등록 모달과 같은 규칙) */
-      /* 날짜만 있으면 남은 필수는 '배송 시각'(시안 O-3) · 둘 다 없으면 '배송일시' */
-      if (!DELIVER_AT_OK.test(String(cDraft.deliverAt || ""))) out.splice(2, 0, deliverAtState(cDraft.deliverAt) === "date" ? "배송 시각" : "배송일시");
-      return out;
+    const block1 = () => (routes().length ? "" : NO_ROUTE_BLOCK);
+    const mgrWord = () => cDraft.manager || "미지정";
+    /* 아래쪽 줄(시안 O-02 — B2B 등록 창과 같은 꼴: 굵은 첫 줄 + 작은 둘째 줄 · 남은 필수는 호박 · 막힘은 빨강 · 준비되면 초록).
+       1단계: 주문경로 없음(빨강 — 무엇을 하면 되는지까지) · 남은 필수 · 다 차면 '전화 주문 · 입금 대기' + 접수일시 · 담당. */
+    const status1 = () => {
+      if (!routes().length) return { head: NO_ROUTE_HEAD, text: NO_ROUTE_TEXT, tone: "block" };
+      const m = missing1();
+      if (m.length) return { text: `필수 ${m.length}건: ${m.join(" · ")}`, tone: "dirty" };
+      return { head: `${chanName()} · ${cDraft.payStatus}`, text: `접수일시 ${String(cDraft.receivedAt || "").trim() || "-"} · 담당 ${mgrWord()}`, tone: "" };
+    };
+    /* 2단계 필수 — **상세 창과 같은 판정**(data/order-required.js requiredGapsOf 'B2C' — 등록에서 막은 칸을 상세에서 비울 수 없게).
+       주문자 · 주문자 연락처(M03 — 배송완료 알림을 받는 유일한 번호라 꼴이 틀려도 막는다) · 주문상품 · 배송일시(날짜와 시각 — 날짜만이면
+       '배송 시각') · 배송지 · 받는분 · 리본문구 · 보내는분(M22). 받는분 연락처 · 요청사항은 선택이다. */
+    const gaps2 = () => requiredGapsOf(cDraft, "B2C");
+    const missing2 = () => gaps2().map((g) => g.label);
+    const COUNT_WORD = ["", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟"];
+    /* 2단계 아래쪽 줄: 번호 꼴 틀림(빨강 — 칸을 떠난 뒤부터 · 칸 아래 오류 줄과 같은 때) · 남은 필수(호박 — 주문자 연락처가 남았으면
+       왜 필요한지 한 마디) · 준비 완료(초록 — 요약). 지역 규칙 알림은 이 글에 넣지 않는다(막지 않는 알림 — CLAUDE.md '주문 창의 지역 규칙 알림'). */
+    const status2 = () => {
+      const gaps = gaps2();
+      if (!gaps.length) {
+        return {
+          head: "등록 준비 완료 · 접수대기로 저장됩니다",
+          text: `${chanName()} · ${cDraft.payStatus} · 주문금액 ${won(Number(cDraft.amount) || 0)} · 배송완료 알림 주문자 1명 · 담당 ${mgrWord()}`,
+          tone: "saved",
+        };
+      }
+      const names = gaps.map((g) => g.label).join(" · ");
+      const ph = gaps.find((g) => g.k === "ordererPhone");
+      if (ph && ph.why === "phone" && cPhoneBad) {
+        return {
+          head: `필수 ${gaps.length}건: ${names} · ${PHONE_SHAPE_TEXT}`,
+          text: gaps.length === 1 ? "번호를 수정하면 등록할 수 있습니다." : "번호를 수정하고 남은 칸을 채우면 등록할 수 있습니다.",
+          tone: "block",
+        };
+      }
+      /* 번호를 입력하는 중(글자는 있는데 아직 맞는 번호가 아님 · 칸을 떠나기 전)에는 '채우면' 이 맞지 않는다 — 칸은 비어 있지 않다. */
+      const typing = ph && ph.why === "phone";
+      const todo = typing
+        ? (gaps.length === 1 ? "연락처를 끝까지 입력하면 등록할 수 있습니다." : "연락처를 끝까지 입력하고 남은 칸을 채우면 등록할 수 있습니다.")
+        : `${COUNT_WORD[gaps.length] || gaps.length} 칸을 채우면 등록할 수 있습니다.`;
+      return {
+        head: `필수 ${gaps.length}건: ${names}`,
+        text: `${todo}${ph ? " 배송완료 알림이 주문자 연락처로 발송됩니다." : ""}`,
+        tone: "dirty",
+      };
     };
 
+    /* 셸은 B2B 등록 창(시안 O-01)과 같은 짜임이다(시안 O-02 — 푸터는 본문 열 아래 · 레일은 창 바닥까지 · 굵은 첫 줄 + 요약 글 ·
+       '주문 등록' 이 그 글을 읽어 준다). 밀도 · 머리 · 레일 · 푸터 글 규칙이 `.ordnew--b2b` 스코프라 같은 클래스를 넘긴다. */
     createModal = openOrderCreate({
       title: "B2C 주문 등록",
-      subtitle: "유입 경로와 결제 상태를 기준으로 접수합니다",
+      subtitle: "주문경로와 결제 상태를 기준으로 접수합니다",
       autofill: true,
+      autofillIcon: "sparkle",
+      panelClass: "ordnew--b2b ordnew--b2c",
+      railLabel: "주문경로와 알림 요약",
+      footInMain: true,
       toast,
       steps: [
         /* entryFocus — 셸 '이전' 으로 돌아오면 고른 주문경로 카드에(없으면 첫 카드). 예전엔 셸 기본값이라 늘 첫 카드였다(2026-10-19). */
         { key: "s1", title: "주문경로 · 결제", cap: "주문의 성격을 정합니다",
-          render: step1Body, bind: () => [], required: missing1, block: block1,
-          entryFocus: (el) => qs(el, "[data-cchan][aria-pressed='true']") || qs(el, "[data-cchan]"),
-          hint: () => [chanName(), cDraft.payStatus].filter(Boolean).join(" · ") },
+          render: step1Body, bind: () => [], required: missing1, block: block1, status: status1,
+          entryFocus: (el) => qs(el, "[data-cchan][aria-pressed='true']") || qs(el, "[data-cchan]") },
         { key: "s2", title: "주문서 작성", cap: "화원에 전달되는 내용",
-          render: step2Body, bind: bindCreateControls, required: missing2,
-          hint: () => "등록 준비 완료 · 접수대기로 저장됩니다" },
+          render: step2Body, bind: bindCreateControls, required: missing2, status: status2 },
       ],
       rail: railBody,
       submitLabel: "주문 등록",
       onSubmit: submitCreate,
-      onClose: () => { cDestroy(); createModal = null; cDraft = null; cOver = null; cImm = null; cImmKeep = { filled: null }; },
+      onClose: () => {
+        cDestroy();
+        if (cOffPress) { cOffPress(); cOffPress = null; }
+        createModal = null; cDraft = null; cOver = null; cImm = null; cImmKeep = { filled: null }; cPhoneBad = false;
+      },
     });
     bindCreateDelegates(createModal.panel);
   }
@@ -660,6 +830,8 @@ export function mount(root, { nav }) {
       if (cap) cap.textContent = payCap();
       createModal.rerenderRail(); createModal.syncFooter(); createModal.markTouched();
     };
+    /* 주문경로가 하나도 없을 때의 'B2C 유입설정 열기' — 그 화면으로 간다(라우터가 이 창을 닫는다 · 고를 것이 없어 잃을 입력이 없다). */
+    on(panel, "click", "[data-action='go-channels']", () => nav("#/admin/b2c-channels"));
     on(panel, "click", "[data-cchan]", (e, t) => {
       const v = t.dataset.cchan;
       if (cDraft.channelId === v) return;
@@ -694,6 +866,8 @@ export function mount(root, { nav }) {
           || surchargeChanged(surOf(prev.address), surOf(cDraft.address), "create"))) {
           cRefill(prev, cDraft.product !== prev.product ? "상품" : "배송지");
         }
+        /* 자동작성이 채운 번호가 맞지 않으면 바로 알린다(칸을 떠난 것과 같다) — 2단계를 다시 그리며 오류 줄도 그려진다. */
+        cPhoneBad = !!String(cDraft.ordererPhone || "").trim() && !phoneOk(cDraft.ordererPhone);
         createModal.rerenderStep("s2"); createModal.rerenderRail();
         createModal.syncFooter(); createModal.markTouched();
       } });
@@ -733,7 +907,41 @@ export function mount(root, { nav }) {
       }
       cDraft[k] = (k === "ordererPhone" || k === "recipientPhone") ? onPhoneInput(t) : t.value;
       if (t.tagName === "TEXTAREA") autosize(t);
-      if (k === "product") createModal.rerenderRail();
+      /* 주문자 연락처 — 틀렸다고 알린 뒤 맞는 번호가 되거나 비우면 그 자리에서 걷는다(칸만 고친다 · 스텝을 다시 그리지 않는다). */
+      if (k === "ordererPhone" && cPhoneBad && (phoneOk(cDraft.ordererPhone) || !String(cDraft.ordererPhone || "").trim())) { cPhoneBad = false; cSyncPhone(); }
+      /* 레일의 '배송완료 알림' 상자(받는 번호 · 보내는분)가 따라온다 — 레일에는 조작 · live 칸이 없다. */
+      if (k === "product" || k === "ordererPhone" || k === "ribbonSender") createModal.rerenderRail();
+    });
+    /* 주문자 연락처 칸을 떠날 때 번호 꼴을 본다 — 글자가 있는데 맞는 번호가 아니면 칸 빨간 테두리 + 오류 줄, 아래쪽 줄도 같은 이유(빨강).
+       푸터는 제자리에서 고친다(셸 syncFooter — 버튼을 갈지 않아 칸을 떠나며 누른 '주문 등록' · '이전' 클릭이 사라지지 않는다). */
+    const settlePhone = () => {
+      if (!cDraft || !createModal) return;
+      const bad = !!String(cDraft.ordererPhone || "").trim() && !phoneOk(cDraft.ordererPhone);
+      if (bad === cPhoneBad) return;
+      cPhoneBad = bad;
+      cSyncPhone();
+      createModal.syncFooter();
+    };
+    /* ⚠️ 마우스로 다른 조작을 누르며 칸을 떠나면(focusout 은 mousedown 에서 온다) 그 자리에서 오류 줄을 세우지 않는다 — 한 줄 도움말이
+       두 줄 오류 줄로 바뀌며 아래 줄들이 밀려(1280x720 실측 17px), 누른 '되돌리기' · 주문상품 트리거가 mouseup 전에 움직여 그 클릭이
+       사라졌다(2026-12-04 검토). 누름 중의 focusout 이면 pointerup 다음 틱(click 처리 뒤)에 세운다 — B2C 유입설정 옮기기 모드 ·
+       전용 주문 사이트 계정 고르기와 같은 처방. Tab 으로 떠나면 바로 세운다. */
+    let pressed = false;
+    let phonePending = false;
+    const onDown = () => { pressed = true; };
+    const onUp = () => { pressed = false; if (phonePending) { phonePending = false; setTimeout(settlePhone, 0); } };
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("pointerup", onUp, true);
+    document.addEventListener("pointercancel", onUp, true);
+    cOffPress = () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("pointerup", onUp, true);
+      document.removeEventListener("pointercancel", onUp, true);
+      phonePending = false;
+    };
+    on(panel, "focusout", "input[data-f='ordererPhone']", () => {
+      if (pressed) phonePending = true;
+      else settlePhone();
     });
     /* 칸을 떠나면 칸 글자만 받은 값으로 다시 쓴다('단가 기준' 칸은 건드리지 않는다 — 칸을 떠나며 누른 '되돌리기' · '주문 등록' 클릭이 사라지지 않게). */
     on(panel, "focusout", "input[data-f='amount']", (e, t) => { if (cDraft) settleWonInput(t, cDraft.amount); });
@@ -748,6 +956,20 @@ export function mount(root, { nav }) {
       if (amt) amt.focus();
     });
     on(panel, "keydown", "[data-action='camt-restore']", dropRepeatEnter);
+  }
+
+  /** 주문자 연락처 칸의 오류 표시를 제자리에서 고친다 — 칸 `.is-bad` · aria-invalid · 도움말 ↔ 오류 줄(설명도 보이는 쪽으로 잇는다). */
+  function cSyncPhone() {
+    const p = createModal && createModal.panel;
+    if (!p) return;
+    const inp = qs(p, "#cb2c-ophone"), help = qs(p, "#cb2c-ophone-help"), err = qs(p, "#cb2c-ophone-err");
+    if (inp) {
+      inp.classList.toggle("is-bad", cPhoneBad);
+      inp.setAttribute("aria-invalid", cPhoneBad ? "true" : "false");
+      inp.setAttribute("aria-describedby", cPhoneBad ? "cb2c-ophone-err" : "cb2c-ophone-help");
+    }
+    if (help) help.hidden = cPhoneBad;
+    if (err) err.hidden = !cPhoneBad;
   }
 
   function bindCreateControls(pane) {
@@ -768,17 +990,19 @@ export function mount(root, { nav }) {
         createModal && createModal.syncFooter();
       },
     }));
-    /* 칸 설명 잇기 — 금액 칸 → '단가 기준' 칸 · 배송지 칸 → 알림 칸(막는 알림이 아니라 aria-invalid 는 걸지 않는다). */
-    const amtIn = qs(pane, "input[data-f='amount']");
-    if (amtIn) amtIn.setAttribute("aria-describedby", "cb2c-basis");
-    const addrIn = qs(pane, "textarea[data-f='address']");
-    if (addrIn) addrIn.setAttribute("aria-describedby", "cb2c-ralert");
+    /* 칸 설명(금액 칸 → '단가 기준' 칸 · 배송지 칸 → 알림 칸)은 마크업에 있다(step2Body — 막는 알림이 아니라 aria-invalid 는 걸지 않는다). */
     const dtp = qs(pane, "[data-dtp]");
     if (dtp) {
       /* 칸 이름 + 값을 함께 읽힌다(라벨이 span 이라 묶을 수 없다) · 칸 아래 한 줄(시안 O-3)을 설명으로. */
       const tr = qs(dtp, ".ord-dtp__trigger");
       if (tr) { tr.id = "cb2c-dt"; tr.setAttribute("aria-labelledby", "cb2c-dt-k cb2c-dt"); tr.setAttribute("aria-describedby", "cb2c-dtnote"); }
-      const dtSet = (v) => { cDraft.deliverAt = v; createModal && createModal.syncFooter(); if (cImm) cImm.sync(); };
+      /* 빈 값이면 트리거 글자를 자리표시 톤으로(B2B 등록 창과 같은 `.ordnew-dtw.is-empty`). */
+      const dtw = dtp.closest(".ordnew-dtw");
+      const dtSet = (v) => {
+        cDraft.deliverAt = v;
+        if (dtw) dtw.classList.toggle("is-empty", !v);
+        createModal && createModal.syncFooter(); if (cImm) cImm.sync();
+      };
       /* 칸 아래 한 줄은 피커가 닫힌 뒤에 맞춘다(onClose — B2B 등록 창과 같은 고침 A1). */
       const picker = makeDateTimePicker(dtp, { get: () => cDraft.deliverAt, set: dtSet, min: DP_MIN, max: DP_MAX, onClose: () => { if (cImm) cImm.sync(); } });
       cDds.push(picker);
@@ -875,9 +1099,9 @@ export function mount(root, { nav }) {
   /* 저장 — 모달은 유지한다. 신규만 등록 후 닫힘. */
   function saveOrder() {
     if (!editing) return;
-    if (!String(editing.ordererName || "").trim() || !editing.product) {
-      toast("주문자 성함과 주문상품은 필수입니다", "warn"); return;
-    }
+    /* 비울 수 없는 칸이 비었으면 저장하지 않는다(시안 O-04 · 서버 400 ORDER_FIELD_REQUIRED 의 데모 대역) — 저장 줄이 이미 막지만 누르는 순간 한 번 더. */
+    const gaps = requiredGapsOf(editing, "B2C");
+    if (gaps.length) { syncDirty(); toast(`저장하지 못했습니다. ${requiredLineOf(gaps).head}`, "warn"); focusAfterSave(panelOf()); return; }
     const n = dirtyCount();
     const merged = { ...editing, amount: Number(editing.amount) || 0 };
     /* 취소한 주문의 금액 < 수수료(서버 400 대역) — 푸터가 이미 막지만 누르는 순간 한 번 더 본다(b2cUpsert 도 같은 판정으로 막는다). */
@@ -892,7 +1116,7 @@ export function mount(root, { nav }) {
     /* 자동 배송완료 — 주문접수 + 사진 + 인수자 */
     if (merged.status === "주문접수" && merged.image && String(merged.receiver || "").trim()) {
       merged.status = "배송완료";
-      merged.notified = true;
+      merged.notified = b2cNotifyOk(merged); // 주문자 번호가 맞을 때만 알림 발송을 요청한 것으로 친다(시안 O-04 · 명세 5.3 · M58)
       autoDone = true;
     }
     delete merged.history; // ⚠️ draft 의 history 는 넘기지 않는다(참조 공유 방지)
@@ -900,7 +1124,8 @@ export function mount(root, { nav }) {
     const stored = findOrder(merged.id);
     if (stored && n) pushHistory(stored, "edit", `주문 정보 수정 ${n}건`, at);
     if (stored && region.line) pushHistory(stored, "region", region.line, at); // '주문 정보 수정' 다음 · 배송완료 줄보다 앞(B2B 상세와 같은 차례)
-    if (stored && autoDone) pushHistory(stored, "delivered", "배송완료 · 알림톡 발송", at);
+    /* 배송완료 이력은 B2B 와 같은 꼴 두 줄(전환 줄 + 알림 줄 · 사람 이름 없음 — 약관 v0.3 P2). */
+    if (stored && autoDone) { pushHistory(stored, "delivered", DELIVERED_LINE, at); pushHistory(stored, "delivered", b2cNotifyLine(merged), at); }
     refreshList();
     editing = { ...merged, history: stored ? stored.history : [] };
     baseline = { ...editing };
@@ -908,7 +1133,8 @@ export function mount(root, { nav }) {
     const d = new Date();
     savedAt = `${d.getHours() < 12 ? "오전" : "오후"} ${d.getHours() % 12 || 12}:${pad2(d.getMinutes())}`;
     renderHd(); renderSum(); renderHist(); syncDirty();
-    toast(autoDone ? "배송완료 처리됨 · 고객 알림톡이 자동 발송됩니다" : "주문 정보를 저장했습니다");
+    /* 알림을 '발송된다' 고 단정하지 않는다(시안 O-04 — 발송을 요청한 것이고 결과는 따로 정해진다). */
+    toast(autoDone ? deliveredToast(merged.notified) : "주문 정보를 저장했습니다");
     focusAfterSave(panelOf()); // 잠긴 저장 버튼에 있던 초점 → '닫기'(order-screen)
   }
 
@@ -944,14 +1170,13 @@ export function mount(root, { nav }) {
       toast("현장사진과 인수자를 먼저 입력하세요", "warn"); return;
     }
     editing.status = next;
-    if (next === "배송완료") editing.notified = true;
-    b2cSetStatus(editing.id, next);
+    b2cSetStatus(editing.id, next); // 배송완료면 이력 두 줄 + notified(주문자 번호가 맞을 때만 — b2c-mock)
     const stored = findOrder(editing.id);
-    if (stored) editing.history = stored.history;
+    if (stored) { editing.history = stored.history; editing.notified = stored.notified; }
     refreshList();
     renderHd(); renderSum(); renderHist(); // 요약 머리가 배송완료면 '배송 완료' 라고 말한다(order-screen summaryBodyV2)
     syncRegion(); // 배송완료가 되면 지역 규칙 알림은 회색 '기록' 상자다
-    toast(next === "배송완료" ? "배송완료로 전환 · 고객 알림톡이 발송됩니다" : `${next}로 변경했습니다`);
+    toast(next === "배송완료" ? deliveredToast(editing.notified) : `${next}로 변경했습니다`);
     focusAfterStep(panelOf()); // 재렌더로 사라진 버튼의 포커스 복구 — 새 '지금' 단계는 disabled 라 다음 단계로(order-screen)
   }
 
@@ -981,6 +1206,7 @@ export function mount(root, { nav }) {
        금액 < 수수료 막힘의 이유 잇기(linkAmtWhy → linkReason)는 자기 id 만 넣고 빼서 이 설명은 그대로 남는다. */
     { const a = qs(panel, "input[data-f='amount']"); if (a) a.setAttribute("aria-describedby", "b2c-basis"); }
     { const a = qs(panel, "textarea[data-f='address']"); if (a) a.setAttribute("aria-describedby", "b2c-ralert"); }
+    syncDirty(); // 칸 표시(필수 칸의 aria-required · 빈 채 들어온 칸의 경고 표지)를 처음부터 맞춘다 — 글 · 속성만 고친다
 
     /* 이벤트는 panel 위임으로 1회만 — 슬롯 재렌더에도 전부 생존 */
     on(panel, "click", "[data-action='close']", () => closeModal());
@@ -1007,6 +1233,9 @@ export function mount(root, { nav }) {
     on(panel, "click", "[data-action='order-cancel']", () => {
       menu.close(); // 주문취소 창이 닫히면 초점이 ··· 로 돌아온다
       if (!editing || editing.status === "취소") return;
+      /* 주문취소는 작성 중인 수정을 함께 저장한다 — 필수 칸을 비운 채면 빈 값이 저장되므로 받지 않는다(저장과 같은 판정 · 시안 O-04). */
+      { const g = dirtyCount() ? requiredGapsOf(editing, "B2C") : [];
+        if (g.length) { toast(`취소하지 못했습니다. ${requiredLineOf(g).head}`, "warn"); return; } }
       openCancelModal({
         orderNo: editing.orderNo,
         amount: editing.amount,
