@@ -87,7 +87,7 @@ const base = (o = {}) => [
 { const R = rosterStates(base({ recipient: { phone: "010-0000-1" }, sender: { phone: "010-0000-1" } }));
   eq("⑪ st", sts(R), ["BAD", "BAD", "SEND", "SEND"]); eq("⑪ count", R.count, 2); }
 
-// ⑫ 관리자 B2B 등록 rosterOf 가 이 모듈로 옮기기 전(2026-12-03 커밋 d387f7c7 의 admin-orders.js)에 쓰던 식 그대로와 대조한다.
+// ⑫ 관리자 B2B 등록 rosterOf 가 이 모듈로 옮기기 전(2026-12-03 커밋 9d13ccbf 의 admin-orders.js)에 쓰던 식 그대로와 대조한다.
 //    관리자 꼴 입력(받는분 · 보내는분(잠김 포함) · 직접 입력 요청자 · 자동 담당자 · 추가 수신자 객체)을 정해진 난수로 많이 만들어
 //    줄 상태 · dupOf · on · 그 밖 칸 · count 가 모두 같은지, 레일 꼬리표(옛 railRowBody 의 표)도 같은지 본다.
 {

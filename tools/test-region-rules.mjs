@@ -67,7 +67,7 @@ const eq = (name, got, want) => {
 };
 const OLD5 = (r) => ({ blocked: r.blocked, notice: r.notice, fee: r.fee, region: r.region, allowOnly: r.allowOnly });
 
-/* ── 황금값 — 고치기 전(HEAD 9001f435) 엔진으로 뽑았다. 손으로 고치지 말 것 ───────────────── */
+/* ── 황금값 — 고치기 전(HEAD 0dabd16d) 엔진으로 뽑았다. 손으로 고치지 말 것 ───────────────── */
 /* 옛 REGION_RULES 38건의 판정 칸(type · sidoKw · regionKw · placeKw · allow · notice · fee · region) — 배열 순서 그대로 */
 const GOLD_RULES = [
   {"type":"blocked","sido":"전남","sidoKw":["전남","전라남도"],"regionKw":["신안"],"notice":"배송이 불가한 지역입니다."},
