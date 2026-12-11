@@ -185,11 +185,14 @@ export const fieldWrap = (k, inner, { req = false } = {}) => html`<span class="o
   ? html`<span class="ord-fw__miss" data-miss="${k}" aria-hidden="true" hidden>${icon("alert-triangle", { size: 15 })}</span>` : ""}${inner}<span class="ord-fw__tag" data-tag="${k}" hidden></span></span>`;
 
 /** 서술자 `req: true` 면 라벨에 별표를 단다. 셋째 인자 `{ marks: true }`(주문 상세 창 둘)면 칸마다 fieldWrap 으로 감싼다 —
- *  넘기지 않으면 칸 마크업은 예전과 한 글자도 다르지 않다. */
+ *  넘기지 않으면 칸 마크업은 예전과 한 글자도 다르지 않다.
+ *  서술자 `after`(마크업)는 감싸개 안 칸 바로 뒤에 붙는다 — marks 일 때만(감싸개가 없으면 격자 칸이 하나 늘어 쓰지 않는다).
+ *  쓰는 곳: B2C 상세의 주문금액 오른쪽 글(2026-12-11 W8 — util/region-alert-ui amountSideSlot). */
 export function renderFields(defs, order, opts = {}) {
   const out = [];
   let buf = [];
-  const cell = (d) => (opts.marks && d.k && !d.lock && d.type !== "static" ? fieldWrap(d.k, fieldCell(d, order), { req: !!d.req }) : fieldCell(d, order));
+  const cell = (d) => (opts.marks && d.k && !d.lock && d.type !== "static"
+    ? fieldWrap(d.k, d.after ? html`${fieldCell(d, order)}${d.after}` : fieldCell(d, order), { req: !!d.req }) : fieldCell(d, order));
   const flush = () => {
     if (!buf.length) return;
     const top = buf.some((d) => d.type === "textarea");

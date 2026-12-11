@@ -885,60 +885,54 @@ eq("⑮ 상자 — 허용 상품 상자에는 둘째 줄이 없다 · 상세의 
   ["", ["거래처에게 보이는 안내 · ‘이 장례식장은 근조오브제만 반입할 수 있습니다.’", ""]]);
 eq("⑮ 상자 — 알림 없음 · 지문은 글이 바뀔 때만 다르다", [RA.regionAlertText({ alert: null }), RA.regionAlertText({ alert: al(A_WANDO, P3) }).key === RA.regionAlertText({ alert: al("전라남도 완도군 예시로 88", P3) }).key], [null, true]);
 
-// 금액 구성('단가 기준' 줄)
+// 주문금액 오른쪽 글 · 아래 한 줄(2026-12-11 운영자 결정 W8 — 예전 '단가 기준' 줄을 걷었다)
 const SUR0 = { fee: 0, region: "", ruleFee: 0, ruleRegion: "", excluded: false };
 const SURW = { fee: 10000, region: "완도군", ruleFee: 10000, ruleRegion: "완도군", excluded: false };
+const SURJ = { fee: 20000, region: "서귀포시", ruleFee: 20000, ruleRegion: "서귀포시", excluded: false };
 const SURX = { fee: 0, region: "", ruleFee: 20000, ruleRegion: "서귀포시", excluded: true };
-const ab = (o) => { const b = RA.amountBasisOf(o); return [b.text, b.tone, b.sub, b.refill]; };
-/* 옛 위저드 cBasisOf(admin-orders · O-01) 글자 — 다시 채움(over)이 없는 갈래는 한 글자도 다르지 않아야 한다 */
-const oldBasis = ({ product, unit, isCon, fee, region, bad, amount }) => {
-  if (!product) return ["상품을 고르면 금액을 자동으로 채웁니다", ""];
-  const auto = unit + fee;
-  const comp = `${isCon ? "계약단가" : "기준단가"} ${ENG.wonText(unit)}${fee ? ` + 추가 배송비 ${ENG.wonText(fee)}(${region})` : ""}`;
-  if (bad === "bad") return ["숫자만 입력할 수 있습니다. 금액에 쓸 수 없는 글자가 있습니다", "bad", `자동 금액 ${ENG.wonText(auto)}`];
-  if (bad === "empty") return ["주문금액이 비어 있습니다", "bad", `자동 금액 ${ENG.wonText(auto)} = ${comp}`];
-  if (bad === "over") return ["주문금액은 1,000만원까지 입력할 수 있습니다", "bad"];
-  if (amount !== auto) return [`직접 입력한 금액이라 자동 금액(${ENG.wonText(auto)})과 다름`, "warn", `자동 금액 = ${comp}`];
-  return [`${comp} 적용${isCon ? "" : " · 계약단가 미등록"}`, ""];
-};
-[[{ product: "" }], [{ product: P3, unit: 50000, isCon: false, fee: 0, amount: 50000 }], [{ product: P3, unit: 45000, isCon: true, fee: 10000, region: "완도군", amount: 55000 }],
- [{ product: P3, unit: 50000, isCon: false, fee: 10000, region: "완도군", amount: 0 }], ...["bad", "empty", "over"].map((bad) => [{ product: P3, unit: 50000, isCon: false, fee: 20000, region: "서귀포시", amount: 1, bad }])]
-  .forEach(([o], i) => {
-    const b = RA.amountBasisOf({ kind: "B2B", product: o.product, unit: o.unit, isContract: o.isCon, sur: o.fee ? { fee: o.fee, region: o.region, ruleFee: o.fee, ruleRegion: o.region, excluded: false } : SUR0, amount: o.amount, bad: o.bad || "" });
-    const want = oldBasis({ ...o, fee: o.fee || 0 });
-    eq(`⑮ 단가 기준 — 옛 위저드 글자 그대로 ${i}`, [b.text, b.tone, ...(want.length > 2 ? [b.sub] : [])], want);
-  });
-eq("⑮ 단가 기준 — B2B 더하지 않음(호박 면 문장)", ab({ kind: "B2B", product: P3, unit: 45000, isContract: true, sur: SURX, amount: 45000 }),
-  ["계약단가 45,000원 적용. 이 거래처는 추가 배송비를 주문 금액에 더하지 않습니다(서귀포시 20,000원).", "note", "", null]);
-eq("⑮ 단가 기준 — B2B 더하지 않음 · 기준단가", ab({ kind: "B2B", product: P3, unit: 50000, sur: { ...SURX, ruleFee: 10000, ruleRegion: "완도군" }, amount: 50000 })[0],
-  "기준단가 50,000원 적용 · 계약단가 미등록. 이 거래처는 추가 배송비를 주문 금액에 더하지 않습니다(완도군 10,000원).");
-eq("⑮ 단가 기준 — B2C(정가 · ' 적용' 꼬리 없음)", [ab({ kind: "B2C", product: P3, unit: 50000, sur: { fee: 20000, region: "서귀포시", ruleFee: 20000, ruleRegion: "서귀포시", excluded: false }, amount: 70000 })[0],
-  ab({ kind: "B2C", product: P3, unit: 50000, sur: SUR0, amount: 50000 })[0], ab({ kind: "B2C", product: "", unit: 0, amount: 0 })[0],
-  ab({ kind: "B2C", product: P3, unit: 50000, sur: SURW, amount: 0 })[0]],
-  ["정가 50,000원 + 추가 배송비 20,000원(서귀포시)", "정가 50,000원", "상품을 고르면 금액을 자동으로 채웁니다", "직접 입력한 금액이라 자동 금액(60,000원)과 다름"]);
-eq("⑮ 단가 기준 — 등록 창 다시 채움(구성 글이 먼저 · 아래 줄 '직접 입력한')", ab({ kind: "B2B", product: P3, unit: 50000, sur: SURW, amount: 60000, over: { from: 0, to: 60000, cause: "배송지" } }),
-  ["기준단가 50,000원 + 추가 배송비 10,000원(완도군) 적용 · 계약단가 미등록", "", "", { text: "배송지가 변경되어 금액을 다시 채웠습니다(직접 입력한 0원 → 60,000원)", restore: "직접 입력한 0원으로 되돌리기" }]);
-eq("⑮ 단가 기준 — 등록 창 처음 상품 고름 문장", ab({ kind: "B2B", product: P3, unit: 50000, sur: SUR0, amount: 50000, over: { from: 30000, to: 50000, cause: "상품선택" } })[3].text,
+const an = (o) => { const b = RA.amountNoteOf(o); return [b.side, b.text, b.tone, b.sub, b.refill]; };
+eq("⑮ 금액 — 상품을 고르기 전에는 오른쪽 글 · 아래 줄 모두 없다(받을 수 없는 글자여도)", [an({ product: "", unit: 0, sur: SURJ, amount: 0 }), an({ product: "", sur: SURJ, amount: 0, bad: "bad" })],
+  [["", "", "", "", null], ["", "", "", "", null]]);
+eq("⑮ 금액 — 오른쪽 글: 추가 배송비가 더해질 때만", [an({ product: P3, unit: 50000, sur: SURJ, amount: 70000 })[0], an({ product: P3, unit: 50000, sur: SURW, amount: 60000 })[0],
+  an({ product: P3, unit: 50000, sur: SUR0, amount: 50000 })[0], an({ product: P3, unit: 45000, sur: SURX, amount: 45000 })[0]],
+  ["+ 추가 배송비 20,000원(서귀포시)", "+ 추가 배송비 10,000원(완도군)", "", ""]);
+eq("⑮ 금액 — 자동 금액과 같으면 아래 줄은 비어 있다(예전 구성 글 · '더하지 않음' 문장은 없다)", [an({ product: P3, unit: 50000, sur: SURJ, amount: 70000 }).slice(1),
+  an({ product: P3, unit: 45000, sur: SURX, amount: 45000 }).slice(1), an({ mode: "detail", product: P3, unit: 50000, sur: SURJ, amount: 70000 }).slice(1)],
+  [["", "", "", null], ["", "", "", null], ["", "", "", null]]);
+eq("⑮ 금액 — 받을 수 없는 글자(빨강 · 작은 글은 자동 금액만 · 오른쪽 글은 그대로)", [an({ product: P3, unit: 50000, sur: SURJ, amount: 1, bad: "bad" }),
+  an({ product: P3, unit: 50000, sur: SURJ, amount: 1, bad: "empty" }).slice(1, 4), an({ product: P3, unit: 50000, sur: SURJ, amount: 1, bad: "over" }).slice(1, 4)],
+  [["+ 추가 배송비 20,000원(서귀포시)", "숫자만 입력할 수 있습니다. 금액에 쓸 수 없는 글자가 있습니다", "bad", "자동 금액 70,000원", null],
+   ["주문금액이 비어 있습니다", "bad", "자동 금액 70,000원"], ["주문금액은 1,000만원까지 입력할 수 있습니다", "bad", ""]]);
+eq("⑮ 금액 — 등록 창 직접 입력(호박 글자 · 작은 글 없음)", [an({ product: P3, unit: 50000, sur: SURW, amount: 0 }).slice(1, 4), an({ product: P3, unit: 45000, sur: SURX, amount: 65000 }).slice(1, 4)],
+  [["직접 입력한 금액이라 자동 금액(60,000원)과 다름", "warn", ""], ["직접 입력한 금액이라 자동 금액(45,000원)과 다름", "warn", ""]]);
+eq("⑮ 금액 — 등록 창 다시 채움('직접 입력한' · 아래 줄 글은 비고 되돌리기만)", an({ product: P3, unit: 50000, sur: SURW, amount: 60000, over: { from: 0, to: 60000, cause: "배송지" } }),
+  ["+ 추가 배송비 10,000원(완도군)", "", "", "", { text: "배송지가 변경되어 금액을 다시 채웠습니다(직접 입력한 0원 → 60,000원)", restore: "직접 입력한 0원으로 되돌리기" }]);
+eq("⑮ 금액 — 등록 창 처음 상품 고름 문장", an({ product: P3, unit: 50000, sur: SUR0, amount: 50000, over: { from: 30000, to: 50000, cause: "상품선택" } })[4].text,
   "상품을 골라 금액을 채웠습니다(직접 입력한 30,000원 → 50,000원)");
-eq("⑮ 단가 기준 — 상세 다시 채움('직접 입력한' 없음)", ab({ kind: "B2B", mode: "detail", product: P3, unit: 80000, sur: SURW, amount: 90000, over: { from: 80000, to: 90000, cause: "배송지" } })[3],
+eq("⑮ 금액 — 상세 다시 채움('직접 입력한' 없음)", an({ mode: "detail", product: P3, unit: 80000, sur: SURW, amount: 90000, over: { from: 80000, to: 90000, cause: "배송지" } })[4],
   { text: "배송지가 변경되어 금액을 다시 채웠습니다(80,000원 → 90,000원)", restore: "80,000원으로 되돌리기" });
-eq("⑮ 단가 기준 — 상세 · 켜기 전 접수(단가 + 그 주소의 규칙 배송비)", ab({ kind: "B2B", mode: "detail", product: P3, unit: 45000, isContract: true, sur: SURX, amount: 65000 }),
-  ["계약단가 45,000원 + 추가 배송비 20,000원(서귀포시) 적용. ‘더하지 않음’을 켜기 전에 접수된 금액이라 그대로입니다. 상품 · 배송지를 변경하면 단가만 다시 채웁니다.", "note", "", null]);
-eq("⑮ 단가 기준 — 상세 · 접수된 금액이 다름 / 직원이 손댐", [ab({ kind: "B2B", mode: "detail", product: P3, unit: 50000, sur: SUR0, amount: 80000 }).slice(0, 3),
-  ab({ kind: "B2B", mode: "detail", product: P3, unit: 50000, sur: SUR0, amount: 80000, touched: true })[0]],
-  [["접수된 금액이 자동 금액(50,000원)과 다름", "", "자동 금액 = 기준단가 50,000원"], "직접 입력한 금액이라 자동 금액(50,000원)과 다름"]);
-eq("⑮ 단가 기준 — 상세 · 직원이 손대면 호박 글자(warn) · 연 그대로는 보통 글자", [
-  ab({ kind: "B2B", mode: "detail", product: P3, unit: 50000, sur: SUR0, amount: 80000, touched: true })[1],
-  ab({ kind: "B2C", mode: "detail", product: P3, unit: 50000, sur: SURW, amount: 50000 })[1],
-  ab({ kind: "B2C", mode: "detail", product: P3, unit: 50000, sur: SURW, amount: 50000, touched: true })[1]], ["warn", "", "warn"]);
-eq("⑮ 단가 기준 — 상세 · 잠김(정본 이유 끝 마침표가 겹치지 않는다)", [
-  ab({ kind: "B2B", mode: "detail", product: P3, unit: 50000, sur: SURW, amount: 50000, lock: { reason: "9월은 동의를 마친 달입니다. 금액 조정은 동의 뒤 수정계산서로 합니다", fee: 10000, region: "완도군" } })[0],
-  ab({ kind: "B2B", mode: "detail", product: P3, unit: 50000, sur: SURW, amount: 50000, lock: { reason: "끝이 마침표입니다.", fee: 10000, region: "완도군" } })[0]],
-  ["9월은 동의를 마친 달입니다. 금액 조정은 동의 뒤 수정계산서로 합니다. 변경한 배송지의 추가 배송비 10,000원(완도군)은 금액에 더하지 않았습니다.",
+eq("⑮ 금액 — 상세 · 켜기 전 접수 금액도 '자동 금액과 다름' 으로 읽힌다(예전 호박 면 문장은 없다)", an({ mode: "detail", product: P3, unit: 45000, sur: SURX, amount: 65000 }).slice(1, 4),
+  ["접수된 금액이 자동 금액(45,000원)과 다름", "", ""]);
+eq("⑮ 금액 — 상세 · 접수된 금액이 다름(보통 글자) / 직원이 손댐(호박 글자)", [an({ mode: "detail", product: P3, unit: 50000, sur: SUR0, amount: 80000 }).slice(1, 4),
+  an({ mode: "detail", product: P3, unit: 50000, sur: SUR0, amount: 80000, touched: true }).slice(1, 4)],
+  [["접수된 금액이 자동 금액(50,000원)과 다름", "", ""], ["직접 입력한 금액이라 자동 금액(50,000원)과 다름", "warn", ""]]);
+eq("⑮ 금액 — 상세 · 말할 조건이 아니면(shown false) '다름' 을 말하지 않는다 · 다시 채움은 그대로", [
+  an({ mode: "detail", product: P3, unit: 50000, sur: SUR0, amount: 80000, shown: false }).slice(1, 3),
+  an({ mode: "detail", product: P3, unit: 50000, sur: SUR0, amount: 80000, shown: false, over: { from: 70000, to: 80000, cause: "상품" } })[4].restore,
+  an({ product: P3, unit: 50000, sur: SUR0, amount: 80000, shown: false })[1]],
+  [["", ""], "70,000원으로 되돌리기", "직접 입력한 금액이라 자동 금액(50,000원)과 다름"]);
+eq("⑮ 금액 — 상세 · 금액이 잠긴 주문은 오른쪽 글이 없다", [an({ mode: "detail", product: P3, unit: 50000, sur: SURJ, amount: 70000, locked: true })[0],
+  an({ mode: "detail", product: P3, unit: 50000, sur: SURJ, amount: 70000, locked: false })[0]], ["", "+ 추가 배송비 20,000원(서귀포시)"]);
+eq("⑮ 금액 — 상세 · 잠김(정본 이유 끝 마침표가 겹치지 않는다)", [
+  an({ mode: "detail", product: P3, unit: 50000, sur: SURW, amount: 50000, locked: true, lock: { reason: "9월은 동의를 마친 달입니다. 금액 조정은 동의 뒤 수정계산서로 합니다", fee: 10000, region: "완도군" } }).slice(0, 3),
+  an({ mode: "detail", product: P3, unit: 50000, sur: SURW, amount: 50000, lock: { reason: "끝이 마침표입니다.", fee: 10000, region: "완도군" } })[1]],
+  [["", "9월은 동의를 마친 달입니다. 금액 조정은 동의 뒤 수정계산서로 합니다. 변경한 배송지의 추가 배송비 10,000원(완도군)은 금액에 더하지 않았습니다.", "note"],
    "끝이 마침표입니다. 변경한 배송지의 추가 배송비 10,000원(완도군)은 금액에 더하지 않았습니다."]);
-eq("⑮ 단가 기준 — 상세 · 잠김 · 배송비가 줄거나 없어진 곳으로 옮김(fee 0)", ab({ kind: "B2B", mode: "detail", product: P3, unit: 60000, sur: SUR0, amount: 70000,
-  lock: { reason: "9월은 동의를 마친 달입니다. 금액 조정은 동의 뒤 수정계산서로 합니다", fee: 0, region: "" } }).slice(0, 2),
+eq("⑮ 금액 — 상세 · 잠김 · 배송비가 줄거나 없어진 곳으로 옮김(fee 0)", an({ mode: "detail", product: P3, unit: 60000, sur: SUR0, amount: 70000,
+  lock: { reason: "9월은 동의를 마친 달입니다. 금액 조정은 동의 뒤 수정계산서로 합니다", fee: 0, region: "" } }).slice(1, 3),
   ["9월은 동의를 마친 달입니다. 금액 조정은 동의 뒤 수정계산서로 합니다. 배송지를 변경했지만 금액은 그대로입니다.", "note"]);
+eq("⑮ 금액 — 화면 글에 문장을 잇는 '—' 가 없다", [an({ product: P3, unit: 50000, sur: SURJ, amount: 1, bad: "empty" }), an({ mode: "detail", product: P3, unit: 50000, sur: SUR0, amount: 80000 })]
+  .flat().filter((x) => typeof x === "string").some((x) => x.includes("—")), false);
 
 // 다시 채움 판정
 eq("⑮ 다시 채움 — 등록 창은 더하는 값(fee) · 상세는 규칙 배송비(ruleFee · ruleRegion)", [RA.surchargeChanged(SUR0, SURW), RA.surchargeChanged(SUR0, SURX), RA.surchargeChanged(SUR0, SURX, "detail"),
@@ -955,8 +949,8 @@ eq("⑮ 다시 채움 — 상세(저장된 금액이라도 표시 · 처음 값�
   RA.regionRefillOf({ mode: "detail", cur: 90000, to: 100000, over: { from: 80000, to: 90000, cause: "배송지" }, cause: "상품" }),
   RA.regionRefillOf({ mode: "detail", cur: 90000, to: 80000, over: { from: 80000, to: 90000, cause: "배송지" }, cause: "배송지" })],
   [{ amount: 90000, over: { from: 80000, to: 90000, cause: "배송지" } }, { amount: 100000, over: { from: 80000, to: 100000, cause: "상품" } }, { amount: 80000, over: null }]);
-eq("⑮ 상세 '단가 기준' 줄이 서는가", [RA.detailBasisShown({}), RA.detailBasisShown({ alert: al(A_BUSAN, P3) }), RA.detailBasisShown({ sur: SURX }), RA.detailBasisShown({ sur: SUR0, over: { from: 1, to: 2 } }),
-  RA.detailBasisShown({ lock: { reason: "잠김", fee: 10000 } }), RA.detailBasisShown({ sur: SUR0, lock: { reason: "잠김", fee: 0 } }), RA.detailBasisShown({ sur: SUR0, lock: null })],
+eq("⑮ 상세 금액 아래 줄이 '자동 금액과 다름' 을 말하는 조건(예전 '단가 기준' 줄이 서던 조건)", [RA.detailNoteShown({}), RA.detailNoteShown({ alert: al(A_BUSAN, P3) }), RA.detailNoteShown({ sur: SURX }), RA.detailNoteShown({ sur: SUR0, over: { from: 1, to: 2 } }),
+  RA.detailNoteShown({ lock: { reason: "잠김", fee: 10000 } }), RA.detailNoteShown({ sur: SUR0, lock: { reason: "잠김", fee: 0 } }), RA.detailNoteShown({ sur: SUR0, lock: null })],
   [false, true, true, true, true, true, false]);
 // 상세 · '더하지 않음' 거래처의 배송지 변경 — 켜기 전에 접수된 금액(단가 + 바꾸기 전 주소의 규칙 배송비)일 때만 단가로 다시 채운다
 const SURXW = { fee: 0, region: "", ruleFee: 10000, ruleRegion: "완도군", excluded: true };

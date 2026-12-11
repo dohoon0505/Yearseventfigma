@@ -14,7 +14,7 @@
    표기·필터 카드·표 셀·모달 구역/레일/사진·담당자 지정은 거래처 주문관리와
    100% 공유한다 → js/util/order-screen.js (짝 CSS 는 components.css 의 .ord-*).
    여기 남은 것은 전부 B2C 도메인이다 — filtered()·columns·모달 본문·저장 규칙.
-   - 지역 규칙(시안 O-11 · 2026-12-03): 등록 2단계 · 상세의 배송지 줄 다음 알림 칸 · 주문정보 카드 끝 '단가 기준' 줄 · 금액 = 정가 +
+   - 지역 규칙(시안 O-11 · 2026-12-03): 등록 2단계 · 상세의 배송지 줄 다음 알림 칸 · 주문금액 오른쪽 글('+ 추가 배송비 …') · 그 아래 한 줄(W8) · 금액 = 정가 +
      추가 배송비(상품 · 배송지를 바꾸면 다시 채움 · 덮은 값 되돌리기) · 주의 알림을 보고 등록 · 저장하면 처리 이력 한 줄과 regionAck.
      막지 않는다(필수 · 푸터 글 그대로). 판정 · 글은 data/region-alert.js, 조각은 util/region-alert-ui.js.
    데이터는 data/b2c-mock.js(세션 유지). 페이지 규약: mount(root, { nav }) → cleanup.
@@ -53,12 +53,12 @@ import { b2cChannelList, b2cChannelById, b2cChannelName } from "../data/b2c-chan
 import { takeFocusSection } from "../session.js";
 /* 취소 수수료 규칙(B2B·B2C 공통 · import 0 — 쓰기 함수가 같은 함수로 한 번 더 막는다). */
 import { cancelFeeError, orderFeeError, notiStateOf } from "../data/order-rules.js";
-/* 지역 규칙 알림 · 금액 구성('단가 기준') · 다시 채움 · 처리 이력(시안 O-11 · 운영자 답 R3 ② · R4 ①) — 판정 · 글은 data/region-alert.js
+/* 지역 규칙 알림 · 주문금액 오른쪽 글 · 아래 한 줄(W8) · 다시 채움 · 처리 이력(시안 O-11 · 운영자 답 R3 ② · R4 ①) — 판정 · 글은 data/region-alert.js
    하나(세 주문 창 공용)이고 이 화면은 그 결과를 그리기만 한다. B2C 금액 = 정가 + 추가 배송비(store.autoAmount(null, …) — B2C 에는
    '더하지 않음' 거래처가 없다). 관리자 창은 배송 불가 · 상품 제한에 걸려도 **막지 않고 알린다** — 필수 · 막는 이유 · 푸터 글에 넣지 않는다. */
 import { store } from "../store.js";
-import { regionAlertOf, regionAlertText, regionSaveOf, amountBasisOf, surchargeChanged, regionRefillOf, detailBasisShown } from "../data/region-alert.js";
-import { putIfChanged, regionAlertSlot, syncRegionAlert, amountBasisBody } from "../util/region-alert-ui.js";
+import { regionAlertOf, regionAlertText, regionSaveOf, amountNoteOf, surchargeChanged, regionRefillOf, detailNoteShown } from "../data/region-alert.js";
+import { regionAlertSlot, syncRegionAlert, amountSideSlot, amountNoteSlot, syncAmountNote } from "../util/region-alert-ui.js";
 /* 비울 수 없는 칸(시안 O-02 · O-04 · 명세 4.3 · 6.4) — 등록 창 2단계와 상세 창이 같은 판정 · 같은 이유 글을 쓴다. 배송완료 알림 글도 여기. */
 import {
   requiredGapsOf, requiredLineOf, requiredKeysOf, ORDERER_PHONE_WHY, PHONE_SHAPE_TEXT, PHONE_SHAPE_HELP,
@@ -289,12 +289,13 @@ export function mount(root, { nav }) {
   /* 비울 수 없는 칸의 키 — 판정 · 이유 글은 data/order-required.js(등록 창 2단계와 같은 판정). 서술자의 `req` 는 별표와 경고 표지 자리다. */
   const REQ_KEYS = requiredKeysOf("B2C");
 
-  /* ── 지역 규칙 알림 · '단가 기준' 줄(시안 O-11 — 등록 2단계 · 상세 공용 조각) ──
+  /* ── 지역 규칙 알림 · 주문금액 오른쪽 글 · 아래 한 줄(시안 O-11 · 2026-12-11 운영자 결정 W8 — 등록 2단계 · 상세 공용 조각) ──
      알림 칸은 **배송지 줄 바로 다음 형제**다 — 공유 renderFields(B2B 상세도 쓴다)를 고치지 않고 서술자를 배송지 앞뒤로 나눠 그리고
      사이에 칸을 끼운다(배송일시 · 배송지는 둘 다 단독 줄이라 나눠 그려도 받는분|연락처 짝은 그대로다).
-     '단가 기준' 줄은 주문정보 카드의 **마지막 줄**(주문금액 줄 다음)이다 — 상세에서 칸이 비면 줄 높이 0 이고 바로 위 줄의 아래 선도
-     걷혀(components.css 'O-11') 규칙에 걸리지 않는 주문은 예전과 한 픽셀도 다르지 않다. 두 칸 모두 live 칸이라 늘 두고 안쪽만 바꾼다
-     (글이 바뀔 때만 — syncRegionAlert 의 data-k · putIfChanged). */
+     주문금액 오른쪽 글은 추가 배송비가 더해질 때만 '+ 추가 배송비 N원(지역)'(상세는 서술자 `after` 로 칸 바로 뒤 · 등록 창은 직접 그린다),
+     아래 한 줄은 주문정보 카드의 **마지막**(주문금액 줄 다음 · 라벨 없음)이다 — 비면 높이 0 이고 바로 위 줄의 아래 선도 걷혀
+     (components.css 'O-11') 규칙에 걸리지 않는 주문은 예전과 한 픽셀도 다르지 않다. 칸은 모두 live 칸이라 늘 두고 안쪽만 바꾼다
+     (글이 바뀔 때만 — syncRegionAlert 의 data-k · syncAmountNote). 예전 '단가 기준' 줄은 걷었다. */
   const surOf = (addr) => store.surchargeOf(null, addr);              // B2C 는 거래처가 없다 → 규칙 그대로(더하지 않음 갈래 없음)
   const unitOf = (product) => (product ? store.appliedPrice(null, product) : 0); // 정가(b2c-mock productPrice 와 같은 수)
   const autoOf = (product, addr) => store.autoAmount(null, product, addr);        // 정가 + 추가 배송비 · 상품이 없으면 0
@@ -303,9 +304,6 @@ export function mount(root, { nav }) {
   const deliverBody = (o, slotId, view) =>
     html`${renderFields(DELIVER_FIELDS.slice(0, ADDR_AT), o, MARKS)}${regionAlertSlot(slotId, view, "row")}${renderFields(DELIVER_FIELDS.slice(ADDR_AT), o, MARKS)}`;
   /* (등록 2단계의 발주정보는 2026-12-04 시안 O-02 부터 등록 창이 직접 그린다 — 아래 step2Body. 상세 창은 deliverBody 그대로: 즉시배송 버튼 없음 · N28 ⓖ.) */
-  /* 라벨은 묶을 컨트롤이 없어 span(규격 — 다이얼로그 라벨 줄). 칸 안에 공백 글자를 두지 않는다(:empty 가 맞도록). */
-  const basisRow = (id, body) =>
-    html`<div class="ord-row ord-row--full ord-basisrow"><span class="ord-k">단가 기준</span><div class="ord-basis" id="${id}" data-slot="basis" role="status" aria-live="polite">${body}</div></div>`;
   /** 처리 이력 시각 — "YYYY-MM-DD HH:mm"(order-history 와 같은 꼴). 한 쓰기에서 남기는 줄들이 같은 분을 갖게 한 번 재서 넘긴다. */
   const nowStamp = () => {
     const d = new Date();
@@ -320,16 +318,18 @@ export function mount(root, { nav }) {
   const dStored = () => (editing && findOrder(editing.id)) || baseline;
   const dAlert = () => regionAlertOf({ address: editing.address, product: editing.product, status: editing.status });
   const dAlertView = () => regionAlertText({ alert: dAlert(), mode: "detail", stored: dStored(), next: editing, b2c: true });
-  /** 상세 '단가 기준' 칸 안쪽 — 말할 것이 있을 때만(지역 규칙에 걸린 주소 · 이 창에서 다시 채움). 아니면 빈 칸(줄 높이 0). */
-  function dBasisBody() {
+  /** 상세 주문금액 오른쪽 글 · 아래 한 줄(amountNoteOf). '자동 금액과 다름' 은 예전 '단가 기준' 줄이 서던 조건(지역 규칙에 걸린 주소 ·
+   *  이 창에서 다시 채움 — detailNoteShown)일 때만. */
+  function dNoteOf() {
     const alert = dAlert();
     const sur = surOf(editing.address);
-    if (!detailBasisShown({ alert, sur, over: dOver })) return html``;
-    return amountBasisBody(amountBasisOf({
-      kind: "B2C", mode: "detail", product: editing.product, unit: unitOf(editing.product), sur,
-      amount: Number(editing.amount) || 0, over: dOver, touched: dTouched,
-    }), "amt-restore");
+    return amountNoteOf({
+      mode: "detail", product: editing.product, unit: unitOf(editing.product), sur,
+      amount: Number(editing.amount) || 0, over: dOver, touched: dTouched, shown: detailNoteShown({ alert, sur, over: dOver }),
+    });
   }
+  /** 주문정보 서술자 — 주문금액 칸 바로 뒤에 오른쪽 글 칸(order-fields renderFields 의 `after`). */
+  const orderFieldsD = () => ORDER_FIELDS.map((d) => (d.k === "amount" ? { ...d, after: amountSideSlot("b2c-amtside", dNoteOf()) } : d));
 
   /* 배송완료로 넘어가려면 사진과 인수자가 있어야 한다(기존 자동전환 규칙과 같은 판정) */
   const canComplete = () => !!editing?.image && !!String(editing?.receiver || "").trim();
@@ -358,7 +358,7 @@ export function mount(root, { nav }) {
           <div class="ord-pane">
             <div class="ord-cols">
               <div class="ord-colL">
-                ${card({ title: "주문정보", cap: "고객 접수 내용", body: html`${renderFields(ORDER_FIELDS, editing, MARKS)}${basisRow("b2c-basis", dBasisBody())}` })}
+                ${card({ title: "주문정보", cap: "고객 접수 내용", body: html`${renderFields(orderFieldsD(), editing, MARKS)}${amountNoteSlot("b2c-amtnote", dNoteOf(), "amt-restore")}` })}
                 ${card({ title: "발주정보", cap: "화원 전달 내용", body: deliverBody(editing, "b2c-ralert", dAlertView()) })}
               </div>
               <div class="ord-colR">
@@ -426,13 +426,12 @@ export function mount(root, { nav }) {
     linkAmtWhy(!!feeLow);
     syncRegion();
   }
-  /* 지역 규칙 알림 칸 · '단가 기준' 칸을 제자리에서 고친다 — 글이 바뀔 때만 쓴다(카드는 다시 그리지 않는다 · 배송지 칸의 커서 · 한글 조합 보호).
+  /* 지역 규칙 알림 칸 · 주문금액 오른쪽 글 · 아래 한 줄을 제자리에서 고친다 — 글이 바뀔 때만 쓴다(카드는 다시 그리지 않는다 · 배송지 칸의 커서 · 한글 조합 보호).
      syncDirty 끝(입력마다 · 저장 · 취소 뒤)과 스테퍼 뒤(배송완료면 회색 '기록')에서 부른다. */
   function syncRegion() {
     const p = panelOf(); if (!p || !editing) return;
     syncRegionAlert(qs(p, "#b2c-ralert"), dAlertView());
-    const b = qs(p, "#b2c-basis");
-    if (b) putIfChanged(b, dBasisBody());
+    syncAmountNote(qs(p, "#b2c-amtside"), qs(p, "#b2c-amtnote"), dNoteOf(), "amt-restore");
   }
   /** 상세: 상품 · 배송지가 바뀌어 금액을 다시 채운다(정가 + 추가 배송비 — 등록 창과 같은 자동 금액). 취소 주문은 채우지 않는다
    *  (취소한 주문의 금액은 정산 · 수수료 판정에만 남는다). 금액이 실제로 달라질 때만 칸을 고치고, 덮인 값은 dOver(처음 덮이기 전 값을 이어 간다). */
@@ -484,7 +483,7 @@ export function mount(root, { nav }) {
   let createModal = null;   // ← 상세 모달의 activeModal 과 **별개 핸들**
   let cDraft = null;
   /* 등록 창 — 직원이 입력한 금액을 상품 · 배송지 변경이 덮었을 때 { from, to, cause }(B2B 등록 창과 같은 규칙 · data/region-alert regionRefillOf).
-     '단가 기준' 줄이 그 사실과 '직접 입력한 X원으로 되돌리기' 를 보인다. 금액 칸을 손대면 걷는다. */
+     주문금액 아래 한 줄이 그 사실과 '직접 입력한 X원으로 되돌리기' 를 보인다. 금액 칸을 손대면 걷는다. */
   let cOver = null;
   /* 배송일시 칸의 즉시배송 버튼(시안 O-3) — 버튼으로 채운 사실(창이 열린 동안만 · 저장하지 않는다)과 지금 바인더. B2B 등록 창과 같다. */
   let cImmKeep = { filled: null };
@@ -507,19 +506,18 @@ export function mount(root, { nav }) {
   /* 2단계 '주문자 · 결제' 카드 캡션 — 그 카드의 `ordnew-paycard` 는 칠하는 규칙이 없는 고리다(글자만 고칠 자리를 찾는다). */
   const payCap = () => [chanName(), cDraft.payStatus].filter(Boolean).join(" · ") || "경로 미선택";
 
-  /* ── 등록 2단계의 지역 규칙 알림 · '단가 기준' 줄(시안 O-11) ── 등록 창은 한 번에 하나라 id 가 겹치지 않는다(openCreate 가드). */
+  /* ── 등록 2단계의 지역 규칙 알림 · 주문금액 오른쪽 글 · 아래 한 줄(시안 O-11 · W8) ── 등록 창은 한 번에 하나라 id 가 겹치지 않는다(openCreate 가드). */
   const cAlertView = () => regionAlertText({ alert: regionAlertOf({ address: cDraft.address, product: cDraft.product }), mode: "create" });
-  const cBasisBody = () => amountBasisBody(amountBasisOf({
-    kind: "B2C", mode: "create", product: cDraft.product, unit: unitOf(cDraft.product), sur: surOf(cDraft.address),
+  const cNoteOf = () => amountNoteOf({
+    mode: "create", product: cDraft.product, unit: unitOf(cDraft.product), sur: surOf(cDraft.address),
     amount: Number(cDraft.amount) || 0, over: cOver,
-  }), "camt-restore");
-  /** 알림 칸 · '단가 기준' 칸 · 레일 금액을 제자리에서 고친다(스텝을 다시 그리지 않는다). */
+  });
+  /** 알림 칸 · 주문금액 오른쪽 글 · 아래 한 줄을 제자리에서 고친다(스텝을 다시 그리지 않는다). */
   function cSyncRegion() {
     const p = createModal && createModal.panel;
     if (!p || !cDraft) return;
     syncRegionAlert(qs(p, "#cb2c-ralert"), cAlertView());
-    const b = qs(p, "#cb2c-basis");
-    if (b) putIfChanged(b, cBasisBody());
+    syncAmountNote(qs(p, "#cb2c-amtside"), qs(p, "#cb2c-amtnote"), cNoteOf(), "camt-restore");
   }
   /** 상품 · 배송지가 바뀌어 금액을 다시 채운다 — `prev` = 바꾸기 전 { product, address }(cDraft 는 이미 새 값). 직원이 고쳐 둔 금액을 덮으면 cOver
    *  (B2B 등록 창 cRefill 과 같은 판정 — regionRefillOf 'create'). 칸 글자도 고친다. */
@@ -622,7 +620,7 @@ export function mount(root, { nav }) {
 
     /* ── step2: 주문자 · 결제 + 발주정보(시안 O-02 · 2026-12-04) ──
        B2B 등록 창 2단계와 같은 짜임으로 **이 화면 마크업을 직접 그린다**(예전엔 상세 창과 같은 서술자 renderFields — 줄 짝이 달라졌다):
-       '주문자 · 결제' = [주문자 | 연락처(+ 도움말)] · [주문상품 | 주문금액] · [단가 기준(O-11 그대로)].
+       '주문자 · 결제' = [주문자 | 연락처(+ 도움말)] · [주문상품 | 주문금액(칸 150px + 오른쪽 글)] · (주문금액 아래 한 줄 — W8 · 말할 것이 있을 때만).
        '발주정보' = [배송일시 + 즉시배송 | 리본문구] · (칸 아래 한 줄 #cb2c-dtnote — O-3) · [배송지] · (지역 규칙 알림 칸 — O-11) ·
                    [받는분 | 연락처(선택)] · [보내는분(+ 도움말) | 요청사항].
        필수 칸은 라벨에 별표(주문자 · 주문자 연락처 · 주문상품 · 배송일시 · 배송지 · 받는분 · 리본문구 · 보내는분 — data/order-required.js).
@@ -655,9 +653,12 @@ export function mount(root, { nav }) {
             <div class="dd-panel" role="listbox" aria-label="주문상품"></div>
           </div>
           <label class="ord-k" for="cb2c-amt">주문금액</label>
-          <input class="ord-in ord-in--won" id="cb2c-amt" data-f="amount" value="${won(Number(cDraft.amount) || 0)}" inputmode="numeric" aria-describedby="cb2c-basis" />
+          <div class="ordnew-amt">
+            <input class="ord-in ord-in--won ordnew-amt__in" id="cb2c-amt" data-f="amount" value="${won(Number(cDraft.amount) || 0)}" inputmode="numeric" aria-describedby="cb2c-amtside cb2c-amtnote" />
+            ${amountSideSlot("cb2c-amtside", cNoteOf())}
+          </div>
         </div>
-        ${basisRow("cb2c-basis", cBasisBody())}
+        ${amountNoteSlot("cb2c-amtnote", cNoteOf(), "camt-restore")}
       </section>
       <section class="ord-card">
         <div class="ord-card__head">
@@ -857,7 +858,7 @@ export function mount(root, { nav }) {
          화면마다 적으면 같은 입력이 화면마다 다르게 채워진다.
          ⚠️ 읽은 것만 덮는다(빈 값으로 기존 입력을 지우지 않는다). */
       /* 금액: 문자가 금액을 적어 왔으면 그 값(덮지 않는다), 아니면 상품 · 배송지가 바뀐 만큼 다시 채운다(B2B 등록 창과 같은 규칙 · O-11).
-         2단계를 다시 그리므로 알림 · '단가 기준' 칸도 새 값으로 그려진다. */
+         2단계를 다시 그리므로 알림 · 주문금액 오른쪽 글 · 아래 한 줄도 새 값으로 그려진다. */
       openAutofill({ toast, onApply: (r) => {
         const prev = { product: cDraft.product, address: cDraft.address };
         applyOrderText(cDraft, r);
@@ -893,7 +894,7 @@ export function mount(root, { nav }) {
         return;
       }
       if (k === "address") {
-        /* 배송지 — 알림 칸 · '단가 기준' 칸을 제자리에서 고치고, 추가 배송비가 달라지면 금액을 다시 채운다(같은 범위 안의 주소 수정은 그대로).
+        /* 배송지 — 알림 칸 · 주문금액 오른쪽 글 · 아래 한 줄을 제자리에서 고치고, 추가 배송비가 달라지면 금액을 다시 채운다(같은 범위 안의 주소 수정은 그대로).
            칸 · 스텝은 다시 그리지 않는다(알림 칸은 이 textarea 의 형제 — 커서 · 한글 조합에 닿지 않는다). */
         const prev = { product: cDraft.product, address: cDraft.address };
         cDraft.address = t.value;
@@ -943,7 +944,7 @@ export function mount(root, { nav }) {
       if (pressed) phonePending = true;
       else settlePhone();
     });
-    /* 칸을 떠나면 칸 글자만 받은 값으로 다시 쓴다('단가 기준' 칸은 건드리지 않는다 — 칸을 떠나며 누른 '되돌리기' · '주문 등록' 클릭이 사라지지 않게). */
+    /* 칸을 떠나면 칸 글자만 받은 값으로 다시 쓴다(금액 아래 한 줄은 건드리지 않는다 — 칸을 떠나며 누른 '되돌리기' · '주문 등록' 클릭이 사라지지 않게). */
     on(panel, "focusout", "input[data-f='amount']", (e, t) => { if (cDraft) settleWonInput(t, cDraft.amount); });
     /* '직접 입력한 X원으로 되돌리기' — 덮이기 전 금액을 살린다. 버튼이 사라지니 초점은 금액 칸으로(B2B 등록 창과 같다). */
     on(panel, "click", "[data-action='camt-restore']", () => {
@@ -983,14 +984,14 @@ export function mount(root, { nav }) {
         if (cDraft.product === v) return; /* 동일값 재선택이 금액을 덮지 않게 */
         const prev = { product: cDraft.product, address: cDraft.address };
         cDraft.product = v;
-        /* 금액 = 정가 + 추가 배송비(O-11 · store.autoAmount) — 직원이 입력해 둔 금액을 덮으면 '단가 기준' 줄이 말하고 되돌리기를 준다 */
+        /* 금액 = 정가 + 추가 배송비(O-11 · store.autoAmount) — 직원이 입력해 둔 금액을 덮으면 주문금액 아래 한 줄이 말하고 되돌리기를 준다 */
         cRefill(prev, "상품");
         cSyncRegion();
         createModal && createModal.rerenderRail();
         createModal && createModal.syncFooter();
       },
     }));
-    /* 칸 설명(금액 칸 → '단가 기준' 칸 · 배송지 칸 → 알림 칸)은 마크업에 있다(step2Body — 막는 알림이 아니라 aria-invalid 는 걸지 않는다). */
+    /* 칸 설명(금액 칸 → 오른쪽 글 · 아래 한 줄 · 배송지 칸 → 알림 칸)은 마크업에 있다(step2Body — 막는 알림이 아니라 aria-invalid 는 걸지 않는다). */
     const dtp = qs(pane, "[data-dtp]");
     if (dtp) {
       /* 칸 이름 + 값을 함께 읽힌다(라벨이 span 이라 묶을 수 없다) · 칸 아래 한 줄(시안 O-3)을 설명으로. */
@@ -1080,7 +1081,7 @@ export function mount(root, { nav }) {
            고쳐 둔 주문금액이 정가로 조용히 덮인다(등록 모달·B2B 상세에는 이미 있던 가드다). */
         if (editing.product === v) return;
         editing.product = v;
-        /* 금액 = 정가 + 추가 배송비로 다시 채운다(O-11 · 취소 주문은 채우지 않는다). 금액이 달라지면 '단가 기준' 줄 아래
+        /* 금액 = 정가 + 추가 배송비로 다시 채운다(O-11 · 취소 주문은 채우지 않는다). 금액이 달라지면 주문금액 아래 한 줄에
            '상품이 변경되어 금액을 다시 채웠습니다(…)' + 되돌리기(syncDirty → syncRegion). */
         dRefill("상품");
         renderSum();
@@ -1202,9 +1203,9 @@ export function mount(root, { nav }) {
     const panel = activeModal.panel;
     bindControls(panel);
     histScrollEnd(panel); // 최신 이력이 맨 아래라 처음부터 끝을 보여 준다
-    /* 칸 설명 잇기(O-11) — 금액 칸 → '단가 기준' 칸 · 배송지 칸 → 지역 규칙 알림 칸. 칸이 비어 있으면 읽을 것이 없다(모양 변화 없음).
+    /* 칸 설명 잇기(O-11 · W8) — 금액 칸 → 오른쪽 글 · 아래 한 줄 · 배송지 칸 → 지역 규칙 알림 칸. 칸이 비어 있으면 읽을 것이 없다(모양 변화 없음).
        금액 < 수수료 막힘의 이유 잇기(linkAmtWhy → linkReason)는 자기 id 만 넣고 빼서 이 설명은 그대로 남는다. */
-    { const a = qs(panel, "input[data-f='amount']"); if (a) a.setAttribute("aria-describedby", "b2c-basis"); }
+    { const a = qs(panel, "input[data-f='amount']"); if (a) a.setAttribute("aria-describedby", "b2c-amtside b2c-amtnote"); }
     { const a = qs(panel, "textarea[data-f='address']"); if (a) a.setAttribute("aria-describedby", "b2c-ralert"); }
     syncDirty(); // 칸 표시(필수 칸의 aria-required · 빈 채 들어온 칸의 경고 표지)를 처음부터 맞춘다 — 글 · 속성만 고친다
 
@@ -1289,7 +1290,7 @@ export function mount(root, { nav }) {
         renderSum();
       } else if (k === "address") {
         /* 배송지 — 그 주소의 규칙 배송비(금액 · 지역)가 달라지면 금액을 다시 채운다(O-11 · 같은 범위 안의 주소 수정은 그대로).
-           알림 · '단가 기준' 칸은 아래 syncDirty → syncRegion 이 제자리에서 고친다(카드를 다시 그리지 않는다). */
+           알림 · 주문금액 오른쪽 글 · 아래 한 줄은 아래 syncDirty → syncRegion 이 제자리에서 고친다(카드를 다시 그리지 않는다). */
         const prevSur = surOf(editing.address);
         editing.address = t.value;
         if (dAddressRefill(prevSur, surOf(editing.address))) renderSum();

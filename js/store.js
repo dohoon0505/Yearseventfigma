@@ -1159,8 +1159,8 @@ export const store = {
     return surchargeFor(c, address);
   },
   /** 자동 금액(원) = 적용 단가 + 금액에 더하는 추가 배송비(명세 4.3 · M42). 상품이 없으면 0.
-   *  포털 주문 퍼널의 금액(4단계 · 접수 확인 창 · 접수 저장 · 완료 화면)이 이 함수다. 관리자 B2B 등록 위저드는 '단가 기준' 줄에
-   *  단가와 추가 배송비를 따로 보여야 해서 `surchargeOf` + 적용 단가로 같은 합을 낸다(admin-orders `cAutoAmt`).
+   *  포털 주문 퍼널의 금액(4단계 · 접수 확인 창 · 접수 저장 · 완료 화면)이 이 함수다. 관리자 B2B 등록 위저드는 주문금액 오른쪽에
+   *  추가 배송비를 따로 보여야 해서 `surchargeOf` + 적용 단가로 같은 합을 낸다(admin-orders `cAutoAmt`).
    *  ⚠️ 새 화면은 이 함수를 쓸 것 — 추가 배송비를 `surchargeOf` 밖에서 구하면 거래처의 '더하지 않음' 이 빠진다. */
   autoAmount(clientId, product, address) {
     if (!product) return 0;

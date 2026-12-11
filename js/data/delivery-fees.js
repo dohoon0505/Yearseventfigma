@@ -16,7 +16,8 @@ import { evaluateAddress } from "./intake-rules.js";
  *  client 는 거래처 레코드(또는 null — 거래처 없이 규칙만 볼 때).
  *  → { fee: 금액에 더할 값, region: 그 값의 지역(더할 값이 없으면 ""), ruleFee · ruleRegion: 규칙상 추가 배송비와 지역,
  *      excluded: 규칙상 있는데 거래처 설정으로 뺐는가 }
- *  ruleFee · excluded 는 '더하지 않은 사실' 을 알리는 데 쓴다(쓰는 곳: data/region-alert.js amountBasisOf — 시안 O-11). */
+ *  ruleFee · ruleRegion · excluded 는 상세 창의 다시 채움 판정에 쓴다(data/region-alert.js surchargeChanged · addressRefillAllowed — 시안 O-11).
+ *  예전 '단가 기준' 줄의 '이 거래처는 추가 배송비를 주문 금액에 더하지 않습니다' 문장은 2026-12-11 운영자 결정 W8 로 걷었다. */
 export function surchargeFor(client, address) {
   const r = evaluateAddress(String(address || ""));
   const ruleFee = r.fee > 0 ? r.fee : 0;

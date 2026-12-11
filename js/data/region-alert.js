@@ -13,7 +13,7 @@
 import { evaluateAddress, evaluateRules, matchesProduct, stageOf, wonText } from "./intake-rules.js";
 
 /* 알림 종류(kind) — "block" 배송 불가 · "notAllowed" 허용 상품 아님 · "allowed" 허용 상품 · "pre" 상품 고르기 전.
-   추가 배송비만 걸린 주소는 알림이 없다('단가 기준' 줄이 말한다). */
+   추가 배송비만 걸린 주소는 알림이 없다(주문금액 칸 오른쪽 글 '+ 추가 배송비 …' 가 말한다 — 2026-12-11 운영자 결정 W8). */
 /** 꼬리표 낱말(시안) — 종류는 색만이 아니라 이 낱말 + 아이콘으로도 갈린다. 배송완료 · 취소 주문은 '기록'. */
 export const REGION_ALERT_TAG = Object.freeze({ block: "배송 불가", notAllowed: "허용 상품 아님", allowed: "허용 상품", pre: "상품 고르기 전", record: "기록" });
 /** 꼬리표 아이콘(js/icons.js 이름). */
@@ -200,56 +200,49 @@ export function regionAlertText({ alert, mode = "create", stored = null, next = 
   return { tone, tag, icon, head, notice, status, key: [tone, head, notice, status].join("|") };
 }
 
-/* ── 금액 구성('단가 기준' 줄) ───────────────────────────────── */
+/* ── 주문금액 칸 오른쪽 글 · 바로 아래 한 줄(2026-12-11 운영자 결정 W8) ────────────────────────────
+   예전 '단가 기준' 줄(라벨 + 구성 글 '기준단가 / 계약단가 / 정가 N원[ + 추가 배송비 …] 적용')은 걷었다 — 되살리지 말 것.
+   - 오른쪽 글(side): 추가 배송비가 금액에 더해질 때만 '+ 추가 배송비 20,000원(서귀포시)'. '더하지 않음' 거래처는 fee 0 이라 서지 않는다.
+   - 아래 한 줄(text · refill): 받을 수 없는 글자 · (상세) 잠겨 반영하지 못한 추가 배송비 · 자동 금액과 다름 · 다시 채움 — 그때만 선다. */
 /** 원인 낱말 → 다시 채움 문장 앞머리. */
 const refillLead = (cause) => (cause === "배송지" ? "배송지가 변경되어 금액을 다시 채웠습니다"
   : cause === "상품선택" ? "상품을 골라 금액을 채웠습니다" : "상품이 변경되어 금액을 다시 채웠습니다");
 const trimDot = (s) => str(s).trim().replace(/[.。]\s*$/, "");
 
 /**
- * '단가 기준' 줄 — 금액이 무엇으로 만들어졌는지. 세 창 공용.
+ * 주문금액 칸의 오른쪽 글과 바로 아래 한 줄 — 네 창(B2B 등록 · B2B 상세 · B2C 등록 · B2C 상세) 공용.
  * @param {object} o
- * @param {"B2B"|"B2C"} o.kind
  * @param {"create"|"detail"} [o.mode]
- * @param {string} o.product          고른 상품(없으면 '상품을 고르면 …')
- * @param {number} o.unit             적용 단가(B2B: store.appliedPrice · B2C: 정가)
- * @param {boolean} [o.isContract]    B2B: 계약단가가 걸린 상품인가(admin-orders cIsContract 와 같은 판정)
- * @param {object} [o.sur]            store.surchargeOf 결과 { fee, region, ruleFee, ruleRegion, excluded } — B2C 는 거래처 null 로 부른 값
+ * @param {string} o.product          고른 상품(없으면 오른쪽 글 · 아래 줄 모두 없다)
+ * @param {number} o.unit             적용 단가(B2B: store.appliedPrice · B2C: 정가) — 자동 금액 = unit + 더하는 추가 배송비
+ * @param {object} [o.sur]            store.surchargeOf 결과 { fee, region, … } — B2C 는 거래처 null 로 부른 값
  * @param {number} o.amount           지금 금액(작업본)
  * @param {string} [o.bad]            금액 칸 글자를 받을 수 없음: "" | "bad" | "empty" | "over"
  * @param {object} [o.over]           다시 채움 { from, to, cause: "상품"|"배송지"|"상품선택" } — regionRefillOf 가 만든 값
- * @param {boolean} [o.touched]       상세: 이 창에서 직원이 금액 칸을 손댔는가(그러면 등록 창 글 '직접 입력한 금액이라 …')
- * @param {object} [o.lock]           상세: 금액이 잠겨 다시 채우지 못했다 { reason: 정본 잠금 이유(lockReason), fee, region } | null
- *                                    — fee > 0 이면 변경한 배송지의 더하지 않은 추가 배송비(배송비가 늘었다), 0 이면 배송비가 줄거나
- *                                      없어졌다('배송지를 변경했지만 금액은 그대로입니다.')
- * @returns {{ text:string, tone:""|"warn"|"bad"|"note", sub:string, refill:null|{ text:string, restore:string } }}
- *  - tone "note" = 호박 면 문장(더하지 않음 · 켜기 전 접수 · 잠금) · "warn" = 호박 글자(직접 입력한 금액이 자동 금액과 다름 —
- *    상세를 연 그대로의 '접수된 금액이 …' 는 보통 글자 "") · "bad" = 빨강(받을 수 없는 금액)
- *  - refill: 다시 채움 줄(단가 기준 줄 **아래** 따로 한 줄 · 문장 + 되돌리기 버튼 글) — 등록 창은 '직접 입력한 X원', 상세는 'X원'
- * B2B 등록 창의 글자는 예전 cBasisOf 그대로다(다시 채움만 차례가 바뀌었다 — 구성 글이 먼저, 다시 채움 문장은 아래 줄).
+ * @param {boolean} [o.touched]       상세: 이 창에서 직원이 금액 칸을 손댔는가(그러면 '직접 입력한 금액이라 …')
+ * @param {object} [o.lock]           상세: 금액이 잠겨 배송지 변경의 추가 배송비를 반영하지 못했다 { reason, fee, region } | null
+ * @param {boolean} [o.locked]        상세: 금액 칸이 잠긴 주문(정산 잠금 · 탈퇴한 거래처) — 오른쪽 글을 두지 않는다(잠금 이유가 그 자리의 주인)
+ * @param {boolean} [o.shown]         상세: '자동 금액과 다름' 을 말해도 되는가(detailNoteShown — 지역 규칙에 걸린 주소 · 다시 채움 · 잠금).
+ *                                    등록 창은 늘 true.
+ * @returns {{ side:string, text:string, tone:""|"warn"|"bad"|"note", sub:string, refill:null|{ text:string, restore:string } }}
+ *  - text "" = 아래 줄에 말할 것이 없다(refill 만 있을 수 있다) · tone "note" = 호박 면 문장(잠금) · "warn" = 호박 글자(직접 입력한 금액) ·
+ *    "bad" = 빨강(받을 수 없는 금액) · 상세를 연 그대로의 '접수된 금액이 …' 는 보통 글자 ""
+ *  - refill: 다시 채움 한 줄(문장 + 되돌리기 버튼 글) — 등록 창은 '직접 입력한 X원', 상세는 'X원'
  */
-export function amountBasisOf({
-  kind = "B2B", mode = "create", product = "", unit = 0, isContract = false, sur = null,
-  amount = 0, bad = "", over = null, touched = false, lock = null,
+export function amountNoteOf({
+  mode = "create", product = "", unit = 0, sur = null,
+  amount = 0, bad = "", over = null, touched = false, lock = null, locked = false, shown = true,
 } = {}) {
-  const b2c = kind === "B2C";
-  const none = { text: "상품을 고르면 금액을 자동으로 채웁니다", tone: "", sub: "", refill: null };
-  if (!product) return none;
+  const empty = { side: "", text: "", tone: "", sub: "", refill: null };
+  if (!product) return empty;
   const s = sur || {};
   const fee = Number(s.fee) > 0 ? Number(s.fee) : 0;
-  const region = fee ? str(s.region) : "";
-  const u = Number(unit) || 0;
-  const auto = u + fee;
-  const word = b2c ? "정가" : isContract ? "계약단가" : "기준단가";
-  const unitText = `${word} ${wonText(u)}`;
-  const comp = `${unitText}${fee ? ` + 추가 배송비 ${wonText(fee)}(${region})` : ""}`;
-  const base = b2c ? comp : `${comp} 적용${isContract ? "" : " · 계약단가 미등록"}`;
-  const excl = !b2c && s.excluded && Number(s.ruleFee) > 0;
-  const exclTail = excl ? `이 거래처는 추가 배송비를 주문 금액에 더하지 않습니다(${str(s.ruleRegion)} ${wonText(s.ruleFee)}).` : "";
-  const R = (text, tone = "", sub = "") => ({ text, tone, sub, refill: null });
+  const auto = (Number(unit) || 0) + fee;
+  const side = fee && !locked ? `+ 추가 배송비 ${wonText(fee)}(${str(s.region)})` : "";
+  const R = (text, tone = "", sub = "") => ({ side, text, tone, sub, refill: null });
 
   if (bad === "bad") return R("숫자만 입력할 수 있습니다. 금액에 쓸 수 없는 글자가 있습니다", "bad", `자동 금액 ${wonText(auto)}`);
-  if (bad === "empty") return R("주문금액이 비어 있습니다", "bad", `자동 금액 ${wonText(auto)} = ${comp}`);
+  if (bad === "empty") return R("주문금액이 비어 있습니다", "bad", `자동 금액 ${wonText(auto)}`);
   if (bad === "over") return R("주문금액은 1,000만원까지 입력할 수 있습니다", "bad");
 
   if (mode === "detail" && lock) {
@@ -259,16 +252,12 @@ export function amountBasisOf({
   }
 
   const cur = Number(amount) || 0;
-  let out;
-  if (cur === auto) out = excl ? R(`${base}. ${exclTail}`, "note") : R(base);
-  else if (mode === "detail" && !touched && excl && cur === u + Number(s.ruleFee)) {
-    out = R(`${unitText} + 추가 배송비 ${wonText(s.ruleFee)}(${str(s.ruleRegion)}) 적용. ‘더하지 않음’을 켜기 전에 접수된 금액이라 그대로입니다. 상품 · 배송지를 변경하면 단가만 다시 채웁니다.`, "note");
-  } else {
+  let out = R("");
+  if (cur !== auto && (mode !== "detail" || shown)) {
     // 상세를 연 그대로의 '접수된 금액이 …' 는 보통 글자(협의 금액인 시드 주문이 열자마자 경고색을 보이지 않게) ·
     // 이 창이나 등록 창에서 직원이 입력한 '직접 입력한 금액이라 …' 만 호박 글자
     const received = mode === "detail" && !touched;
-    const lead = received ? `접수된 금액이 자동 금액(${wonText(auto)})과 다름` : `직접 입력한 금액이라 자동 금액(${wonText(auto)})과 다름`;
-    out = R(lead, received ? "" : "warn", `자동 금액 = ${comp}${excl ? `. ${exclTail}` : ""}`);
+    out = received ? R(`접수된 금액이 자동 금액(${wonText(auto)})과 다름`) : R(`직접 입력한 금액이라 자동 금액(${wonText(auto)})과 다름`, "warn");
   }
   if (over && Number(over.from) !== Number(over.to)) {
     const direct = mode === "detail" ? "" : "직접 입력한 ";
@@ -333,10 +322,10 @@ export function regionRefillOf({ mode = "create", cur = 0, to = 0, prevAuto = 0,
 }
 
 /**
- * 상세 창의 '단가 기준' 줄이 서는가 — 말할 것이 있을 때만(빈 칸은 높이 0).
+ * 상세 창의 금액 아래 한 줄이 '자동 금액과 다름' 을 말해도 되는가(예전 '단가 기준' 줄이 서던 조건 그대로 — 2026-12-11 W8).
  * ⓐ 지금 배송지가 지역 규칙에 걸린다(알림이 있거나 그 주소에 추가 배송비 규칙이 있다) ⓑ 이 창에서 금액을 다시 채웠다 ⓒ 금액이 잠겨 다시 채우지 못했다.
- * 규칙에 걸리지 않는 주소의 주문을 그냥 열었을 때는 서지 않는다(지금과 한 픽셀도 다르지 않게).
+ * 규칙에 걸리지 않는 주소의 주문을 그냥 열었을 때는 아무것도 서지 않는다(예전과 한 픽셀도 다르지 않게 — 협의 금액인 시드 주문이 많다).
  */
-export function detailBasisShown({ alert = null, sur = null, over = null, lock = null } = {}) {
+export function detailNoteShown({ alert = null, sur = null, over = null, lock = null } = {}) {
   return !!alert || Number(sur && sur.ruleFee) > 0 || Number(sur && sur.fee) > 0 || !!(over && Number(over.from) !== Number(over.to)) || !!(lock && lock.reason);
 }

@@ -79,8 +79,8 @@ import {
 } from "../data/b2b-mock.js";
 /* 취소 수수료 규칙(B2B·B2C 공통 · import 0 — 쓰기 함수가 같은 함수로 한 번 더 막는다). */
 import { cancelFeeError, orderFeeError, notiStateOf } from "../data/order-rules.js";
-import { putIfChanged, regionAlertSlot, syncRegionAlert, amountBasisBody } from "../util/region-alert-ui.js";
-import { regionAlertOf, regionAlertText, regionSaveOf, amountBasisOf, regionRefillOf, surchargeChanged, addressRefillAllowed, detailBasisShown } from "../data/region-alert.js";
+import { putIfChanged, regionAlertSlot, syncRegionAlert, amountSideSlot, amountNoteSlot, syncAmountNote } from "../util/region-alert-ui.js";
+import { regionAlertOf, regionAlertText, regionSaveOf, amountNoteOf, regionRefillOf, surchargeChanged, addressRefillAllowed, detailNoteShown } from "../data/region-alert.js";
 
 const TABS = tabDefs(B2B_STATUSES);
 /* B2C 는 접수일/배송일, B2B 는 주문일/배송일 — 필드 이름이 date 라 라벨이 다르다 */
@@ -327,8 +327,8 @@ export function mount(root, { nav }) {
      배송일시의 달(명세 6.4 '주문 상세의 정산 요약' — `settlement` 은 저장된 배송일시의 달 정산). 고치는 중인 배송일시가
      아니다: 저장·삭제·취소의 판정은 `settlementImpactOf(저장본, 작업본)` 이 옛 달·새 달을 **둘 다** 본다(이동은 옛 달 먼저).
      ⚠️ 잠기는 칸은 주문금액·주문상품 둘이다. 금액에 영향이 없는 칸(리본 문구·요청사항·같은 달 안의 배송일시 등)은
-        그대로 고친다(명세 6.4). 배송지는 잠그지 않는다 — 금액이 잠긴 주문은 배송지를 바꿔도 금액을 다시 채우지 않고 '단가 기준' 줄이
-        잠금 이유와 더하지 않은 추가 배송비를 말한다(시안 O-11 d-locked · 아래 dLockOf). */
+        그대로 고친다(명세 6.4). 배송지는 잠그지 않는다 — 금액이 잠긴 주문은 배송지를 바꿔도 금액을 다시 채우지 않고 주문금액 아래
+        한 줄이 잠금 이유와 더하지 않은 추가 배송비를 말한다(시안 O-11 d-locked · 아래 dLockOf). */
   let amtLock = null;   // 잠겼으면 그 달의 settlementOf 결과, 열려 있으면 null
   let prodDd = null;    // 주문상품 드롭다운 — 잠글 때 이것만 걷어낸다(배송일시 피커는 그대로)
   /* 저장된 배송일시의 달 정산 — 요약 'M월 정산' 줄·금액 칸 안내·배송일시 안내가 모두 이 달을 말한다(2차 시안 S-06 — 라벨은
@@ -415,27 +415,22 @@ export function mount(root, { nav }) {
     return [prod, amt].filter(Boolean).join(" ");
   }
 
-  /* ── 지역 규칙 알림 · '단가 기준' 줄 · 금액 다시 채움(시안 O-11 · 운영자 답 R3 ② · R4 ①) ─────────────────────
+  /* ── 지역 규칙 알림 · 주문금액 오른쪽 글 · 아래 한 줄 · 금액 다시 채움(시안 O-11 · 운영자 답 R3 ② · R4 ① · 2026-12-11 W8) ──────
      관리자 창은 배송 불가 · 상품 제한에 걸려도 **막지 않고 알린다** — 저장 줄 · 저장 잠금 · 정산 판정(orderImpactOf · orderSaveLineOf)에
      넣지 않는다. 판정 · 글은 data/region-alert.js 하나(등록 위저드 · B2C 창과 같은 함수), 조각은 util/region-alert-ui.js.
-     - 알림 칸(#ord-ralert · 발주정보 배송지 줄 다음 형제 · role=status)과 '단가 기준' 칸([data-slot='basis'] · 주문정보 카드 마지막 줄)은
-       **늘 있고** 글이 바뀔 때만 안쪽을 쓴다(syncRegionD — syncDirty 끝 한 곳). 규칙에 걸리지 않는 주소의 주문을 그냥 열면 둘 다 비어
-       예전과 한 픽셀도 다르지 않다(빈 칸 높이 0 · components.css 'O-11').
+     - 알림 칸(#ord-ralert · 발주정보 배송지 줄 다음 형제 · role=status) · 주문금액 오른쪽 글(#ord-amtside — 추가 배송비가 더해질 때만
+       '+ 추가 배송비 N원(지역)' · 금액이 잠긴 주문에는 없다) · 그 아래 한 줄(#ord-amtnote · 주문정보 카드 마지막 · role=status)은
+       **늘 있고** 글이 바뀔 때만 안쪽을 쓴다(syncRegionD — syncDirty 끝 한 곳). 규칙에 걸리지 않는 주소의 주문을 그냥 열면 모두 비어
+       예전과 한 픽셀도 다르지 않다(빈 칸 높이 · 폭 0 · components.css 'O-11'). 예전 '단가 기준' 줄은 걷었다(운영자 결정 W8).
      - 다시 채움: 상품을 바꾸면 적용 단가 + 금액에 더하는 추가 배송비, 배송지를 바꿔 그 주소의 규칙 배송비(금액 · 지역)가 달라지면 같은 식
        ('더하지 않음' 거래처는 금액이 켜기 전에 접수된 '단가 + 규칙 배송비' 일 때만 — 단가만 남게 · addressRefillAllowed). 덮인 값은 dOver(처음 덮이기 전 값을 이어 간다 · 금액 칸을 손대면 걷힌다).
      - 다시 채우지 않는 주문: 금액이 잠긴 주문(정산 잠금 amtLock · 탈퇴한 거래처) · 취소 주문. 잠긴 주문의 배송지를 바꿔 더할 추가 배송비가
-       달라졌으면 '단가 기준' 줄이 정본 잠금 이유 + '변경한 배송지의 추가 배송비 …은 금액에 더하지 않았습니다.'(dLockOf). */
+       달라졌으면 아래 한 줄이 정본 잠금 이유 + '변경한 배송지의 추가 배송비 …은 금액에 더하지 않았습니다.'(dLockOf). */
   let dOver = null;     // 다시 채움 { from, to, cause } — 이 창에서 처음 덮이기 전 값을 이어 간다
   let dTouched = false; // 이 창에서 직원이 금액 칸을 손댔는가('직접 입력한 금액이라 …' / '접수된 금액이 …')
   let dSur = null;      // 지금 배송지의 store.surchargeOf — 배송지를 바꿀 때 '바꾸기 전' 값으로 비교한다
   const dSurOf = (addr) => store.surchargeOf(editing ? editing.clientId : "", addr);
   const dUnitOf = (p) => (p && editing ? priceFor(editing.clientId, p) : 0);
-  /** 계약단가가 걸린 상품인가 — 등록 창 cIsContract 와 같은 규칙(정가와 같은 값은 계약으로 치지 않는다). */
-  const dIsContract = (p) => {
-    if (!p || !editing) return false;
-    const c = store.contractPrice(editing.clientId, p);
-    return c != null && c !== priceNum((ALL_PRODUCTS.find((x) => x.product === p) || {}).price);
-  };
   /** 금액을 다시 채우지 않는 주문 — 금액이 잠긴 주문(정산 잠금 · 탈퇴한 거래처) · 취소 주문. */
   const dFrozen = () => !editing || editing.status === "취소" || !!amtLock || isWithdrawn(clientOf(editing));
   /** 잠겨서 다시 채우지 못한 금액 — 배송지를 바꿔 금액에 더할 추가 배송비가 저장본과 달라졌을 때만 { reason, fee, region }.
@@ -455,25 +450,24 @@ export function mount(root, { nav }) {
   const dAlertOf = () => (editing ? regionAlertOf({ address: editing.address, product: editing.product, status: editing.status }) : null);
   const dAlertView = (al = dAlertOf()) => (editing
     ? regionAlertText({ alert: al, mode: "detail", stored: findOrder(editing.id) || null, next: editing }) : null);
-  /** '단가 기준' 칸 안쪽 — 말할 것이 없으면 ""(빈 칸 · 줄 높이 0). */
-  function dBasisMarkup(al = dAlertOf()) {
-    if (!editing) return "";
+  /** 주문금액 오른쪽 글 · 아래 한 줄(amountNoteOf). '자동 금액과 다름' 은 예전 '단가 기준' 줄이 서던 조건(detailNoteShown)일 때만 —
+   *  규칙에 걸리지 않는 주소의 주문은 아무것도 서지 않는다. */
+  function dNoteOf(al = dAlertOf()) {
+    if (!editing) return null;
     const p = editing.product;
     const sur = dSurOf(editing.address);
     const lock = dLockOf();
-    if (!detailBasisShown({ alert: al, sur, over: dOver, lock })) return "";
-    return amountBasisBody(amountBasisOf({
-      kind: "B2B", mode: "detail", product: p, unit: dUnitOf(p), isContract: dIsContract(p),
-      sur, amount: Number(editing.amount) || 0, over: dOver, touched: dTouched, lock,
-    }), "amt-restore");
+    return amountNoteOf({
+      mode: "detail", product: p, unit: dUnitOf(p), sur, amount: Number(editing.amount) || 0,
+      over: dOver, touched: dTouched, lock, locked: !!amtLock, shown: detailNoteShown({ alert: al, sur, over: dOver, lock }),
+    });
   }
-  /** 알림 칸 · '단가 기준' 칸을 제자리에서 고친다 — 글이 바뀔 때만 쓴다(카드 · 입력은 다시 그리지 않는다). syncDirty 끝에서 부른다. */
+  /** 알림 칸 · 주문금액 오른쪽 글 · 아래 한 줄을 제자리에서 고친다 — 글이 바뀔 때만 쓴다(카드 · 입력은 다시 그리지 않는다). syncDirty 끝에서 부른다. */
   function syncRegionD() {
     const p = panelOf(); if (!p || !editing) return;
     const al = dAlertOf();
     syncRegionAlert(qs(p, `#${RALERT_ID}`), dAlertView(al));
-    const b = qs(p, "[data-slot='basis']");
-    if (b) putIfChanged(b, dBasisMarkup(al));
+    syncAmountNote(qs(p, `#${AMTSIDE_ID}`), qs(p, `#${AMTNOTE_ID}`), dNoteOf(al), "amt-restore");
   }
   /** 다시 채운다(상품 · 배송지 변경) — 금액이 잠긴 주문 · 취소 주문은 하지 않는다. 금액 칸 글자만 고친다(입력 중 다시 그리지 않는다). */
   function dRefill(cause) {
@@ -494,8 +488,7 @@ export function mount(root, { nav }) {
   function dAddressRefill(prev, next) {
     if (!surchargeChanged(prev, next, "detail")) return;
     const st = findOrder(editing.id);
-    /* '더하지 않음' 거래처: 지금 금액이 '단가 + 바꾸기 전 주소의 규칙 배송비'(켜기 전에 접수된 금액 — '단가 기준' 줄이 그 호박 문장을
-       보이는 경우)일 때만 단가로 다시 채운다. 그 밖(단가 그대로 · 협의한 금액)은 등록 창처럼 다시 채우지 않는다 — 금액에 더하는 값이
+    /* '더하지 않음' 거래처: 지금 금액이 '단가 + 바꾸기 전 주소의 규칙 배송비'(켜기 전에 접수된 금액)일 때만 단가로 다시 채운다. 그 밖(단가 그대로 · 협의한 금액)은 등록 창처럼 다시 채우지 않는다 — 금액에 더하는 값이
        늘 0 이라 배송지가 금액을 바꿀 까닭이 없다. 상품을 바꾸면 dRefill('상품')이 단가로 채운다(이 갈래 밖). */
     const exclKeep = () => !addressRefillAllowed({ prevSur: prev, nextSur: next, amount: editing.amount, unit: dUnitOf(editing.product) });
     if (!st || surchargeChanged(dSurOf(st.address), next, "detail")) { if (!exclKeep()) dRefill("배송지"); return; }
@@ -582,14 +575,16 @@ export function mount(root, { nav }) {
   const AMT_WHY_FULL = "ord-amt-why-full";
   const DELIV_ID = "ord-deliv-in";
   const DELIV_WHY = "ord-deliv-why";
-  const BASIS_ID = "ord-basis";   // '단가 기준' 칸(시안 O-11) — 금액 칸의 aria-describedby 로 잇는다
+  const AMTSIDE_ID = "ord-amtside"; // 주문금액 오른쪽 글(W8) — 금액 칸의 aria-describedby 로 잇는다
+  const AMTNOTE_ID = "ord-amtnote"; // 주문금액 아래 한 줄(W8 — 예전 '단가 기준' 칸 자리) — 금액 칸의 aria-describedby 로 잇는다
   const RALERT_ID = "ord-ralert"; // 지역 규칙 알림 칸 — 배송지 칸의 aria-describedby 로 잇는다(막는 알림이 아니라 aria-invalid 는 걸지 않는다)
   const periodText = () => { const ym = ymOf(editing.deliverAt); return ym ? `${periodLabel(ym)} 귀속` : "-"; };
   /** 명세서가 나갔는데 아직 고칠 수 있는 달(시안 '발급 후 · 동의 전 · 수정 마감 전') — 금액 칸이 호박색이 되고 수정 마감을 말한다.
    *  그 달에 금액을 보태는 주문만이다 — 취소한 주문(수수료만 취소한 달에) · 배송 전 주문(2026-10-23 운영자 결정 D2 — 배송완료로 바뀔 때
    *  든다) · '정산에 넣지 않음' 표지가 붙은 주문(D3)은 고쳐도 명세서가 바뀌지 않으므로 말하지 않는다. */
   const amtOpenOf = () => (!amtLock && isSheet(s0) && s0.editable && editing && isBilled(editing) ? s0 : null);
-  /* 주문금액 칸 — 열려 있으면 입력(거부형 readWonInput), 잠겼으면 시안의 잠김 모양(자물쇠 + 금액, 읽기 전용)과 같은 줄의 이유.
+  /* 주문금액 칸 — 열려 있으면 입력(거부형 readWonInput) + '원' + 오른쪽 글(추가 배송비 · W8 — '명세서 발행됨' 글보다 앞),
+     잠겼으면 시안의 잠김 모양(자물쇠 + 금액, 읽기 전용)과 같은 줄의 이유(오른쪽 글 없음 — 잠금 이유가 그 자리의 주인).
      잠긴 이유는 시안의 **짧은 말**(`lockShort` — settlement-rules LOCK_SHORT)을 줄에 두고, 정본(`lockReason` — 명세 6.4)은
      title(마우스)과 보조기술이 읽는 숨은 글(aria-describedby)로 살린다. 0원 달은 짧은 말이 없어 정본 전체를 줄에 둔다(말줄임). */
   function amtBox() {
@@ -608,15 +603,17 @@ export function mount(root, { nav }) {
       const at = fmtKoShortTime(op.editLockAt);
       return html`
         <input class="ord-in ord-amtf__in is-issued" id="${AMT_ID}" data-f="amount" value="${wonNum(editing.amount)}" inputmode="numeric"
-          aria-describedby="${AMT_WHY} ${BASIS_ID}" />
+          aria-describedby="${AMT_WHY} ${AMTSIDE_ID} ${AMTNOTE_ID}" />
         <span class="ord-amtf__unit">원</span>
+        ${amountSideSlot(AMTSIDE_ID, dNoteOf())}
         <span class="ord-amtf__why ord-amtf__why--open" id="${AMT_WHY}"
           title="${m}월 명세서가 이미 발행된 주문입니다. 수정하면 거래처가 보는 명세서 금액이 바로 변경됩니다(${at}까지)">${m}월 명세서 발행됨 · 수정 마감 ${at}</span>`;
     }
     return html`
       <input class="ord-in ord-amtf__in" id="${AMT_ID}" data-f="amount" value="${wonNum(editing.amount)}" inputmode="numeric"
-        aria-describedby="${BASIS_ID}" />
-      <span class="ord-amtf__unit">원</span>`;
+        aria-describedby="${AMTSIDE_ID} ${AMTNOTE_ID}" />
+      <span class="ord-amtf__unit">원</span>
+      ${amountSideSlot(AMTSIDE_ID, dNoteOf())}`;
   }
   /* 금액 칸의 모양(잠김 · 명세서 나감 · 보통)이 바뀌었을 때만 다시 그린다 — 저장·취소 뒤(배송일시를 옮겨 저장된 달이 바뀌었거나
      취소로 그 달에 금액을 보태지 않게 됐다). ⚠️ 입력 중에는 부르지 않는다(커서). */
@@ -724,9 +721,9 @@ export function mount(root, { nav }) {
         <label class="ord-k" for="${AMT_ID}">주문금액</label>
         ${fieldWrap("amount", html`<div class="ord-amtf" data-slot="amtbox">${amtBox()}</div>`)}
       </div>
-      ${/* '단가 기준'(시안 O-11) — 카드 마지막 줄 · 칸은 늘 있고 말할 것이 있을 때만 줄이 선다(빈 칸 = 줄 높이 0 · 라벨 감춤 · 위 줄 아래 선도
-           걷어 예전과 같다 — components.css 'O-11'). ⚠️ 칸 안쪽 앞뒤에 공백을 두지 않는다(:empty). */ ""}
-      <div class="ord-row ord-row--full ord-basisrow"><span class="ord-k">단가 기준</span><div class="ord-basis" id="${BASIS_ID}" data-slot="basis" role="status" aria-live="polite">${dBasisMarkup()}</div></div>`;
+      ${/* 주문금액 아래 한 줄(W8 — 예전 '단가 기준' 줄 자리 · 라벨 없음) — 카드 마지막 · 칸은 늘 있고 말할 것이 있을 때만 선다(빈 칸 = 높이 0 ·
+           위 줄 아래 선도 걷어 예전과 같다 — components.css 'O-11'). ⚠️ 칸 안쪽 앞뒤에 공백을 두지 않는다(:empty). */ ""}
+      ${amountNoteSlot(AMTNOTE_ID, dNoteOf(), "amt-restore")}`;
   }
 
   /* 발주정보 본문 — 배송일시 줄(delivRow) · 배송지 줄 · **지역 규칙 알림 칸**(시안 O-11 — 배송지 줄 바로 다음 형제 · 값 칸 왼쪽 끝에 맞춤) ·
@@ -919,7 +916,7 @@ export function mount(root, { nav }) {
     linkAmtWhy(amtBlocked(pre, feeLow));
     syncDeliv(imp);
     syncSettleRow(imp);
-    syncRegionD(); // 지역 규칙 알림 · '단가 기준' 칸(시안 O-11) — 저장 줄 · 저장 잠금에는 넣지 않는다
+    syncRegionD(); // 지역 규칙 알림 · 주문금액 오른쪽 글 · 아래 한 줄(시안 O-11 · W8) — 저장 줄 · 저장 잠금에는 넣지 않는다
   }
   /** 저장을 막는 원인이 금액 칸인가 — 금액 < 수수료(feeLow) · 또는 금액을 바꿔 선 잠금(`pre`): 탈퇴한 거래처의 주문(orderImpactOf ·
    *  상품을 바꿔 금액이 따라 바뀐 경우 포함)과 0원 주문만 있던 달의 금액 올림(settlementImpactOf `raise` — 2026-10-22 결정 B).
@@ -998,7 +995,7 @@ export function mount(root, { nav }) {
      - 1단계: 고른 거래처는 머리 없는 **한 줄**로 접힌다('다시 고르기') · 요청자 목록은 **두 칸 격자** · 요약은 두 사실(주문 접수·취소 안내 /
        배송완료 알림) · **요청자 연락처 필수**(M03 — 요청자는 T1·T11 을 받는 사람이다).
      - 2단계: 발주정보 네 줄 · 정산 달 안내는 '발주정보' 카드 머리 오른쪽 · 금액은 **단가 + 추가 배송비**로 채우고 상품·배송지를 바꿀 때마다
-       다시 채운다(N15 ①ⓐ — 직원이 고쳐 둔 금액을 덮었으면 '단가 기준' 줄이 말하고 '되돌리기' 를 준다).
+       다시 채운다(N15 ①ⓐ — 직원이 고쳐 둔 금액을 덮었으면 주문금액 아래 한 줄이 말하고 '되돌리기' 를 준다).
      - 배송완료 알림 명단: 레일은 **요약만**(줄마다 구분·이름·번호 또는 상태 · 'N명에게 발송' · '명단 편집' · '+ 수신자 추가 (n/5)'),
        켜기/끄기와 추가 수신자(최대 5명 — M50)는 작은 창 '배송완료 알림 명단'(openNotifyList) 한 곳에서. 판정은 `rosterOf` 하나다.
      ─────────────────────────────────────────────────────── */
@@ -1028,7 +1025,7 @@ export function mount(root, { nav }) {
   let cOver = null;
   /* 금액 칸의 **지금 글자**가 받을 수 없는 까닭 — "bad"(쓸 수 없는 글자) | "empty"(빈 칸) | "over"(1,000만원 초과) | "".
      받을 수 없는 글자는 지우지 않고 거부한다(order-fields parseWon — draft 는 마지막으로 받은 값 그대로). 칸을 떠나면 받은 값으로
-     되돌아가 "" 가 된다. 그동안 '단가 기준' 줄이 이유를 말하고 푸터가 '주문금액' 을 필수로 센다(시안 O-01). */
+     되돌아가 "" 가 된다. 그동안 주문금액 아래 한 줄이 이유를 말하고 푸터가 '주문금액' 을 필수로 센다(시안 O-01 · W8). */
   let cAmtBad = "";
   let cExtraSeq = 0;
   /* 배송일시 칸의 즉시배송 버튼(시안 O-3) — 버튼으로 채운 { value, phase, time }. 창이 열린 동안만 산다(모드는 저장하지 않는다).
@@ -1056,14 +1053,14 @@ export function mount(root, { nav }) {
 
   /* ── 금액 = 적용 단가 + 배송지의 추가 배송비(M42 · N15 ①ⓐ · 명세 3.6) ──
      추가 배송비는 `store.surchargeOf`(지역 규칙 엔진 intake-rules 의 금액 + 거래처의 '추가 배송비를 주문 금액에 더하지 않음' 분기 —
-     시안 A-12 · 운영자 답 R6 ①) — 포털 4단계와 같은 함수다. 켜진 거래처는 늘 { fee: 0 } 이라 '단가 기준' 줄에서 추가 배송비 조각이 빠지고
-     배송지를 바꿔도 다시 채우지 않는다 — 그 사실은 '단가 기준' 줄의 호박 면 문장과 레일 카드가 말한다(시안 O-11 · cSurOf 의
-     excluded · ruleFee · ruleRegion — data/region-alert.js amountBasisOf). */
+     시안 A-12 · 운영자 답 R6 ①) — 포털 4단계와 같은 함수다. 켜진 거래처는 늘 { fee: 0 } 이라 주문금액 오른쪽 글('+ 추가 배송비 …')이 서지 않고
+     배송지를 바꿔도 다시 채우지 않는다 — 그 사실은 레일 카드 '지역 추가 배송비 · 주문 금액에 더하지 않음' 이 말한다(예전 '단가 기준' 줄의
+     호박 면 문장은 2026-12-11 운영자 결정 W8 로 걷었다). */
   const cSurOf = (addr) => store.surchargeOf(cDraft.clientId, addr);
   const cFeeOf = (addr) => { const s = cSurOf(addr); return s.fee > 0 ? { fee: s.fee, region: s.region } : { fee: 0, region: "" }; };
   const cUnitOf = (product) => (product ? priceFor(cDraft.clientId, product) : 0);
   const basePriceOf = (product) => priceNum((ALL_PRODUCTS.find((p) => p.product === product) || {}).price);
-  /** 계약단가가 걸린 상품인가 — 정가와 같은 값은 계약으로 치지 않는다(단가 화면·contractCount 와 같은 규칙). */
+  /** 계약단가가 걸린 상품인가 — 정가와 같은 값은 계약으로 치지 않는다(단가 화면·contractCount 와 같은 규칙). 펼친 상품 목록의 '· 계약' 표시. */
   const cIsContract = (product) => { const c = store.contractPrice(cDraft.clientId, product); return c != null && c !== basePriceOf(product); };
   /** 자동 금액 — 상품을 고르기 전에는 0. */
   const cAutoAmt = () => (cDraft.product ? cUnitOf(cDraft.product) + cFeeOf(cDraft.address).fee : 0);
@@ -1240,20 +1237,17 @@ export function mount(root, { nav }) {
     if (had) toast("거래처를 변경해 요청자·주문상품·금액·알림 설정을 비웠습니다(배송지·받는분·리본문구는 그대로)");
   }
 
-  /* '단가 기준' 줄(시안 O-01) — 금액이 무엇으로 만들어졌는지 말한다. 비교 기준(자동 금액)에 추가 배송비를 넣으므로 배송비가 붙은 금액을
-     '직접 입력' 으로 잘못 말하지 않는다(명세 4.3). 계약단가 판정은 store.contractPrice 단일 소스(복제 금지). */
-  /* 글은 data/region-alert.js amountBasisOf 한 곳(시안 O-11 — 상세 · B2C 창과 같은 글 · 이 창의 글자는 예전 cBasisOf 그대로).
-     O-11 이 바꾼 것 둘: ① '더하지 않음' 거래처이고 그 주소에 추가 배송비 규칙이 있으면 호박 면 문장 '… 적용. 이 거래처는 추가 배송비를
-     주문 금액에 더하지 않습니다(서귀포시 20,000원).'(재료 = surchargeOf 의 excluded · ruleFee · ruleRegion) ② 다시 채움은 구성 글 **아래 따로
-     한 줄**(문장 + 28px 테두리 '되돌리기' — 시안 O11-b2b-refill · 예전엔 다시 채움 문장이 첫 글이고 구성이 작은 글이었다). */
-  function cBasisOf() {
+  /* 주문금액 오른쪽 글 · 아래 한 줄(2026-12-11 운영자 결정 W8 — 예전 '단가 기준' 줄을 걷었다). 글은 data/region-alert.js amountNoteOf 한 곳
+     (상세 · B2C 창과 같은 글): 오른쪽 = 추가 배송비가 더해질 때만 '+ 추가 배송비 20,000원(서귀포시)' · 아래 한 줄 = 받을 수 없는 글자 ·
+     '직접 입력한 금액이라 자동 금액(…)과 다름' · 다시 채움(문장 + 28px 테두리 '되돌리기'). 비교 기준(자동 금액)에 추가 배송비를 넣으므로
+     배송비가 붙은 금액을 '직접 입력' 으로 잘못 말하지 않는다(명세 4.3). 상품을 고르기 전에는 둘 다 없다. */
+  const cNoteOf = () => {
     const p = cDraft.product;
-    return amountBasisOf({
-      kind: "B2B", mode: "create", product: p, unit: p ? cUnitOf(p) : 0, isContract: p ? cIsContract(p) : false,
+    return amountNoteOf({
+      mode: "create", product: p, unit: p ? cUnitOf(p) : 0,
       sur: cSurOf(cDraft.address), amount: Number(cDraft.amount) || 0, bad: cAmtBad, over: cOver,
     });
-  }
-  const basisBody = () => amountBasisBody(cBasisOf(), "camt-restore");
+  };
   /* 지역 규칙 알림(시안 O-11 · 운영자 답 R3 ② · R4 ①) — 배송지 줄 바로 아래 늘 있는 role=status 칸. 등록을 **막지 않는다**
      (missing2 · createBlock · status2 에 넣지 않는다 — 푸터 글은 그대로). 판정 · 글은 data/region-alert.js 하나. */
   const cAlertView = () => (cDraft ? regionAlertText({ alert: regionAlertOf({ address: cDraft.address, product: cDraft.product }), mode: "create" }) : null);
@@ -1269,7 +1263,7 @@ export function mount(root, { nav }) {
     const t = createModal && qs(createModal.panel, "[data-camt]");
     if (t) t.value = amtText();
   };
-  /** 금액 칸 모양 + '단가 기준' 줄 — 입력 중에도 부르지만 칸 자체는 다시 그리지 않는다(커서). */
+  /** 금액 칸 모양 + 오른쪽 글 · 아래 한 줄 — 입력 중에도 부르지만 칸 자체는 다시 그리지 않는다(커서). */
   function syncAmt() {
     const p = createModal && createModal.panel;
     if (!p || !cDraft) return;
@@ -1281,7 +1275,7 @@ export function mount(root, { nav }) {
       t.classList.toggle("is-manual", !red && !cAmtBad && !!cDraft.product && !cOver && (Number(cDraft.amount) || 0) !== cAutoAmt());
       t.setAttribute("aria-invalid", cAmtBad ? "true" : "false");
     }
-    cPut("basis", basisBody());
+    syncAmountNote(qs(p, "#cnew-amtside"), qs(p, "#cnew-amtnote"), cNoteOf(), "camt-restore");
     syncRegion();   // 배송지 · 상품 · 되돌리기 · 자동작성 뒤 모두 이 자리를 지난다(같은 알림이면 쓰지 않는다)
   }
 
@@ -1793,7 +1787,7 @@ export function mount(root, { nav }) {
       ${card({ title: "주문 담당자", cap: "이 주문을 처리할 우리 직원", body: mgrBody(), slot: "cmgr" })}`;
 
     /* ── step2: 상품 · 단가 + 발주정보(시안 O-01) ──
-       '상품 · 단가' = [주문상품 | 주문금액(칸 + '원')] · [단가 기준] · [발송인 | 연락처(거래처 대표 · 읽기 전용)].
+       '상품 · 단가' = [주문상품 | 주문금액(칸 150px + '원' + 오른쪽 글)] · (주문금액 아래 한 줄 — 말할 것이 있을 때만) · [발송인 | 연락처(거래처 대표 · 읽기 전용)].
        '발주정보'(머리 오른쪽 = 정산 달 안내) = [배송일시 | 리본문구] · [배송지] · [받는분 | 연락처] · [발송 프로필 | 요청사항].
        ⚠️ 상세 창(S-06 · orderInfoBody)과 **다른 모달**이다 — 서술자(renderFields)를 쓰지 않고 이 화면 마크업을 직접 그린다.
        리본문구는 글자 칸이다(시안은 7개 문구 목록이었다 — 텍스트 인식이 적어 오는 문구·거래처가 정한 문구를 받아야 한다).
@@ -1820,14 +1814,12 @@ export function mount(root, { nav }) {
             <label class="ord-k" for="cnew-amt">주문금액</label>
             <div class="ordnew-amt">
               <input class="ord-in ord-in--num ordnew-amt__in" id="cnew-amt" data-camt value="${amtText()}"
-                inputmode="numeric" placeholder="0" aria-describedby="cnew-basis" />
+                inputmode="numeric" placeholder="0" aria-describedby="cnew-amtside cnew-amtnote" />
               <span class="ordnew-amt__unit" aria-hidden="true">원</span>
+              ${amountSideSlot("cnew-amtside", cNoteOf())}
             </div>
           </div>
-          <div class="ord-row ord-row--full ordnew-basisrow">
-            <span class="ord-k">단가 기준</span>
-            <div class="ordnew-basis" id="cnew-basis" data-slot="basis" aria-live="polite">${basisBody()}</div>
-          </div>
+          ${amountNoteSlot("cnew-amtnote", cNoteOf(), "camt-restore")}
           <div class="ord-row">
             <label class="ord-k" for="cnew-orderer">발송인</label>
             <input class="ord-in" id="cnew-orderer" data-f="ordererName" value="${cDraft.ordererName}" placeholder="선택 입력" />
@@ -1875,7 +1867,7 @@ export function mount(root, { nav }) {
 
     /* ── 레일 ── 거래처(이름 · 번호 · 채널 · 명세서 발행일) · 거래 조건(있을 때만) · 2단계면 배송완료 알림 명단 요약 · 맨 아래 안내.
        ⚠️ 레일에서 계약단가·계산서 발행·이번 발주 **카드는 뺐다**(사용자 지시, 2026-09-16 · 되살리지 말 것). 계약단가는 '상품 · 단가'
-       카드 머리와 '단가 기준' 줄이, 이번 발주 금액은 2단계 푸터가 말한다. 레일의 자리는 거래처마다 갈리는 것(거래 조건 · 알림 명단)에 준다.
+       카드 머리와 펼친 상품 목록이, 이번 발주 금액은 2단계 푸터가 말한다. 레일의 자리는 거래처마다 갈리는 것(거래 조건 · 알림 명단)에 준다.
        거래 조건이 없는 거래처는 카드를 두지 않는다(시안 O-01 — 예전 '등록된 거래 조건이 없습니다' 카드).
        '추가 배송비를 주문 금액에 더하지 않음' 거래처면 거래 조건 다음에 '지역 추가 배송비 · 주문 금액에 더하지 않음' 카드(시안 O-11 exempt —
        주소와 무관하게 두 단계 모두 · 낱말은 거래처 정보 창 A-12 의 구역 이름 · 고르기와 같다). */
@@ -2085,7 +2077,7 @@ export function mount(root, { nav }) {
       syncAmt();
     });
     /* 칸을 떠나면 칸 글자를 받은 값으로 다시 쓴다(받을 수 없는 글자였으면 그것도 걷는다). ⚠️ 그 밖의 것은 **받을 수 없는 글자가 있었을 때만**
-       고친다 — 예전엔 늘 '단가 기준' 줄과 푸터를 다시 그려, 칸을 떠나며 누른 '주문 등록'·'이전'·'되돌리기' 가 그 순간 DOM 에서 떨어져
+       고친다 — 예전엔 늘 금액 아래 줄(옛 '단가 기준' 줄)과 푸터를 다시 그려, 칸을 떠나며 누른 '주문 등록'·'이전'·'되돌리기' 가 그 순간 DOM 에서 떨어져
        클릭이 사라졌고(mousedown 과 mouseup 이 다른 요소) Tab 은 body 로 빠졌다(이식 검증 2의 1 — HEAD 는 칸 값만 다시 썼다).
        지금은 putIfChanged·셸 syncFooter 가 둘 다 제자리에서 고쳐 버튼이 떨어지지 않는다 — 이 가드는 겹치는 안전장치다. */
     on(panel, "focusout", "[data-camt]", () => {
@@ -2313,7 +2305,7 @@ export function mount(root, { nav }) {
         if (editing.product === v) return;
         editing.product = v;
         /* 상품을 바꾸면 (거래처 × 상품) 적용 단가 + 금액에 더하는 추가 배송비로 다시 채운다(시안 O-11 d-after — 예전엔 단가만) · 그 뒤
-           고치는 것은 관리자 몫. 금액이 잠긴 주문(탈퇴한 거래처)·취소 주문은 채우지 않는다(dRefill). 덮인 값은 '단가 기준' 줄이 말하고
+           고치는 것은 관리자 몫. 금액이 잠긴 주문(탈퇴한 거래처)·취소 주문은 채우지 않는다(dRefill). 덮인 값은 주문금액 아래 한 줄이 말하고
            '되돌리기' 를 준다. ⚠️ 금액 칸은 `[data-f]` 로 찾는다(dRefill · putAmt) — data-slot 은 잠긴 칸에만 붙는다(order-fields fieldCell). */
         dRefill("상품");
         renderSum(); syncDirty();
@@ -2948,7 +2940,7 @@ export function mount(root, { nav }) {
         const n = readWonInput(t);
         if (n === null) return; /* 거부 — 잘못 읽힌 수가 저장되는 것보다 낫다 */
         editing.amount = n;
-        /* 금액 칸을 손대면 다시 채움 표시를 걷는다(등록 창과 같은 규칙 · 시안 O-11) — '단가 기준' 줄은 syncDirty 끝 syncRegionD 가 고친다. */
+        /* 금액 칸을 손대면 다시 채움 표시를 걷는다(등록 창과 같은 규칙 · 시안 O-11) — 아래 한 줄은 syncDirty 끝 syncRegionD 가 고친다. */
         dOver = null; dTouched = true;
         /* 요약 'M월 정산' 줄의 금액은 아래 syncDirty → syncSettleRow 가 제자리에서 바꾼다(줄을 다시 그리면 aria-live 가 안 읽힌다). */
       } else if (k === "address") {
@@ -2967,7 +2959,7 @@ export function mount(root, { nav }) {
       syncDirty();
     });
     on(panel, "focusout", "input[data-f='amount']", (e, t) => { if (editing) { putAmt(t, editing.amount); linkAmtWhy(); } });
-    /* '{금액}원으로 되돌리기'(시안 O-11 — '단가 기준' 칸 안) — 덮이기 전 금액을 살린다. 버튼이 사라지니 초점은 금액 칸으로.
+    /* '{금액}원으로 되돌리기'(시안 O-11 — 주문금액 아래 한 줄 안) — 덮이기 전 금액을 살린다. 버튼이 사라지니 초점은 금액 칸으로.
        누른 채 둔 Enter 의 반복은 버린다(초점이 금액 칸으로 옮겨 가 반복이 거기서 다시 눌리지 않게 — 줄 버튼 규칙과 같다). */
     on(panel, "keydown", "[data-action='amt-restore']", (e) => { if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault(); });
     on(panel, "click", "[data-action='amt-restore']", () => {

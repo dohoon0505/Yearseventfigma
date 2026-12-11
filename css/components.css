@@ -1646,6 +1646,9 @@ button.ord-sum__row:hover { background: var(--c-surface-2); }
 .modal-panel--ord .ord-amtf__in.is-issued.is-bad,
 .modal-panel--ord .ord-amtf__in.is-issued.is-bad:focus { border-color: var(--c-danger); box-shadow: var(--ring-error); }
 .ord-amtf__why--open { color: var(--c-amber-ink); }
+/* 주문금액 오른쪽 글(2026-12-11 운영자 결정 W8 — '+ 추가 배송비 N원(지역)')이 서면 [칸][원][오른쪽 글][기존 글] 이고, 한 줄에 다 들지 않으면
+   기존 글이 아래로 꺾인다(오른쪽 글은 자르지 않는다 — .ord-amtside 는 components.css 'O-11'). 오른쪽 글이 빈 동안은 예전 그대로(꺾지 않고 말줄임). */
+.ord-amtf:has(> .ord-amtside:not(:empty)) { flex-wrap: wrap; row-gap: 2px; }
 /* 배송일시 줄 — 피커 190px + 같은 줄 안내. 다른 달로 옮기는 중이면 칸이 호박색, 막히면 빨간색(안내 글자도). 열린 피커는 평소 모양. */
 .ord-delivf { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .modal-panel--ord .ord-delivf .ord-dtp { flex: 0 0 190px; width: 190px; }
@@ -2700,7 +2703,7 @@ button.ord-sum__row:hover { background: var(--c-surface-2); }
    ⚠️ 셸 공용 클래스(`.ord-pane`·`.ordnew-pane`·`.ord-card__head`·`.ord-row`·`.ordnew-rail`·`.ordnew-railbody`·`.ordnew-mgr`·`.ord-ft__stat`)의
       밀도는 **`.ordnew--b2b` 스코프**다(셸 spec.panelClass) — B2C 등록 창(admin-b2c.js)은 같은 셸을 쓰고 이 이식에서 바뀌지 않는다(요청서
       O-2 시안 대기 — O-2 가 'O-1 과 같은 셸' 을 그리면 그때 스코프를 걷는다). `.ordnew-cli*`·`.ordnew-clirow*`·`.ordnew-req*`·`.ordnew-reqin*`·
-      `.ordnew-fact*`·`.ordnew-r*`·`.ordnew-ntl*`·`.ordnew-ntr*`·`.ordnew-amt*`·`.ordnew-basis*`·`.ordnew-pf*`·`.ordnew-dtw` 는 B2B 만 쓴다.
+      `.ordnew-fact*`·`.ordnew-r*`·`.ordnew-ntl*`·`.ordnew-ntr*`·`.ordnew-pf*`·`.ordnew-dtw` 는 B2B 만 쓴다(`.ordnew-amt*` 는 2026-12-11 W8 부터 B2C 등록 창도 쓴다 · 옛 `.ordnew-basis*` 는 지웠다).
    시안 색 → 토큰: 고른 줄·칩(시안 검정 테두리) → 이 창이 처음부터 쓰던 주황 `is-sel`·`is-on`(시안 '주문서 등록 모달' 이식 때의 대응 그대로 —
       B2C 칩과 같은 모양) · 주 버튼(#0066cc) → `hm-btn--primary` · #7a4c00/#f0dcc0/#fff8ef → --c-amber-ink/--c-amber-line/--c-warn-soft-bg ·
       #b3261e/#fdecea/#e3b5b0 → --c-danger-ink/--c-danger-bg/--c-danger-border · #1d7a3c → --c-success-ink · #5c5c61 → --c-text-3 ·
@@ -2953,26 +2956,18 @@ label.ordnew-clisrch { cursor: text; }
 }
 
 /* ── 2단계 ── */
-/* 주문금액 — [칸] 원. '원' 은 칸 밖이다(상세 창 S-06 과 같은 수법 — 칸에는 숫자만). 오른쪽 맞춤.
+/* 주문금액 — [칸 150px] 원 [오른쪽 글]. '원' 은 칸 밖이다(상세 창 S-06 과 같은 짜임 — 칸에는 숫자만). 오른쪽 맞춤. 칸 폭은 오른쪽 글이
+   생기고 사라져도 그대로다(2026-12-11 W8). B2C 등록 창은 칸 안에 '70,000원' 을 쓰고 '원' 이 따로 없다(폭만 같다).
    상품·배송지 변경으로 직원 금액을 덮었으면 호박 면(`is-over`), 자동 금액과 다르면 호박 테두리(`is-manual`), 받을 수 없는 글자는
    빨강(`is-bad` — 공용 `.ord-in.is-bad` 테두리 + 빨간 면). 초점이 오면 평소 초점 모양이 이긴다. */
 .ordnew-amt { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.ordnew-amt .ordnew-amt__in { flex: 1; min-width: 0; text-align: right; color: var(--c-text-strong); }
+.ordnew-amt .ordnew-amt__in { flex: 0 0 150px; width: 150px; min-width: 0; text-align: right; color: var(--c-text-strong); }
 .ordnew-amt .ordnew-amt__in.is-manual { border-color: var(--c-amber-line); }
 .ordnew-amt .ordnew-amt__in.is-over { background: var(--c-warn-soft-bg); border-color: var(--c-amber-line); }
 .ordnew-amt .ordnew-amt__in.is-bad { background: var(--c-danger-bg); }
 .ordnew-amt .ordnew-amt__in:focus { background: var(--c-surface); border-color: var(--c-indigo); box-shadow: var(--ring-field); }
 .ordnew-amt .ordnew-amt__in.is-bad:focus { border-color: var(--c-danger); box-shadow: var(--ring-error); }
 .ordnew-amt__unit { flex: 0 0 auto; font-size: var(--fs-15); color: var(--c-text-3); }
-/* 단가 기준 — 금액이 무엇으로 만들어졌는지(계약/기준단가 + 추가 배송비 · 지역). 직접 입력 · 다시 채움은 호박, 받을 수 없는 금액은 빨강. */
-.ordnew--b2b .ordnew-basisrow { align-items: baseline; padding: 9px 18px; }
-.ordnew-basis {
-  min-width: 0; padding: 0 8px; font-size: var(--fs-14); line-height: 1.45; color: var(--c-text-3); word-break: keep-all;
-} /* 안쪽 줄 짜임(구성 글 묶음 · 다시 채움 줄 · 라벨 자리)은 components.css 'O-11' 의 '단가 기준' 칸 규칙과 같다 */
-/* 칸 안쪽은 공용 조각(region-alert-ui amountBasisBody · 시안 O-11 — `.ord-basis__t` 톤 · `.ord-refill` 다시 채움 줄은 components.css 'O-11').
-   이 칸의 작은 글은 예전처럼 13px · --c-text-3(공용 `.ord-basis__sub` 12px 는 상세 창 칸 크기 — 이 창의 글 크기를 바꾸지 않는다).
-   예전 밑줄 글자 '되돌리기'(`.ordnew-basis__undo`)는 시안 O11-b2b-refill 의 28px 테두리 버튼 `.ord-refill__undo` 로 바뀌었다. */
-.ordnew-basis .ord-basis__sub { font-size: var(--fs-13); color: var(--c-text-3); }
 /* 거래처 대표 연락처 — 읽기 전용 값 + 회색 꼬리표 */
 .ordnew-rep { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 0 8px; }
 .ordnew-rep b {
@@ -3829,13 +3824,13 @@ label.ordnew-clisrch { cursor: text; }
   .modal-panel--terms-gate .dlg-ft__acts { margin-left: auto; }
 }
 
-/* ── O-11 주문 창의 지역 규칙 알림 · '단가 기준' 줄 · 처리 이력 region 줄(시안 O-11 · 2026-12-03) ─────────────────
+/* ── O-11 주문 창의 지역 규칙 알림 · 주문금액 오른쪽 글 · 아래 한 줄 · 처리 이력 region 줄(시안 O-11 · 2026-12-03 · W8 2026-12-11) ─────────────────
    등록 창(`.modal-panel--ordnew` · B2B `.ordnew--b2b` · B2C 옛 셸)과 상세(`.modal-panel--ord` — B2B · B2C)가 함께 쓰는 공용 이름이다
    (창이 body 에 붙어 페이지 스코프가 닿지 않는다). 판정 · 글은 js/data/region-alert.js, 마크업은 js/util/region-alert-ui.js.
    시안 색 → 토큰(새 토큰 없음): #b3261e → --c-danger-ink · #fbe9e7 → --c-danger-bg · #8a5300 → --c-amber-ink · #fbf0db → --c-warn-soft-bg ·
    #3d4fc4 → --c-indigo · #eceefb → --c-blue-soft-2 · #1f7339 → --c-success-ink · #e4f3e9 → --c-success-bg · #ececf1 → --c-fill-hover ·
    #44444d → --c-text-2 · #1a1a1f → --c-text-strong · #cfcfd8 → --c-border-input-2.
-   ⚠️ live 칸(`.ord-ralert-live` · '단가 기준' 칸)은 비었을 때 display:none 으로 감추지 않는다 — 빈 칸은 높이 0 이고(안쪽을 비운다)
+   ⚠️ live 칸(`.ord-ralert-live` · 주문금액 오른쪽 글 `.ord-amtside` · 아래 한 줄 `.ord-amtnote`)은 비었을 때 display:none 으로 감추지 않는다 — 빈 칸은 높이 0 이고(안쪽을 비운다)
       아래 :empty · :not(:empty) 규칙이 여백 · 선을 맞춘다(CLAUDE.md 함정 'role=status 칸'). */
 
 /* 알림 칸 — 배송지 줄 다음 형제(row)면 값 칸 왼쪽 끝에 맞추고 배송지 줄과 한 줄처럼 붙는다(사이 선 없음 · 아래에 줄 선).
@@ -3885,37 +3880,57 @@ label.ordnew-clisrch { cursor: text; }
   .ord-ralert__tag { border: 1px solid CanvasText; }
 }
 
-/* '단가 기준' 칸(상세 · B2C 등록 — B2B 등록 창은 지금 `.ordnew-basis` 칸 안에 같은 조각을 넣는다).
-   is-warn = 호박 글자(자동 금액과 다름) · is-bad = 빨강(받을 수 없는 금액) · is-note = 호박 면 문장(더하지 않음 · 켜기 전 접수 · 잠금). */
-.ord-basis {
-  min-width: 0; padding: 0 8px; font-size: var(--fs-13); line-height: 1.45; color: var(--c-text-2); word-break: keep-all;
+/* 주문금액 오른쪽 글 · 바로 아래 한 줄(2026-12-11 운영자 결정 W8 — 예전 '단가 기준' 줄(라벨 + 구성 글)을 걷었다 · 되살리지 말 것).
+   판정 · 글은 data/region-alert.js amountNoteOf, 마크업은 util/region-alert-ui.js amountSideSlot · amountNoteSlot. 둘 다 늘 있는 live 칸이다.
+   - 오른쪽 글(.ord-amtside): 칸 · '원' 바로 뒤 같은 줄 — 추가 배송비가 금액에 더해질 때만 '+ 추가 배송비 20,000원(서귀포시)'.
+     빈 동안은 폭 0 이고 감싼 줄의 gap 을 음수 여백으로 상쇄한다(그 뒤의 '명세서 발행됨' 글 · 칸 폭이 예전과 같게).
+     상세 B2B(.ord-amtf)는 자르지 않고 기존 글이 꺾인다(위 S-06 블록) · 등록 창(.ordnew-amt)은 남는 폭 안에서 낱말 단위로 두 줄까지 꺾인다
+     (칸 150px 은 그대로 — 1280 에서 금액 칸이 오른쪽 열이라 한 줄에 들지 않는다) · 상세 B2C(.ord-fw — 금액 칸이 오른쪽 열이라 좁다)는
+     칸 옆에 들지 않으면 칸 아래로 꺾인다.
+   - 아래 한 줄(.ord-amtnote): 주문금액 줄 **다음 형제** · 라벨 없음 · 값 칸 왼쪽 끝에 맞춤(지역 규칙 알림 칸 · 즉시배송 아래 한 줄과 같은 들임
+     --ralert-l). 받을 수 없는 글자(is-bad 빨강) · 잠겨 반영하지 못한 추가 배송비(is-note 호박 면) · 자동 금액과 다름(is-warn 호박 글자 /
+     상세를 연 그대로는 보통 글자) · 다시 채움(.ord-refill). 비면 높이 0 이고, 카드 마지막이면 바로 위 줄(주문금액)의 아래 선도 걷어
+     예전과 한 픽셀도 다르지 않다. */
+.ord-amtside {
+  min-width: 0; font-size: var(--fs-13); font-weight: var(--fw-semibold); line-height: 1.35; color: var(--c-text-2); word-break: keep-all;
 }
-/* 칸 안쪽 = 구성 글 묶음(.ord-basis__main — 구성 글[ · 작은 글]) + (다시 채웠으면) 그 아래 따로 한 줄(.ord-refill).
-   라벨 자리(시안 O11-d-wando · d-after · b2b-refill · b2c-detail — 그 줄은 align-items: center 이고 다시 채움 줄은 줄 밖 다음 줄):
-   라벨은 **구성 글 묶음의 가운데**(여러 줄로 꺾여도)에 서고, 다시 채움 줄은 라벨 자리에 끼지 않는다. 칸(live — role=status)이
-   줄의 두 행을 덮고(subgrid) 라벨은 첫 행에 선다. 상세 · B2C 등록(.ord-basis)과 B2B 등록(.ordnew-basis) 네 칸 같은 규칙. */
-.ord-basisrow, .ordnew-basisrow { grid-template-rows: auto auto; }
-.ord-basisrow > .ord-k, .ordnew-basisrow > .ord-k { grid-row: 1; align-self: center; }
-.ord-basisrow > .ord-basis, .ordnew-basisrow > .ordnew-basis {
-  grid-row: 1 / span 2; align-self: stretch; display: grid; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr);
+.ord-amtf > .ord-amtside { flex: 0 0 auto; white-space: nowrap; }
+.ord-amtf > .ord-amtside:empty { margin-left: -12px; }
+.ordnew-amt > .ord-amtside { flex: 1 1 0; }
+.ordnew-amt > .ord-amtside:empty { margin-left: -8px; }
+.ord-fw > .ord-amtside:empty { margin-left: -6px; }
+.ord-fw:has(> .ord-amtside:not(:empty)) { flex-wrap: wrap; row-gap: 2px; }
+.ord-fw:has(> .ord-amtside:not(:empty)) > .ord-in { flex: 1 1 110px; }
+.ord-fw > .ord-amtside:not(:empty) { flex: 1 1 120px; }
+/* 꼬리표('수정함')는 칸 바로 옆에 둔다 — 오른쪽 글이 꼬리표 앞에 끼면 좁은 칸에서 꼬리표만 한 줄을 따로 먹었다(1280 · 1440 실측). 꼬리표는 초점을 받지 않아 보이는 순서만 바꾼다. */
+.ord-fw > .ord-amtside:not(:empty) { order: 1; }
+.ord-amtnote { display: block; min-width: 0; --ralert-l: 130px; --ralert-r: 20px; }
+.modal-panel--ord .ord-amtnote { --ralert-l: 114px; --ralert-r: 18px; }
+.ordnew--b2b .ord-amtnote { --ralert-l: 110px; --ralert-r: 18px; }
+.ord-amtnote:not(:empty) {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  padding: 0 var(--ralert-r) 8px var(--ralert-l); border-bottom: 1px solid var(--c-fill-1);
+  font-size: var(--fs-13); line-height: 1.45; color: var(--c-text-2); word-break: keep-all;
 }
-.ord-basis__main { grid-row: 1; align-self: center; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
-.ord-basis__t.is-warn { color: var(--c-amber-ink); font-weight: var(--fw-semibold); }
-.ord-basis__t.is-bad { color: var(--c-danger-ink); font-weight: var(--fw-semibold); }
-.ord-basis__t.is-note {
+.ord-card .ord-amtnote:not(:empty):last-child { border-bottom: 0; }
+/* 줄이 서면 바로 위 주문금액 줄의 아래 선을 걷고 아래 여백을 칸과 한 줄 사이 4px 로 줄인다(즉시배송 아래 한 줄과 같다) — 비면 예전 그대로. */
+.ord-row:has(+ .ord-amtnote:not(:empty)) { border-bottom-color: transparent; padding-bottom: 4px; }
+.ord-card .ord-row:has(+ .ord-amtnote:empty:last-child) { border-bottom-width: 0; }
+.ord-amtnote__main { align-self: stretch; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.ord-amtnote__t.is-warn { color: var(--c-amber-ink); font-weight: var(--fw-semibold); }
+.ord-amtnote__t.is-bad { color: var(--c-danger-ink); font-weight: var(--fw-semibold); }
+.ord-amtnote__t.is-note {
   flex: 1 1 auto; min-width: 0; padding: 4px 8px; border-radius: 6px; background: var(--c-warn-soft-bg);
   font-weight: var(--fw-semibold); color: var(--c-text-strong);
 }
-.ord-basis__sub { font-size: var(--fs-12); color: var(--c-text-3); }
-@media (forced-colors: active) { .ord-basis__t.is-note { border: 1px solid CanvasText; } }
-/* 상세: 칸은 늘 있지만 말할 것이 있을 때만 줄이 선다 — 빈 칸이면 줄 높이 0 · 라벨 감춤(라벨은 live 칸 밖이다).
-   카드의 마지막 줄이라, 빈 동안은 바로 위 줄(주문금액)의 아래 선도 걷어 예전(주문금액이 마지막 줄)과 한 픽셀도 다르지 않게 한다. */
-.ord-basisrow:has(> .ord-basis:empty) { min-height: 0; padding-top: 0; padding-bottom: 0; border-bottom-width: 0; }
-.ord-basisrow:has(> .ord-basis:empty) > .ord-k { display: none; }
-.ord-card .ord-row:has(+ .ord-basisrow:last-child > .ord-basis:empty) { border-bottom-width: 0; }
+.ord-amtnote__sub { font-size: var(--fs-12); color: var(--c-text-3); }
+@media (forced-colors: active) {
+  .ord-amtnote__t.is-note { border: 1px solid CanvasText; }
+  .ord-row:has(+ .ord-amtnote:not(:empty)) { border-bottom-color: Canvas; } /* 강제 색은 transparent 를 선 색으로 칠한다 */
+}
 
-/* 다시 채움 — '단가 기준' 칸 안, 구성 글 묶음 **아래 따로 한 줄**(칸의 둘째 행): 문장 + 28px 테두리 '되돌리기' 버튼(시안 O11-b2b-refill · d-wando). */
-.ord-refill { grid-row: 2; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding-top: 6px; } /* 6px = 예전 flex 줄 사이 2px + 4px(시안 6px) */
+/* 다시 채움 — 아래 한 줄 안(글이 있으면 그 아래): 문장 + 28px 테두리 '되돌리기' 버튼(시안 O11-b2b-refill · d-wando). */
+.ord-refill { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .ord-refill__t { font-size: var(--fs-13); font-weight: var(--fw-semibold); line-height: 1.45; color: var(--c-text-strong); }
 .ord-refill__undo {
   flex: none; height: 28px; padding: 0 10px; border: 1px solid var(--c-border-input-2); border-radius: 6px; background: var(--c-surface);
