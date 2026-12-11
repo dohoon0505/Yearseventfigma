@@ -2503,7 +2503,7 @@ export function mount(root, { nav }) {
     };
   }
   /** '주문 정보 수정 N건' 이력 줄(바뀐 칸 목록 keys 와 함께) — 수정한 칸이 없으면 null. 저장 버튼(commitSave)과 주문취소가 앞서 쓰는
-   *  작업본 저장이 **같은 함수**를 쓴다(2026-12-03 고침 A3 — 예전엔 취소 길만 이 줄을 남기지 않아 포털의 '접수 뒤 수정됨' 이 빠졌다). */
+   *  작업본 저장이 **같은 함수**를 쓴다(2026-12-03 고침 A3 — 예전엔 취소 길만 이 줄을 남기지 않았다 · 포털은 2026-12-11 운영자 답 W3 ① 부터 이 줄을 읽지 않는다). */
   function editLineOf(at) {
     const n = dirtyCount();
     if (!n) return null;
@@ -2526,8 +2526,9 @@ export function mount(root, { nav }) {
     /* 이력은 레코드와 **한 번에** 저장한다(쓰기 하나 — 둘로 나누면 둘째가 실패할 때 '수정했는데 이력 없음' 이 남는다). */
     const hist = [...((stored && stored.history) || [])];
     const at = fmtAt(new Date());
-    /* 바뀐 칸 목록 `keys` 를 같은 줄에 함께 남긴다(시안 L-2 · 2026-12-03) — 관리자 화면의 글 · 모양은 그대로이고, 포털 상세 창이
-       거래처가 보는 칸만 골라 '접수 뒤 수정됨' 을 말한다(data/portal-orders.js editedOf — 처리 메모 · 사진 · 인수자만 바뀐 저장은 세지 않는다). */
+    /* 바뀐 칸 목록 `keys` 를 같은 줄에 함께 남긴다(시안 L-2 · 2026-12-03) — 관리자 화면의 글 · 모양은 그대로다.
+       포털 상세 창은 이 칸을 읽지 않는다(2026-12-11 운영자 답 W3 ① '최신 값만 보인다' — '접수 뒤 수정됨' 표시와 거래처용 이력을 걷었다 ·
+       칸은 기록으로 남긴다 — 명세 6.4 선택 칸). */
     const edl = editLineOf(at);
     if (edl) hist.push(edl);
     /* 지역 규칙 알림(시안 O-11 · 브리프 1.5) — 배송지나 상품을 바꾼 저장이 주의 알림(배송 불가 · 허용 상품 아님)에 걸려 있고 그 알림이 저장본의
@@ -2894,7 +2895,7 @@ export function mount(root, { nav }) {
           /* 지역 규칙 알림 줄 · regionAck 도 저장 버튼(commitSave)과 같은 판정으로 같은 쓰기에(시안 O-11) — 옮김 줄보다 앞. */
           const cAt = fmtAt(new Date());
           const rsC = regionSaveOf({ mode: "save", stored: stNow, next: rec, at: cAt });
-          /* 함께 저장되는 수정도 저장 버튼과 같은 '주문 정보 수정 N건' 줄(keys 포함)을 맨 앞에 남긴다(고침 A3 — 포털 '접수 뒤 수정됨' 이 그 줄을 본다). */
+          /* 함께 저장되는 수정도 저장 버튼과 같은 '주문 정보 수정 N건' 줄(keys 포함)을 맨 앞에 남긴다(고침 A3). */
           const edC = editLineOf(cAt);
           const addC = [
             ...(edC ? [edC] : []),

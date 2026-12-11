@@ -12,9 +12,8 @@
      ⑥ 주문 담당자 — id 로 찾음(이름 · 직위 / 직위 없음) · 지운 담당자 → requesterName · 시드 ordererName · 빈 값 '-'
      ⑦ 배송요청일시 글 — 같은 해 · 다른 해 · 틀린 값
      ⑧ 취소 줄 금액 — 수수료 있음 · 0원 · 취소 아님 · 상세 '(청구되지 않음)'
-     ⑨ 거래처용 처리 이력 — 다섯 줄만 · 꼬리 떼기 · 옛 배송완료 글 · keys 셈 · 0이면 뺌 · 저장값 불변 · 시각 꼴
-     ⑩ 접수 뒤 수정 — keys 합집합 · 옛 줄(건수 없음) · 섞임 · 보이지 않는 칸만이면 null · 가장 최근 시각 ·
-        건수 = 꼬리표가 붙는 줄 수(받는 분 이름 · 번호는 한 줄) · 주문 담당자는 그 줄이 ordererName 을 보여 줄 때만(이력 줄도 같은 계산)
+     ⑨ 수정 표시 · 처리 이력 없음 — 2026-12-11 운영자 답 W3 ① '최신 값만 보인다(표시 없음)' 로 걷은 export 가 되살아나지 않았는지
+        (예전 ⑨ 거래처용 처리 이력 · ⑩ 접수 뒤 수정 시험은 그 기능과 함께 걷었다)
      ⑪ 배송완료 시각 — 첫 배송완료 줄 · 없음
      ⑫ 청구 글 — 수수료 있음 · 0원 · 명세서 발행 뒤 취소(둘째 줄 — 배송완료였던 주문만) · 배송 전 취소 · 발행 전 달 · NONE ·
         발행보다 먼저 취소 · 같은 달 · 해가 다름
@@ -124,8 +123,12 @@ eq(P.cancelAmountOf({ status: "주문접수", amount: 50000 }), null, "취소 �
 eq(P.amountTextOf({ status: "취소", amount: 100000 }), "100,000원(청구되지 않음)", "상세 — 취소");
 eq(P.amountTextOf({ status: "배송완료", amount: 0 }), "0원", "상세 — 0원");
 
-/* ⑨ 거래처용 처리 이력 */
-console.log("⑨ 거래처용 처리 이력");
+/* ⑨ · ⑩ 수정 표시 · 처리 이력 없음 — 2026-12-11 운영자 답 W3 ① '최신 값만 보인다(표시 없음)'.
+   시안 L-2 로 넣었던 거래처용 처리 이력 · '접수 뒤 수정됨' 판정은 걷었다(되살아나면 이 시험이 잡는다). */
+console.log("⑨ 수정 표시 · 처리 이력 없음(W3)");
+ok(["clientHistoryOf", "editedOf", "histTimeText", "CLIENT_FIELDS"].every((k) => typeof P[k] === "undefined"), "거래처용 이력 · 수정 판정 export 가 없다");
+
+/* ⑪ 이 쓰는 이력 표본(관리자 처리 이력의 줄 종류 그대로). */
 const H = [
   { type: "created", label: "주문 접수 · 포털", at: "2026-12-01 09:10" },
   { type: "manager", label: "담당자 김총무 지정", at: "2026-12-01 09:12" },
@@ -142,78 +145,6 @@ const H = [
   { type: "edit", label: "정산에 넣지 않음 · 11월", at: "2026-12-02 12:58" },
 ];
 const HO = { history: H };
-const snap = JSON.stringify(H);
-eq(P.clientHistoryOf(HO).map((x) => x.label),
-  ["주문 접수", "주문접수로 변경", "주문 정보 수정 2건", "주문 정보 수정", "배송완료로 변경"], "다섯 가지 줄만 · keys 셈 · 옛 줄 · 0이면 뺌");
-eq(P.clientHistoryOf(HO).map((x) => x.kind), ["created", "status", "edit", "edit", "delivered"], "kind");
-ok(JSON.stringify(H) === snap, "저장값을 바꾸지 않음");
-eq(P.clientHistoryOf({ history: [
-  { type: "created", label: "주문 접수 · 한빛과학(주)", at: "2026-12-01 09:10" },
-  { type: "delivered", label: "배송완료 · 알림톡 발송", at: "2026-12-02 12:58" },
-] }).map((x) => x.label), ["주문 접수", "배송완료로 변경"], "회사명 꼬리 · 옛 배송완료 글");
-eq(P.clientHistoryOf({ history: [{ type: "cancel", label: "주문취소 · 고객 단순 변심 · 수수료 10,000원", at: "2026-12-01 15:20" }] })[0].label,
-  "주문취소 · 고객 단순 변심", "취소 — 수수료 꼬리를 뗀다");
-eq(P.clientHistoryOf({ history: [{ type: "cancel", label: "주문취소", at: "2026-12-01 15:20" }] })[0].label, "주문취소", "취소 — 사유 없음");
-eq(P.clientHistoryOf({ history: [{ type: "cancel", label: "주문취소 · 행사 일정 · 장소 변경", at: "2026-12-01 15:20" }] })[0].label,
-  "주문취소 · 행사 일정 · 장소 변경", "사유 안의 ' · ' 는 지킨다");
-eq(P.clientHistoryOf({}), [], "이력 없음");
-eq(P.histTimeText("2026-12-01 09:10"), "12.01 09:10", "시각 꼴");
-eq(P.histTimeText("2026/12/01 09:10"), "12.01 09:10", "슬래시 꼴도");
-eq(P.histTimeText(""), "", "빈 시각");
-
-/* ⑩ 접수 뒤 수정 */
-console.log("⑩ 접수 뒤 수정");
-const keyed = { history: [
-  { type: "edit", label: "주문 정보 수정 2건", at: "2026-12-01 10:00", keys: ["ribbonPhrase", "memo"] },
-  { type: "edit", label: "주문 정보 수정 2건", at: "2026-12-01 14:20", keys: ["ribbonPhrase", "recipientPhone"] },
-  { type: "edit", label: "주문 정보 수정 1건", at: "2026-12-02 09:00", keys: ["receiver"] },
-] };
-const e1 = P.editedOf(keyed, NOW);
-eq(e1 && e1.count, 2, "서로 다른 거래처 칸 수");
-eq(e1 && e1.keys, ["ribbonPhrase", "recipientPhone"], "꼬리표 칸");
-eq(e1 && e1.fields, ["리본 문구", "받는 분"], "줄 이름");
-eq(e1 && e1.lastAt, "2026-12-01 14:20", "가장 최근 — 보이지 않는 칸만 바뀐 줄은 세지 않는다");
-eq(e1 && e1.text, "접수 뒤 주문 정보가 2건 수정되었습니다(12월 1일 14:20). 위 내용이 지금 값입니다.", "안내 문장");
-eq(P.editedOf({ history: [{ type: "edit", label: "주문 정보 수정 2건", at: "2026-12-01 10:00", keys: ["memo", "image", "receiver"] }] }, NOW), null, "보이지 않는 칸만이면 null");
-eq(P.editedOf({ history: [] }, NOW), null, "수정 없음");
-const leg = P.editedOf({ history: [{ type: "edit", label: "주문 정보 수정 3건", at: "2025-12-30 11:00" }] }, NOW);
-eq(leg && leg.count, null, "옛 줄은 건수 없음");
-eq(leg && leg.text, "접수 뒤 주문 정보가 수정되었습니다(2025년 12월 30일 11:00). 위 내용이 지금 값입니다.", "옛 줄 문장 · 해가 다름");
-eq(leg && leg.keys, [], "옛 줄은 꼬리표 없음");
-const mix = P.editedOf({ history: [
-  { type: "edit", label: "주문 정보 수정 1건", at: "2026-12-01 09:00" },
-  { type: "edit", label: "주문 정보 수정 1건", at: "2026-12-01 10:00", keys: ["address"] },
-] }, NOW);
-ok(mix && mix.count === null && mix.keys[0] === "address", "섞이면 건수 없이 · 꼬리표는 keys 줄 것");
-eq(P.editedOf({ history: [{ type: "edit", label: "배송일시 변경 · …", at: "2026-12-01 09:00" }] }, NOW), null, "정산 내부 edit 줄은 세지 않음");
-/* 주문 담당자 · 건수 — 거래처가 보는 줄로 센다(editedOf 와 clientHistoryOf 가 같은 계산). */
-const CTS = [{ id: "ct1", name: "가상담당", role: "비서" }];
-const oneEdit = (keys, extra = {}) => ({ ...extra, history: [{ type: "edit", label: `주문 정보 수정 ${keys.length}건`, at: "2026-12-01 10:00", keys }] });
-const ga = oneEdit(["ordererName"], { requesterId: "ct1", ordererName: "가상 요청자" });
-eq(P.editedOf(ga, NOW, CTS), null, "(가) 담당자가 보이는 주문의 ordererName 만 수정 → 표시 없음");
-eq(P.clientHistoryOf(ga, CTS), [], "(가) 이력 줄 없음");
-const gaMix = oneEdit(["ordererName", "address"], { requesterId: "ct1", ordererName: "가상 요청자" });
-eq(P.editedOf(gaMix, NOW, CTS) && P.editedOf(gaMix, NOW, CTS).keys, ["address"], "(가) 섞이면 ordererName 은 꼬리표에서 빠짐");
-eq(P.clientHistoryOf(gaMix, CTS).map((x) => x.label), ["주문 정보 수정 1건"], "(가) 섞이면 이력 1건");
-const na = oneEdit(["ordererName"], { requesterId: "ct9", ordererName: "가상 요청자" });
-eq(P.editedOf(na, NOW, CTS) && P.editedOf(na, NOW, CTS).count, 1, "(나) 담당자를 못 찾아 ordererName 이 보이는 주문 → 1건");
-eq(P.editedOf(na, NOW, CTS) && P.editedOf(na, NOW, CTS).fields, ["주문 담당자"], "(나) 주문 담당자 꼬리표");
-eq(P.clientHistoryOf(na, CTS).map((x) => x.label), ["주문 정보 수정 1건"], "(나) 이력 1건");
-eq(P.editedOf(oneEdit(["ordererName"], { requesterName: "직접 입력한 요청자", ordererName: "x" }), NOW, CTS), null,
-  "requesterName 이 보이는 주문의 ordererName 수정도 세지 않음");
-eq(P.editedOf(oneEdit(["ordererName"], { ordererName: "x" }), NOW) && P.editedOf(oneEdit(["ordererName"], { ordererName: "x" }), NOW).count, 1,
-  "담당자 목록을 넘기지 않으면 requesterLabelOf 기본값처럼(ordererName 이 보임)");
-const da = oneEdit(["recipientName", "recipientPhone"]);
-eq(P.editedOf(da, NOW) && P.editedOf(da, NOW).count, 1, "(다) 받는 분 이름 + 번호 → 1건");
-eq(P.editedOf(da, NOW) && P.editedOf(da, NOW).fields, ["받는 분"], "(다) 꼬리표 한 줄");
-ok(/1건 수정되었습니다/.test(P.editedOf(da, NOW).text), "(다) 안내 문장 1건");
-eq(P.clientHistoryOf(da).map((x) => x.label), ["주문 정보 수정 1건"], "(다) 이력 1건");
-const ra = oneEdit(["recipientName", "address"]);
-eq(P.editedOf(ra, NOW) && P.editedOf(ra, NOW).count, 2, "(라) 받는 분 이름 + 배송지 → 2건");
-eq(P.clientHistoryOf(ra).map((x) => x.label), ["주문 정보 수정 2건"], "(라) 이력 2건");
-const ma = { requesterId: "ct1", history: [{ type: "edit", label: "주문 정보 수정 2건", at: "2026-12-01 10:00" }] };
-eq(P.editedOf(ma, NOW, CTS) && P.editedOf(ma, NOW, CTS).count, null, "(마) keys 없는 옛 줄 — 건수 없음 그대로");
-eq(P.clientHistoryOf(ma, CTS).map((x) => x.label), ["주문 정보 수정"], "(마) 옛 줄 이력 글 그대로");
 
 /* ⑪ 배송완료 시각 */
 console.log("⑪ 배송완료 시각");

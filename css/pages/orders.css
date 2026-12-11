@@ -162,19 +162,6 @@
   margin: 0; min-width: 0; font-size: var(--fs-14); font-weight: var(--fw-semibold); color: var(--c-text);
   line-height: 1.5; overflow-wrap: anywhere;
 }
-/* '접수 뒤 수정됨' 꼬리표 — 값 글 뒤에 붙는다(줄이 꺾이면 다음 줄로 통째로). */
-.modal-panel--ordview .ov-edited {
-  display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 6px; vertical-align: 1px;
-  font-size: var(--fs-12); font-weight: var(--fw-bold); line-height: 1.4; white-space: nowrap;
-  background: var(--c-blue-soft-2); color: var(--c-indigo-hover);
-}
-/* 안내 상자(접수 뒤 수정) */
-.modal-panel--ordview .ov-note {
-  display: flex; align-items: flex-start; gap: 8px; margin: 0;
-  padding: 10px 12px; border-radius: 8px; background: var(--c-blue-soft-2);
-  font-size: var(--fs-13); line-height: 1.5; color: var(--c-text); word-break: keep-all;
-}
-.modal-panel--ordview .ov-note svg { flex: 0 0 auto; margin-top: 2px; color: var(--c-indigo-hover); }
 /* 배송완료 — 왼쪽 180px 사진 칸(3:4) + 오른쪽 정보 줄. */
 .modal-panel--ordview .ov-split { display: flex; align-items: flex-start; gap: 16px; }
 .modal-panel--ordview .ov-split__main { flex: 1 1 auto; min-width: 0; }
@@ -200,21 +187,9 @@
 .modal-panel--ordview .ov-dl--plain dd { font-weight: var(--fw-bold); }
 .modal-panel--ordview .ov-cancel__sub { display: block; margin-top: 2px; font-size: var(--fs-12); font-weight: var(--fw-semibold); color: var(--c-text-2); word-break: keep-all; }
 .modal-panel--ordview .ov-cancel__note { margin: 0; font-size: var(--fs-12); line-height: 1.5; color: var(--c-text-2); word-break: keep-all; }
-/* 처리 이력 — 거래처용 줄만(data/portal-orders clientHistoryOf). 상자 안 두 번째 스크롤러는 두지 않는다(창 본문이 굴린다). */
-.modal-panel--ordview .ov-hist {
-  display: flex; flex-direction: column; gap: 8px;
-  padding: 12px 14px; border-radius: 10px; border: 1px solid var(--c-border);
-}
-.modal-panel--ordview .ov-hist__t { margin: 0; font-size: var(--fs-13); font-weight: var(--fw-bold); color: var(--c-text-strong); }
-.modal-panel--ordview .ov-hist__list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.modal-panel--ordview .ov-hist__row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: var(--fs-13); line-height: 1.5; }
-.modal-panel--ordview .ov-hist__lbl { min-width: 0; font-weight: var(--fw-semibold); color: var(--c-text); overflow-wrap: anywhere; }
-.modal-panel--ordview .ov-hist__at { flex: 0 0 auto; color: var(--c-text-4); white-space: nowrap; }
-/* 강제 색(고대비)은 면을 지운다 — 지금 단계 · 꼬리표 · 띠를 테두리로 가른다. */
+/* 강제 색(고대비)은 면을 지운다 — 지금 단계 · 띠를 테두리로 가른다. */
 @media (forced-colors: active) {
   .modal-panel--ordview .ov-step,
   .modal-panel--ordview .ov-canceled { border: 1px solid CanvasText; }
   .modal-panel--ordview .ov-step.is-now { border-width: 3px; }
-  .modal-panel--ordview .ov-edited,
-  .modal-panel--ordview .ov-note { border: 1px solid CanvasText; }
 }

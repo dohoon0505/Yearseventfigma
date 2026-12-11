@@ -28,7 +28,7 @@ import { parseAt, fmtKoShortTimeY } from "../data/settlement-rules.js";
 import {
   PORTAL_STATUSES, PORTAL_PERIODS, DEFAULT_PERIOD, filterPortalOrders, statusCountsOf, isDefaultFilter,
   requesterLabelOf, whenTextOf, cancelAmountOf, amountTextOf,
-  clientHistoryOf, histTimeText, editedOf, deliveredAtOf, cancelMonthsOf, cancelBillingOf,
+  deliveredAtOf, cancelMonthsOf, cancelBillingOf,
 } from "../data/portal-orders.js";
 
 /* 배송 현장사진은 2:3 세로형으로 촬영·수신된다. (데모: 카테고리별 샘플) */
@@ -184,33 +184,30 @@ export function mount(root, { nav }) {
 
   /* ── 상세 창(시안 L-2 · 읽기 전용) ─────────────────────────
      공용 openDialog 680(머리 · 발 고정 · 본문만 굴림). 차례: 진행 줄(취소면 '취소된 주문입니다' 띠) → (취소) 취소 상자 →
-     정보 줄 아홉(배송완료면 왼쪽 180px 사진 칸) → (접수 뒤 수정) 안내 상자 → 처리 이력(거래처용 줄만) / 발: 고객센터 안내 + '닫기'.
-     판정(주문 담당자 · 수정 표시 · 이력 · 청구 글)은 data/portal-orders.js — 화면은 그것을 그린다.
+     정보 줄 아홉(배송완료면 왼쪽 180px 사진 칸) / 발: 고객센터 안내 + '닫기'.
+     **늘 최신 값만 보인다**(2026-12-11 운영자 답 W3 ① '최신 값만 보인다(표시 없음)' — 시안 L-2 가 그렸던 '접수 뒤 수정됨' 꼬리표 ·
+     안내 상자 · 거래처용 처리 이력은 걷었다. 되살리지 말 것 · 알림 받는 사람 명단도 없다 — W4 ①).
+     판정(주문 담당자 · 청구 글 · 배송완료 시각)은 data/portal-orders.js — 화면은 그것을 그린다.
      `fromRow` — 줄을 눌러 연 창이면 닫은 뒤 초점을 그 줄의 주문번호 버튼으로(브리프 6절 · 마우스로 누른 줄엔 초점이 없어 body 로 빠졌다). */
   function openDetail(rec, { fromRow = false } = {}) {
     closeModal();
     const now = new Date();
     const isCancel = rec.status === "취소";
     const isDone = rec.status === "배송완료";
-    /* 접수 뒤 수정 — 거래처가 보는 칸이 하나라도 바뀌었을 때만(처리 메모 · 사진 · 인수자만 바뀐 저장은 표시하지 않는다). */
-    /* 담당자 목록을 함께 넘긴다 — 주문 담당자 줄이 실제로 ordererName 을 보여 줄 때만 그 칸의 수정을 센다(이력 줄 건수도 같은 계산). */
     const cts = myContacts();
-    const ed = editedOf(rec, now, cts);
-    const edKeys = new Set(ed ? ed.keys : []);
-    const tag = (...keys) => (keys.some((k) => edKeys.has(k)) ? html`<span class="ov-edited">접수 뒤 수정됨</span>` : "");
     const dash = (v) => (String(v || "").trim() ? v : "-");
     const toWho = [rec.recipientName, rec.recipientPhone].map((v) => String(v || "").trim()).filter(Boolean).join(" · ");
-    const row = (k, v, t = "") => html`<div class="ov-dl__row"><dt>${k}</dt><dd><span class="ov-dl__v">${v}</span>${t}</dd></div>`;
+    const row = (k, v) => html`<div class="ov-dl__row"><dt>${k}</dt><dd><span class="ov-dl__v">${v}</span></dd></div>`;
     const info = html`<dl class="ov-dl">
-      ${row("상품", dash(rec.product), tag("product"))}
-      ${row("주문금액", amountTextOf(rec), tag("amount"))}
-      ${row("배송지", dash(rec.address), tag("address"))}
-      ${row("받는 분", toWho || "-", tag("recipientName", "recipientPhone"))}
-      ${row("배송요청일시", whenTextOf(rec, now) || "-", tag("deliverAt"))}
-      ${row("리본 문구", dash(rec.ribbonPhrase), tag("ribbonPhrase"))}
-      ${row("보내는 분", dash(rec.ribbonSender), tag("ribbonSender"))}
-      ${row("주문 담당자", requesterLabelOf(rec, cts), tag("ordererName"))}
-      ${String(rec.request || "").trim() ? row("요청사항", rec.request, tag("request")) : ""}
+      ${row("상품", dash(rec.product))}
+      ${row("주문금액", amountTextOf(rec))}
+      ${row("배송지", dash(rec.address))}
+      ${row("받는 분", toWho || "-")}
+      ${row("배송요청일시", whenTextOf(rec, now) || "-")}
+      ${row("리본 문구", dash(rec.ribbonPhrase))}
+      ${row("보내는 분", dash(rec.ribbonSender))}
+      ${row("주문 담당자", requesterLabelOf(rec, cts))}
+      ${String(rec.request || "").trim() ? row("요청사항", rec.request) : ""}
     </dl>`;
 
     /* 진행 줄 — 누를 수 없다(버튼 아님). 지금 단계는 글자 색 · 면에 더해 aria-current 로 말한다. */
@@ -262,24 +259,13 @@ export function mount(root, { nav }) {
       </div>`;
     }
 
-    const note = ed ? html`<p class="ov-note">${icon("info", { size: 16 })}<span>${ed.text}</span></p>` : "";
-    const hist = clientHistoryOf(rec, cts);
-    const histBox = hist.length
-      ? html`<section class="ov-hist" aria-labelledby="ov-hist-t">
-          <h5 class="ov-hist__t" id="ov-hist-t">처리 이력</h5>
-          <ul class="ov-hist__list">
-            ${hist.map((h) => html`<li class="ov-hist__row"><span class="ov-hist__lbl">${h.label}</span><span class="ov-hist__at">${histTimeText(h.at)}</span></li>`)}
-          </ul>
-        </section>`
-      : "";
-
     const id = String(rec.id);
     activeModal = openDialog({
       width: 680,
       title: `주문 상세정보 · ${rec.orderNo || "-"}`,
       panelClass: "modal-panel--ordview",
       bodyClass: "ov-body",
-      body: html`${steps}${cancelBox}${main}${note}${histBox}`,
+      body: html`${steps}${cancelBox}${main}`,
       hint: `수정할 내용이 있으면 고객센터(${CS_PHONE})로 알려 주세요.`,
       actions: html`<button type="button" class="hm-btn hm-btn--secondary" data-action="close">닫기</button>`,
       onClose: () => {

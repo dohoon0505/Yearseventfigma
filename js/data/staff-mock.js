@@ -10,9 +10,11 @@
      배송완료 폐기), notify 가 곧 '실패 알림 받기' 다(2026-12-01 운영자 답 N19 ③). 받는 사람은 notify 가 켜지고
      번호가 있는 계정 전원이다 — 권한(role)과 접속 아이디(accountId)는 따지지 않는다(명세 4.5 · 9.4 ·
      2026-11-30 의 '최고관리자 + 접속 아이디' 조건은 걷었다). 시드 notify 값은 그대로 둔다 — 켜진 현장 담당 넷도 받는다.
-     예시운영(s3)는 번호가 비어 있어 켜도 받지 못한다(화면이 그 사실을 말한다 — admin-staff.js `opsReceiver`).
+     운영 계정(s3)은 번호가 비어 있어 켜도 받지 못한다(화면이 그 사실을 말한다 — admin-staff.js `opsReceiver`).
 
    accountId / role = 구 시스템 '사용자 리스트(101)'에서 이관.
+     ─ 운영 계정(s3)의 이름 · 아이디는 가상 값이다(2026-12-11 운영자 답 W1 — 옮겨 온 값이 실제 상호였다 ·
+       공개 저장소 · 공개 사이트라 실제 회사 · 사람 · 연락처 · 계정을 두지 않는다. 실제 값으로 되돌리지 말 것).
      ─ 최근 로그인은 화면에 두지 않는다 — 목데이터에서는 갱신되지 않아 늘 같은
        값을 보여주게 되고, 실서비스에서는 감사 로그가 더 정확한 출처다(명세서 8.4).
      ─ accountId 가 빈 값이면 로그인하지 않는 현장 담당이다 — 콘솔에 들어오지 않고 주문 담당자로 지정되며,
@@ -29,7 +31,7 @@ export const STAFF = [
   /* 구 시스템 이관 — 최근 1년 내 로그인 계정만(나머지 4계정은 폐기). 연락처는 자리표시(2026-10-03 · 알림 체계 M61). */
   { id: "s1", name: "최고관리자", dept: "시스템",     phone: "010-0000-0201", notify: true,  accountId: "admin",     role: "최고관리자", system: true },
   { id: "s2", name: "개발",       dept: "시스템",     phone: "010-0000-0202", notify: false, accountId: "dev",       role: "최고관리자", system: true },
-  { id: "s3", name: "예시운영", dept: "운영",       phone: "",              notify: false, accountId: "ops", role: "담당자", system: true },
+  { id: "s3", name: "예시운영",   dept: "운영",       phone: "",              notify: false, accountId: "ops",       role: "담당자", system: true },
   /* 주문 처리 담당자 — 로그인 계정 없이 주문 담당자로 지정된다(notify 가 켜져 있으면 T15 를 받는다 · 구 시스템에 대응 없음). */
   { id: "s4", name: "김총무", dept: "총무팀",     phone: "010-0000-0203", notify: true,  accountId: "", role: "담당자" },
   { id: "s5", name: "박사원", dept: "영업1팀",    phone: "010-0000-0204", notify: true,  accountId: "", role: "담당자" },

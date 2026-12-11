@@ -12,9 +12,8 @@
    · 주문번호로 찾으면 기간과 관계없이 찾는다 `isOrderNoQuery` — 카카오톡에 온 다음 달 배송 주문을 놓치지 않게(시안 L02-pin 을
      만들지 않는 대신 · 브리프 6절)
    · 취소 줄 금액 글 `cancelAmountOf`
-   · (상세 창이 쓸 것) 거래처용 처리 이력 `clientHistoryOf` · 접수 뒤 수정 판정 `editedOf` · 청구 글 `cancelBillingOf` ·
-     배송완료 시각 `deliveredAtOf`
-   ⚠️ 처리 이력의 **저장값은 바꾸지 않는다** — 거래처에게 보일 줄과 글은 화면에서만 고른다(옛 저장본 · 시드도 같은 함수로).
+   · (상세 창이 쓸 것) 청구 글 `cancelBillingOf` · 배송완료 시각 `deliveredAtOf`
+   · 상세 창은 **늘 최신 값만** 보인다(2026-12-11 운영자 답 W3 ① · W4 ① — 수정 표시 · 처리 이력 · 알림 받는 사람 명단 없음).
    ============================================================ */
 import { fmtKoShortTimeY, fmtKoShortY, parseAt } from "./settlement-rules.js";
 import { canceledAtOf, normAt } from "./billing-entries.js";
@@ -136,107 +135,12 @@ export function cancelAmountOf(o) {
 /** 상세 창 '주문금액' 줄 — 취소 주문은 꼬리 '(청구되지 않음)'. */
 export const amountTextOf = (o) => `${won(o && o.amount)}${o && o.status === "취소" ? "(청구되지 않음)" : ""}`;
 
-/* ── 처리 이력 (상세 창) ─────────────────────────────────── */
-/** 거래처가 보는 칸 — 관리자 저장이 이력 줄에 남기는 바뀐 칸 목록 `keys` 가운데 이것만 센다(처리 메모 · 사진 · 인수자는 빠진다).
- *  값 = 상세 창 줄 이름(받는 분 이름 · 번호는 한 줄). */
-export const CLIENT_FIELDS = {
-  product: "상품",
-  amount: "주문금액",
-  address: "배송지",
-  recipientName: "받는 분",
-  recipientPhone: "받는 분",
-  deliverAt: "배송요청일시",
-  ribbonPhrase: "리본 문구",
-  ribbonSender: "보내는 분",
-  ordererName: "주문 담당자",
-  request: "요청사항",
-};
-const isEditLine = (h) => !!h && h.type === "edit" && /^주문 정보 수정/.test(String(h.label || ""));
-/** 주문 담당자 줄이 지금 `ordererName` 을 보여 주는가 — `requesterLabelOf` 가 담당자 · `requesterName` 을 찾지 못해 내려갈 때만
- *  (포털 접수 주문은 requesterId 의 담당자 이름이 보여, 관리자가 '주문 요청자' 칸만 고쳐도 보이는 값이 그대로였다 — 그 수정은 세지 않는다). */
-function showsOrdererName(o, contacts) {
-  const id = o && o.requesterId;
-  const c = id ? (contacts || []).find((x) => x && x.id === id) : null;
-  if (c && String(c.name || "").trim()) return false;
-  return !(o && o.requesterName);
-}
-/** 줄의 거래처가 보는 칸 키(없는 옛 줄은 null). 주문 담당자(`ordererName`)는 그 줄이 실제로 그 값을 보여 줄 때만. */
-const visibleKeysOf = (h, o, contacts) => (Array.isArray(h.keys)
-  ? h.keys.filter((k) => k in CLIENT_FIELDS && (k !== "ordererName" || showsOrdererName(o, contacts)))
-  : null);
-/** 건수 = 꼬리표가 붙는 줄 수(받는 분 이름 · 번호는 한 줄 — 예전엔 키 수라 '2건' 인데 꼬리표는 한 줄이었다). */
-const fieldCountOf = (keys) => new Set(keys.map((k) => CLIENT_FIELDS[k])).size;
+/* ── 배송완료 시각 (상세 창) ─────────────────────────────── */
+/* 처리 이력 자체는 거래처에게 보이지 않는다(2026-12-11 운영자 답 W3 ① '최신 값만 보인다(표시 없음)' — 시안 L-2 로 넣었던
+   거래처용 이력 `clientHistoryOf` · 접수 뒤 수정 판정 `editedOf` 와 그 재료는 걷었다. 되살리지 말 것). 이력에서 읽는 것은
+   배송완료 시각 하나다. */
 const DELIVERED_LABELS = ["배송완료로 변경", "배송완료 · 알림톡 발송"];
 const isDeliveredLine = (h) => !!h && (h.type === "delivered" || h.type === "status") && DELIVERED_LABELS.includes(String(h.label || ""));
-
-/**
- * 거래처에게 보일 처리 이력 — 다섯 가지 줄만(브리프 6절 · 시안 L02-d-*):
- *   '주문 접수'(꼬리 ' · 포털' · ' · {회사명}' 을 뗀다) · '주문접수로 변경' · '주문 정보 수정 N건'(N = 거래처가 보는 칸 수 · `keys` 가 없는
- *   옛 줄은 '주문 정보 수정' · 0이면 줄째 뺀다) · '배송완료로 변경'(옛 글 '배송완료 · 알림톡 발송' 도) · '주문취소 · {사유}'(수수료 꼬리를 뗀다).
- * 직원 이름이 든 줄(담당자 지정) · 알림 줄 · 지역 규칙 줄 · 정산 내부 줄(금액 변경 기록 · 배송일시 옮김 · 정산에 넣지 않음)은 뺀다.
- * N 은 그 줄에서 꼬리표가 붙는 줄 수다(`editedOf` 와 같은 계산 — 주문 담당자는 그 줄이 `ordererName` 을 보여 줄 때만 센다).
- * @param {{ id: string, name: string, role?: string }[]} contacts 그 거래처의 지금 담당자(`requesterLabelOf` 와 같은 재료)
- * @returns {{ kind: 'created'|'status'|'edit'|'delivered'|'cancel', label: string, at: string }[]} 시간순(저장 차례 그대로)
- */
-export function clientHistoryOf(o, contacts = []) {
-  const out = [];
-  ((o && o.history) || []).forEach((h) => {
-    if (!h) return;
-    const label = String(h.label || "");
-    const at = normAt(h.at);
-    if (h.type === "created") out.push({ kind: "created", label: "주문 접수", at });
-    else if (isDeliveredLine(h)) out.push({ kind: "delivered", label: "배송완료로 변경", at });
-    else if (h.type === "status" && label === "주문접수로 변경") out.push({ kind: "status", label, at });
-    else if (isEditLine(h)) {
-      const keys = visibleKeysOf(h, o, contacts);
-      if (keys === null) out.push({ kind: "edit", label: "주문 정보 수정", at });
-      else if (keys.length) out.push({ kind: "edit", label: `주문 정보 수정 ${fieldCountOf(keys)}건`, at });
-    } else if (h.type === "cancel") {
-      const rest = label.replace(/^주문취소/, "").replace(/ · 수수료 [\d,]+원$/, "").replace(/^ · /, "").trim();
-      out.push({ kind: "cancel", label: rest ? `주문취소 · ${rest}` : "주문취소", at });
-    }
-  });
-  return out;
-}
-/** 이력 상자의 시각 꼴 'MM.DD HH:mm'(관리자 처리 이력과 같은 꼴 · 모양이 틀리면 ""). */
-export function histTimeText(at) {
-  const m = /^\d{4}-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(normAt(at));
-  return m ? `${m[1]}.${m[2]} ${m[3]}:${m[4]}` : "";
-}
-
-/**
- * 접수 뒤 수정 판정 — 관리자 저장이 남긴 '주문 정보 수정' 줄에서.
- * @param {{ id: string, name: string, role?: string }[]} contacts 그 거래처의 지금 담당자(`requesterLabelOf` 와 같은 재료 — 주문 담당자 줄이
- *   `ordererName` 을 보여 줄 때만 그 칸의 수정을 센다 · `clientHistoryOf` 와 같은 계산)
- * @returns {null | { count: number|null, keys: string[], fields: string[], lastAt: string, text: string }}
- *   count = 꼬리표가 붙는 줄 수(= fields 길이 · 받는 분 이름 · 번호는 한 줄) · `keys` 가 없는 옛 줄이 하나라도 있으면 null(건수를 말하지 않는다).
- *   keys = 꼬리표를 달 칸 키(옛 줄만 있으면 빈 배열) · fields = 그 칸의 줄 이름(겹치면 한 번).
- *   lastAt = 가장 최근 수정 시각 'YYYY-MM-DD HH:mm' · text = 안내 상자 문장.
- *   거래처가 보는 칸이 하나도 바뀌지 않았으면(처리 메모 · 사진 · 인수자만 바뀐 저장) null.
- */
-export function editedOf(o, now = new Date(), contacts = []) {
-  const keys = new Set();
-  let legacy = false, lastAt = "";
-  ((o && o.history) || []).forEach((h) => {
-    if (!isEditLine(h)) return;
-    const vk = visibleKeysOf(h, o, contacts);
-    if (vk === null) legacy = true;
-    else if (!vk.length) return;
-    else vk.forEach((k) => keys.add(k));
-    const at = normAt(h.at);
-    if (at > lastAt) lastAt = at;
-  });
-  if (!legacy && !keys.size) return null;
-  const d = parseAt(lastAt);
-  const when = d ? `(${fmtKoShortTimeY(d, now)})` : "";
-  const list = [...keys];
-  const fields = [...new Set(list.map((k) => CLIENT_FIELDS[k]))];
-  const count = legacy ? null : fields.length;
-  const text = count == null
-    ? `접수 뒤 주문 정보가 수정되었습니다${when}. 위 내용이 지금 값입니다.`
-    : `접수 뒤 주문 정보가 ${count}건 수정되었습니다${when}. 위 내용이 지금 값입니다.`;
-  return { count, keys: list, fields, lastAt, text };
-}
 
 /** 배송완료 시각 — 처리 이력의 **첫** 배송완료 줄 'YYYY-MM-DD HH:mm'(없으면 ""). 레코드에 배송완료 시각 칸이 없다(명세 5.3 delivered_at 이 서버 정본). */
 export function deliveredAtOf(o) {

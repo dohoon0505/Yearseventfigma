@@ -351,7 +351,7 @@ export function mount(root, { nav }) {
         t.setAttribute("aria-label", `${s.name} 알림 수신 ${s.notify ? "켜짐" : "꺼짐"}`);
         syncTabs();
       }
-      /* 켜도 받는 알림톡이 없는 계정(연락처가 빈 계정 — 시드의 예시운영)이면 그 사실을 함께 말한다(창의 토글 아래 글과 같은 판정) */
+      /* 켜도 받는 알림톡이 없는 계정(연락처가 빈 계정 — 시드의 운영 계정)이면 그 사실을 함께 말한다(창의 토글 아래 글과 같은 판정) */
       toast(s.notify && !opsReceiver(s)
         ? `${s.name} 알림 수신을 켰습니다. ${NO_OPS_WHY}`
         : `${s.name} 알림 수신을 ${s.notify ? "켰습니다" : "껐습니다"}`);
