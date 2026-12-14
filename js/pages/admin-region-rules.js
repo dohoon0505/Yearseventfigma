@@ -35,12 +35,12 @@ const SAVE_FAIL = "저장하지 못했습니다. 브라우저 저장 공간이 �
 const CHANGED = "그사이 목록이 변경되었습니다.";
 const ROW_ACTIONS = ["toggle", "edit", "new", "open-rule"];
 const TOAST = {
-  saved: "규칙을 저장했습니다. 새로 들어오는 주문부터 적용됩니다.", // 시안 X03-saved
+  saved: "규칙을 저장했습니다. 신규 접수 주문부터 적용됩니다.", // 시안 X03-saved
   /* 새 규칙이 찾는 조건에 맞지 않아 조건을 지웠을 때(showNewRule — B2B · B2C 주문 등록 '보이도록 목록 필터를 초기화했습니다' 선례) */
-  savedShown: "규칙을 저장했습니다. 새로 들어오는 주문부터 적용됩니다. 새 규칙이 보이도록 찾는 조건을 지웠습니다.",
+  savedShown: "규칙을 저장했습니다. 신규 접수 주문부터 적용됩니다. 신규 규칙이 표시되도록 검색 조건을 초기화했습니다.",
   removed: "규칙을 삭제했습니다.",
-  off: "규칙을 사용 안 함으로 변경했습니다.",
-  on: "규칙을 다시 사용합니다. 새로 들어오는 주문부터 적용됩니다.",
+  off: "규칙을 미사용으로 변경했습니다.",
+  on: "규칙을 다시 사용합니다. 신규 접수 주문부터 적용됩니다.",
 };
 const TYPE_TABS = [
   { v: "", label: "전체", key: "all" },
@@ -51,14 +51,14 @@ const TYPE_TABS = [
 const USE_SEG = [
   { v: "all", label: "전체" },
   { v: "on", label: "사용" },
-  { v: "off", label: "사용 안 함" },
+  { v: "off", label: "미사용" },
 ];
 /** 규칙이 적용되는 곳(시안 글 그대로 — 운영자 답 R3 · R4 가 정한 동작이다. 관리자 B2B · B2C 주문 창도 시안 O-11 이식(2026-12-03)으로 이렇게 동작한다 — 판정은 data/region-alert.js). */
 const PLACES = [
-  { name: "거래처 포털 주문", desc: "안내하고 막습니다" },
-  { name: "관리자 B2B 주문 등록 · 상세", desc: "금액에 더하고 알립니다. 막지 않습니다" },
-  { name: "관리자 B2C 주문 등록 · 상세", desc: "금액에 더하고 알립니다. 막지 않습니다" },
-  { name: "전용 주문 사이트 주문", desc: "거래처 계정 주문과 같은 규칙입니다" },
+  { name: "거래처 포털 주문", desc: "안내 후 주문을 제한합니다" },
+  { name: "관리자 B2B 주문 등록 · 상세", desc: "금액에 합산하고 안내합니다. 주문을 제한하지 않습니다" },
+  { name: "관리자 B2C 주문 등록 · 상세", desc: "금액에 합산하고 안내합니다. 주문을 제한하지 않습니다" },
+  { name: "전용 주문 사이트 주문", desc: "거래처 계정 주문과 동일한 규칙이 적용됩니다" },
 ];
 
 export function mount(root) {
@@ -75,7 +75,7 @@ export function mount(root) {
 
   /* ── 조각 ─────────────────────────────────────────────── */
   const countText = (n) => `주문할 때 적용되는 배송 불가 · 상품 제한 규칙 · 추가 배송비 ${n}건`;
-  const useText = (on_) => (on_ ? "사용" : "사용 안 함");
+  const useText = (on_) => (on_ ? "사용" : "미사용");
   const won = (n) => `${feeText(n)}원`;
   /** 시·도 고르기의 선택지 — 규칙이 있는 시·도만(17개 순서) · 지금 고른 값은 규칙이 없어져도 남긴다. */
   const sidoOptions = () => {
@@ -100,8 +100,8 @@ export function mount(root) {
         <span data-slot="sido">${sidoSelect()}</span>
         <label class="bf-srch rgr-srch">
           ${icon("search", { size: 13, cls: "bf-srch__ic" })}
-          <span class="sr-only">글자로 찾기</span>
-          <input type="search" data-filter="q" value="${state.q}" placeholder="시군구 · 장소 글자로 찾기" autocomplete="off" />
+          <span class="sr-only">글자로 검색</span>
+          <input type="search" data-filter="q" value="${state.q}" placeholder="시군구 · 장소 글자로 검색" autocomplete="off" />
         </label>
         <div class="bf-seg rgr-useseg" role="group" aria-label="사용 여부">
           ${USE_SEG.map((s) => html`<button type="button" class="bf-seg__btn ${state.use === s.v ? "is-sel" : ""}" data-action="use" data-v="${s.v}"
@@ -115,13 +115,13 @@ export function mount(root) {
   const dash = html`<span class="rgr-dim"><span aria-hidden="true">—</span><span class="sr-only">없음</span></span>`;
   const chip = (t) => html`<span class="rgr-chip">${t}</span>`;
   function subsBody(r) {
-    if (r.enabled === false) return html`<span class="rgr-sub rgr-sub--off">사용 안 함이라 지금은 적용되지 않음</span>`;
+    if (r.enabled === false) return html`<span class="rgr-sub rgr-sub--off">미사용 상태라 현재 적용되지 않음</span>`;
     const before = placeRulesBefore(r);
     if (!before.length) return "";
     const places = [];
     before.forEach((p) => (p.placeKw || []).forEach((k) => { if (!places.includes(k)) places.push(k); }));
     /* 시안 '밀양농협은 2번 규칙이 먼저 적용' — 사람이 입력한 장소 이름 바로 뒤에 조사를 붙이지 않으려고 '주소' 에 붙였다(design-X03-screen 5절) */
-    return html`<span class="rgr-sub rgr-sub--rel">${firstMore(places)} 주소는 2번 규칙이 먼저 적용</span>`;
+    return html`<span class="rgr-sub rgr-sub--rel">${firstMore(places)} 주소는 2번 규칙이 우선 적용</span>`;
   }
   function lastBody(r) {
     const t = ruleLastEdit(r).text;
@@ -139,10 +139,10 @@ export function mount(root) {
     if (r.stage === 3) return html`<span class="rgr-dim">지역 전체</span>`;
     if (r.stage !== 2) return dash;
     const p = r.placeKw || [];
-    return html`<span class="rgr-chips" title="${p.join(" · ")}">${chip(p[0])}${p.length > 1 ? html`<span class="rgr-more">외 ${p.length - 1}곳</span>` : ""}</span>`;
+    return html`<span class="rgr-chips" title="${p.join(" · ")}">${chip(p[0])}${p.length > 1 ? html`<span class="rgr-more">외 ${p.length - 1}개</span>` : ""}</span>`;
   }
   function goodsCell(r) {
-    if (r.type === "blocked") return html`<span class="rgr-block">주문 막음</span>`;
+    if (r.type === "blocked") return html`<span class="rgr-block">주문 제한</span>`;
     if (r.type === "surcharge") return html`<span class="rgr-fee">+${won(r.fee)}</span>`;
     return html`<span class="rgr-chips">${(r.allow || []).map(chip)}</span>`;
   }
@@ -155,7 +155,7 @@ export function mount(root) {
     { label: "시·도 · 시군구", width: "var(--rgr-w-where, 104px)", render: whereCell },
     { label: "장소", width: "var(--rgr-w-place, 124px)", render: placeCell },
     { label: "허용상품 · 금액", width: "var(--rgr-w-goods, 156px)", render: goodsCell },
-    { label: "거래처에게 보이는 안내 문구", width: "minmax(var(--rgr-min-notice, 160px), 1fr)", render: noticeCell },
+    { label: "거래처에 표시되는 안내 문구", width: "minmax(var(--rgr-min-notice, 160px), 1fr)", render: noticeCell },
     { label: "마지막 수정", width: "var(--rgr-w-last, 112px)", render: (r) => html`<span class="rgr-last" data-last>${lastBody(r)}</span>` },
     { label: "관리", width: "var(--rgr-w-act, 52px)", render: editBtn },
   ];
@@ -168,7 +168,7 @@ export function mount(root) {
       <h2 class="rgr-grp__t" id="rgr-grp-${g.stage}">${g.name}</h2>
       <span class="rgr-grp__n">${g.count}건</span>
       <span class="rgr-grp__d">${g.desc}</span>
-      ${ex && ex.count ? html`<span class="rgr-excl" title="${ex.clients.map((c) => c.name).join(" · ")}">${icon("info", { size: 14 })}금액을 더하지 않는 거래처 ${ex.count}곳</span>` : ""}
+      ${ex && ex.count ? html`<span class="rgr-excl" title="${ex.clients.map((c) => c.name).join(" · ")}">${icon("info", { size: 14 })}금액 미합산 거래처 ${ex.count}개사</span>` : ""}
     </div>`;
   }
 
@@ -185,9 +185,9 @@ export function mount(root) {
     const list = regionRuleList(filterOf());
     if (!list.length) {
       return html`<div class="rgr-empty">
-        <p class="rgr-empty__t">찾는 규칙이 없습니다.</p>
-        <p class="rgr-empty__d">글자나 조건을 변경해 보세요. 규칙이 없는 주소는 제한 없이 주문할 수 있습니다.</p>
-        <button type="button" class="btn btn-ghost" data-action="clear">찾는 조건 지우기</button>
+        <p class="rgr-empty__t">검색 결과가 없습니다.</p>
+        <p class="rgr-empty__d">검색어나 조건을 변경해 주세요. 규칙이 없는 주소는 제한 없이 주문할 수 있습니다.</p>
+        <button type="button" class="btn btn-ghost" data-action="clear">검색 조건 초기화</button>
       </div>`;
     }
     const groups = regionRuleStages(list).filter((g) => g.count);
@@ -207,7 +207,7 @@ export function mount(root) {
   /* 오른쪽(좁으면 위) 카드 둘 ───────────────────────────── */
   const sideBody = () => html`
     <section class="rgr-card rgr-pv" aria-labelledby="rgr-pv-t">
-      <h2 class="rgr-card__t" id="rgr-pv-t">주소로 미리 확인</h2>
+      <h2 class="rgr-card__t" id="rgr-pv-t">주소로 사전 확인</h2>
       <form class="rgr-pv__f" data-pvform novalidate>
         <label class="sr-only" for="rgr-pv-in">확인할 주소</label>
         <input class="input rgr-pv__in" id="rgr-pv-in" type="text" placeholder="주소 한 줄을 입력해 주세요" autocomplete="off" />
@@ -217,8 +217,8 @@ export function mount(root) {
       <div class="rgr-pv__out" role="status" data-slot="pv"></div>
     </section>
     <section class="rgr-card rgr-wh" aria-labelledby="rgr-wh-t">
-      <h2 class="rgr-card__t" id="rgr-wh-t">규칙이 적용되는 곳 ${PLACES.length}곳</h2>
-      <p class="rgr-card__d rgr-wh__lead">규칙은 한 벌입니다. 수정하면 네 곳에 모두 반영됩니다.</p>
+      <h2 class="rgr-card__t" id="rgr-wh-t">규칙 적용 범위 ${PLACES.length}개</h2>
+      <p class="rgr-card__d rgr-wh__lead">규칙은 하나로 관리됩니다. 수정하면 아래 4개 범위에 모두 반영됩니다.</p>
       <ul class="rgr-wh__list">
         ${PLACES.map((p) => html`<li><b class="rgr-wh__n">${p.name}</b><span class="rgr-wh__d">${p.desc}</span></li>`)}
       </ul>
@@ -237,7 +237,7 @@ export function mount(root) {
             action: html`<button type="button" class="btn btn-secondary rgr-add" data-action="new">${icon("plus", { size: 16 })} 규칙 추가</button>`,
           })}
           <div class="rgr-layout">
-            <aside class="rgr-side" aria-label="미리 확인과 적용되는 곳">${sideBody()}</aside>
+            <aside class="rgr-side" aria-label="사전 확인과 적용 범위">${sideBody()}</aside>
             <div class="rgr-main">
               <div data-slot="filter">${filterCard()}</div>
               <div data-slot="list">${listBody()}</div>
@@ -347,7 +347,7 @@ export function mount(root) {
       <dl class="rgr-pvr__kv">
         <dt>허용상품</dt><dd>${goods}</dd>
         <dt>추가 배송비</dt><dd>${fee}</dd>
-        <dt>안내 문구</dt><dd class="rgr-pvr__txt">${sentence || "거래처에게 따로 보이는 안내가 없습니다."}</dd>
+        <dt>안내 문구</dt><dd class="rgr-pvr__txt">${sentence || "거래처에 별도로 표시되는 안내가 없습니다."}</dd>
       </dl>
       <div class="rgr-pvr__rules">
         <p class="rgr-pvr__h">적용된 규칙</p>
@@ -360,7 +360,7 @@ export function mount(root) {
             <span class="rgr-no rgr-no--sm rgr-no--line" aria-hidden="true">${s.stage}</span>
             <span class="rgr-pvr__lbl"><del>${s.label}</del><b class="rgr-pvr__why">${s.text}</b></span>
           </li>`)}
-        </ul>` : html`<p class="rgr-pvr__none">이 주소에 걸리는 규칙이 없습니다.</p>`}
+        </ul>` : html`<p class="rgr-pvr__none">이 주소에 적용되는 규칙이 없습니다.</p>`}
       </div>
       <p class="rgr-pvr__foot">거래처별 추가 배송비 설정은 반영하지 않은 결과입니다.</p>
     </div>`;

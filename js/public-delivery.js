@@ -41,7 +41,7 @@ const header = () => html`
 `;
 const callBlock = () => html`
   <a class="dc-call" href="${CS_TEL}">${icon("phone", { size: 18 })}<span>고객센터 ${CS_PHONE} 전화 걸기</span></a>
-  <p class="dc-hours">받는 시간 ${CS_HOURS}</p>
+  <p class="dc-hours">운영 시간 ${CS_HOURS}</p>
 `;
 
 /* ── 화면들 ─────────────────────────────────────────────── */
@@ -64,7 +64,7 @@ function notFoundView() {
     ${header()}
     <main class="dc-main dc-main--center">
       <h1 class="dc-title" tabindex="-1">링크를 열 수 없습니다</h1>
-      <p class="dc-msg">링크를 열 수 있는 기간(발급 후 ${DELIVERY_LINK_DAYS}일)이 지났거나 주소가 올바르지 않습니다. 배송 사진을 다시 보시려면 고객센터로 문의해 주세요.</p>
+      <p class="dc-msg">링크를 열 수 있는 기간(발급 후 ${DELIVERY_LINK_DAYS}일)이 경과했거나 주소가 올바르지 않습니다. 배송 사진을 다시 보시려면 고객센터로 문의해 주세요.</p>
       ${callBlock()}
     </main>
   `;
@@ -75,7 +75,7 @@ function errorView() {
     ${header()}
     <main class="dc-main dc-main--center">
       <h1 class="dc-title" tabindex="-1">잠시 불러오지 못했습니다</h1>
-      <p class="dc-msg">통신이 고르지 않거나 접속이 몰려 잠시 불러오지 못했습니다. 조금 뒤 다시 시도해 주세요.</p>
+      <p class="dc-msg">통신이 불안정하거나 접속이 집중되어 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</p>
       <button type="button" class="dc-line-btn dc-line-btn--wide" data-act="retry">다시 시도</button>
       ${callBlock()}
     </main>
@@ -91,7 +91,7 @@ const photoButton = (url) => html`
 const photoFailBox = () => html`
   <div class="dc-photo__fail">
     <p class="dc-photo__fail-t">사진을 불러오지 못했습니다</p>
-    <p class="dc-photo__fail-s">배송 내용은 아래에 그대로 있습니다.</p>
+    <p class="dc-photo__fail-s">배송 내용은 아래에서 확인할 수 있습니다.</p>
     <button type="button" class="dc-line-btn" data-act="reload-photo">사진 다시 불러오기</button>
   </div>
 `;
@@ -112,17 +112,17 @@ function okView(d) {
   return html`
     ${header()}
     <main class="dc-main">
-      <h1 class="dc-title" tabindex="-1">${sender ? `${sender} 명의로 보낸 경조상품의 배송을 마쳤습니다.` : "배송을 마쳤습니다."}</h1>
+      <h1 class="dc-title" tabindex="-1">${sender ? `${sender} 명의의 경조상품 배송이 완료되었습니다.` : "배송이 완료되었습니다."}</h1>
       <div class="dc-photo" data-slot="photo"></div>
       <p class="sr-only" role="status" data-slot="photo-live"></p>
       <dl class="dc-info" aria-label="배송 내용">
         ${rows.map(([k, v]) => html`<div class="dc-info__row"><dt>${k}</dt><dd>${String(v || "").trim() || "-"}</dd></div>`)}
       </dl>
       ${until
-        ? html`<p class="dc-note">이 링크는 ${fmtLong(until)}까지 열립니다(발급 후 ${DELIVERY_LINK_DAYS}일). 사진을 간직하려면 사진을 길게 눌러 저장해 주세요.</p>`
+        ? html`<p class="dc-note">이 링크는 ${fmtLong(until)}까지 열람할 수 있습니다(발급 후 ${DELIVERY_LINK_DAYS}일). 사진을 보관하려면 사진을 길게 눌러 저장해 주세요.</p>`
         : ""}
       <section class="dc-help" aria-label="고객센터">
-        <p class="dc-help__t">궁금한 점은 고객센터로 문의해 주세요. 주문번호를 알려 주시면 빨리 확인합니다.</p>
+        <p class="dc-help__t">궁금한 점은 고객센터로 문의해 주세요. 주문번호를 함께 전달해 주시면 신속하게 확인해 드립니다.</p>
         ${callBlock()}
       </section>
     </main>

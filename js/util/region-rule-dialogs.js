@@ -73,19 +73,19 @@ export function warnBoxes(boxes = [], { long = false } = {}) {
    상자: 끄기 = 장소 규칙 결과 변화(placeChange) · 켜기 = 겹침 · 가림 · 포털(자료 층 ruleWarnings 가 정한다). */
 export function openRuleToggleConfirm({ rule, on: turnOn, info, onConfirm, onClose } = {}) {
   const lead = turnOn
-    ? "이 규칙을 다시 켜면 새로 들어오는 주문부터 적용됩니다."
-    : "이 규칙을 끄면 주문할 때 적용되지 않습니다. 규칙은 삭제되지 않으며 다시 켤 수 있습니다.";
+    ? "이 규칙의 사용을 재개하면 신규 접수 주문부터 적용됩니다."
+    : "이 규칙의 사용을 중지하면 주문할 때 적용되지 않습니다. 규칙은 삭제되지 않으며 다시 사용할 수 있습니다.";
   const d = openDialog({
     width: REGRULE_WIDTH,
     panelClass: REGRULE_PANEL,
     eyebrow: REGRULE_EYEBROW,
-    title: turnOn ? "규칙 다시 켜기" : "규칙 사용 끄기",
+    title: turnOn ? "규칙 사용 재개" : "규칙 사용 중지",
     bodyClass: "rgr-dbody",
     body: html`
       <p class="rgr-dtext">${lead}</p>
       ${warnBoxes(info && info.warnings)}`,
     hint: rule ? rule.label : "",
-    actions: dlgActions({ ok: turnOn ? "규칙 켜기" : "규칙 끄기" }),
+    actions: dlgActions({ ok: turnOn ? "사용 재개" : "사용 중지" }),
     onClose,
   });
   on(d.panel, "click", "[data-action='ok']", () => { d.close(); if (onConfirm) onConfirm(); });
@@ -123,10 +123,10 @@ const ROWS_OF = {
   allowlist: ["sido", "sidoKw", "regionKw", "placeKw", "allow", "notice"],
   surcharge: ["sido", "sidoKw", "regionKw", "fee", "region"],
 };
-const PV_EMPTY = "칸을 채우면 거래처에게 보일 문장이 여기에 나옵니다.";
-const FEE_HELP = "주문 금액에 합쳐져 거래명세서 · 계산서에도 포함됩니다.";
-const EXCL_BODY = "이 거래처의 주문에는 이 금액이 더해지지 않습니다. 거래처별 설정은 거래처 정보관리에서 변경합니다.";
-const excludedNote = (n) => ruleNote({ tone: "info", title: `추가 배송비를 주문 금액에 더하지 않는 거래처가 ${n}곳 있습니다.`, lines: [EXCL_BODY] });
+const PV_EMPTY = "항목을 입력하면 거래처에 표시될 문장이 여기에 나타납니다.";
+const FEE_HELP = "주문 금액에 합산되어 거래명세서 · 계산서에도 포함됩니다.";
+const EXCL_BODY = "이 거래처의 주문에는 이 금액이 합산되지 않습니다. 거래처별 설정은 거래처 정보관리 메뉴에서 변경할 수 있습니다.";
+const excludedNote = (n) => ruleNote({ tone: "info", title: `추가 배송비를 주문 금액에 합산하지 않는 거래처가 ${n}개사 있습니다.`, lines: [EXCL_BODY] });
 
 let formSeq = 0;
 
@@ -186,7 +186,7 @@ export function openRuleForm({ rule = null, onSaved, onClose } = {}) {
         k: "규칙 종류", req: true, top: true,
         v: html`<div class="rgr-fkind">
           <div class="seg-pill rgr-kind" role="radiogroup" aria-label="규칙 종류" aria-required="true">${RULE_TYPES.map(kindBtn)}</div>
-          <p class="rgr-fkind__help" data-slot="kind-help" ${form.type ? "hidden" : ""}>종류를 고르면 그 종류에 필요한 칸만 나옵니다.</p>
+          <p class="rgr-fkind__help" data-slot="kind-help" ${form.type ? "hidden" : ""}>종류를 선택하면 해당 종류에 필요한 항목만 표시됩니다.</p>
         </div>`,
       })}
     </div>
@@ -196,14 +196,14 @@ export function openRuleForm({ rule = null, onSaved, onClose } = {}) {
         ${dlgRow({
           k: "시·도", req: true, htmlFor: id("sido"), top: true, slot: "row-sido",
           v: fld("sido", html`<select class="ord-in rgr-fsel" id="${id("sido")}" data-f="sido" aria-describedby="${id("sido-help")}">
-            <option value="">17개 시·도에서 고릅니다</option>
+            <option value="">17개 시·도 중 선택</option>
             ${SIDO_LIST.map((s) => html`<option value="${s}" ${form.sido === s ? "selected" : ""}>${s}</option>`)}
-          </select>`, { help: "목록에 보이는 이름입니다." }),
+          </select>`, { help: "목록에 표시되는 이름입니다." }),
         })}
-        ${chipRow("sidoKw", "시도 별칭", { ph: "예) 전남, 전라남도", help: "주소 글자에 이 값이 들어 있으면 맞습니다. 주소에 쓰이는 표기를 모두 입력해 주세요.", warn: true })}
-        ${chipRow("regionKw", "시군구", { ph: "예) 밀양", help: "여러 개를 입력할 수 있습니다. 짧은 값은 다른 주소에도 걸릴 수 있습니다.", warn: true })}
-        ${chipRow("placeKw", html`장소 <span class="dlg-opt">(선택)</span>`, { req: false, ph: "예) 밀양농협", help: "비우면 이 지역 전체에 적용됩니다(3번 단계). 입력하면 그 장소에만 적용됩니다(2번 단계)." })}
-        ${chipRow("allow", "허용상품", { ph: "예) 3단화환", help: "상품 이름에 이 글자가 들어 있으면 허용합니다(공백은 빼고 봅니다)." })}
+        ${chipRow("sidoKw", "시도 별칭", { ph: "예) 전남, 전라남도", help: "주소에 이 입력값이 포함되어 있으면 일치로 판정합니다. 주소에 사용되는 표기를 모두 입력해 주세요.", warn: true })}
+        ${chipRow("regionKw", "시군구", { ph: "예) 밀양", help: "여러 개를 입력할 수 있습니다. 짧은 입력값은 다른 주소에도 적용될 수 있습니다.", warn: true })}
+        ${chipRow("placeKw", html`장소 <span class="dlg-opt">(선택)</span>`, { req: false, ph: "예) 밀양농협", help: "입력하지 않으면 이 지역 전체에 적용됩니다(3번 단계). 입력하면 그 장소에만 적용됩니다(2번 단계)." })}
+        ${chipRow("allow", "허용상품", { ph: "예) 3단화환", help: "상품 이름에 이 글자가 포함되어 있으면 허용합니다(공백은 제외하고 비교합니다)." })}
         ${dlgRow({
           k: "금액", req: true, htmlFor: id("fee"), top: true, slot: "row-fee",
           v: fld("fee", html`<div class="rgr-fee"><input class="ord-in" id="${id("fee")}" data-f="fee" type="text" inputmode="numeric" autocomplete="off"
@@ -213,28 +213,28 @@ export function openRuleForm({ rule = null, onSaved, onClose } = {}) {
           k: "지역 표시명", req: true, htmlFor: id("region"), top: true, slot: "row-region",
           v: fld("region", html`<input class="ord-in" id="${id("region")}" data-f="region" type="text" autocomplete="off" placeholder="예) 완도군"
               value="${form.region}" aria-describedby="${id("region-help")}" />`,
-          { help: "안내 문구는 지역 표시명과 금액으로 자동으로 만들어집니다.", cnt: `0/${REGION_NAME_MAX}` }),
+          { help: "안내 문구는 지역 표시명과 금액으로 자동으로 생성됩니다.", cnt: `0/${REGION_NAME_MAX}` }),
         })}
         ${dlgRow({
           k: "안내 문구", req: true, htmlFor: id("notice"), top: true, slot: "row-notice",
           v: fld("notice", html`<textarea class="ord-in rgr-fnotice" id="${id("notice")}" data-f="notice" rows="2"
               placeholder="예) 이 장례식장은 근조오브제만 반입할 수 있습니다." aria-describedby="${id("notice-help")}">${form.notice}</textarea>`,
-          { help: "거래처에게 그대로 보이는 문장입니다.", cnt: `0/${NOTICE_MAX}` }),
+          { help: "입력한 문구가 거래처 화면에 표시됩니다.", cnt: `0/${NOTICE_MAX}` }),
         })}
       </div>
       <div class="rgr-fpv">
-        <p class="rgr-fpv__h">${icon("eye", { size: 14 })}<span>거래처에게 그대로 보이는 문장</span></p>
+        <p class="rgr-fpv__h">${icon("eye", { size: 14 })}<span>거래처 화면에 표시되는 문구</span></p>
         <p class="rgr-fpv__b is-empty" data-slot="pv">${PV_EMPTY}</p>
       </div>
       <div class="pf-set rgr-use-set">
         <span class="pf-set__l">
           <b>사용</b>
-          <span>끄면 삭제하지 않고 주문 판정에서만 뺍니다.</span>
+          <span>사용을 중지하면 삭제하지 않고 주문 판정에서만 제외합니다.</span>
         </span>
         <span class="rgr-dsw">
           <button type="button" class="toggle" role="switch" data-action="use"
                   aria-checked="${form.enabled ? "true" : "false"}" aria-label="이 규칙 사용"><span class="toggle__knob"></span></button>
-          <span class="rgr-dsw__t" data-slot="use-t" aria-hidden="true">${form.enabled ? "사용" : "사용 안 함"}</span>
+          <span class="rgr-dsw__t" data-slot="use-t" aria-hidden="true">${form.enabled ? "사용" : "미사용"}</span>
         </span>
       </div>
       ${isEdit ? html`<p class="rgr-flast">마지막 수정 · ${ruleLastEdit(rule).text}</p>` : ""}
@@ -303,12 +303,12 @@ export function openRuleForm({ rule = null, onSaved, onClose } = {}) {
     if (!on_) return;
     const wide = new Map((chk.warnings.field.allow || []).map((w) => [w.word, w]));
     const rows = chk.matches.map((m) => {
-      if (m.none) return { tone: "bad", word: m.word, text: "맞는 상품 없음" };
+      if (m.none) return { tone: "bad", word: m.word, text: "일치하는 상품 없음" };
       if (wide.has(m.word)) return { tone: "warn", word: m.word, text: ruleWarningText(wide.get(m.word)).lines[0] };
       return { tone: "ok", word: m.word, text: m.products.join(" · ") };
     });
     putHtml(box, JSON.stringify(rows), html`
-      <p class="rgr-match__h">지금 상품 목록에서 맞는 상품</p>
+      <p class="rgr-match__h">현재 상품 목록에서 일치하는 상품</p>
       <ul class="rgr-match__list">${rows.map((r) => html`<li class="rgr-match__r is-${r.tone}">
         ${icon(r.tone === "ok" ? "check" : r.tone === "bad" ? "x" : "alert-circle", { size: 14 })}
         <b class="rgr-match__w">${r.word}</b>${icon("arrow-right", { size: 14 })}<span class="sr-only">:</span>
@@ -328,7 +328,7 @@ export function openRuleForm({ rule = null, onSaved, onClose } = {}) {
     if (r.type === "allowlist" && r.enabled && !loses && !r.placeKw.length && r.sidoKw.length && r.regionKw.length) {
       const before = placeRulesBefore({ ...r, id: isEdit ? rule.id : "__draft" });
       if (before.length) {
-        const lines = before.map((P) => `${firstMore(P.placeKw)} 주소에는 ‘${P.label}’ 규칙(${P.allow.join(" · ")})이 먼저 적용됩니다.`);
+        const lines = before.map((P) => `${firstMore(P.placeKw)} 주소에는 ‘${P.label}’ 규칙(${P.allow.join(" · ")})이 우선 적용됩니다.`);
         lines.push(`이 규칙은 그 밖의 ${r.regionKw[0]} 주소에만 적용됩니다.`);
         parts.push(ruleNote({ tone: "info", title: "다른 규칙과의 관계: 정상", lines }));
         keys.push(lines.join("|"));
@@ -419,7 +419,7 @@ export function openRuleForm({ rule = null, onSaved, onClose } = {}) {
   on(p, "click", "[data-action='use']", (e, t) => {
     form.enabled = !form.enabled;
     t.setAttribute("aria-checked", form.enabled ? "true" : "false");
-    putText($("use-t"), form.enabled ? "사용" : "사용 안 함");
+    putText($("use-t"), form.enabled ? "사용" : "미사용");
     sync();
   });
   /* 누른 채 둔 Enter 의 자동 반복은 버린다 — 스위치는 반복마다 뒤집히고, '저장 전 확인' · '규칙 삭제' 는 반복마다 창을 다시 연다 */
@@ -461,7 +461,7 @@ export function openRuleForm({ rule = null, onSaved, onClose } = {}) {
         <div class="dlg-box dlg-box--err rgr-cfail" role="alert" data-slot="delfail" hidden></div>
         <p class="rgr-dtext">‘${info.rule.label}’ 규칙을 삭제합니다.</p>
         ${warnBoxes(info.warnings)}
-        ${ruleNote({ tone: "danger", lines: ["삭제하면 되돌릴 수 없습니다. 잠시 빼 두려면 삭제하지 말고 사용을 꺼 주세요."] })}
+        ${ruleNote({ tone: "danger", lines: ["삭제하면 복구할 수 없습니다. 잠시 제외하려면 삭제하지 말고 사용을 중지해 주세요."] })}
       </div>`,
       guard: (dd2) => {
         const res = regionRuleRemove(rule.id);
@@ -507,8 +507,8 @@ function openSaveConfirm({ id, draft, save, onDone, onInvalid }) {
           <b class="rgr-chg__to">${wonText(fc.to)}</b><span class="sr-only">으로 변경</span>
           <span class="rgr-chg__pill">${fc.pill}</span></p>`;
   const when = isFee
-    ? "저장한 뒤 새로 들어오는 주문과, 주문의 상품 · 배송지를 변경해 금액을 다시 채울 때부터 적용됩니다. 이미 접수된 주문의 금액은 변경되지 않으며, 거래처에 따로 알리지 않습니다."
-    : "저장한 뒤 새로 들어오는 주문부터 적용됩니다. 이미 접수된 주문은 변경되지 않으며, 거래처에 따로 알리지 않습니다.";
+    ? "저장 후 신규 접수 주문과, 주문의 상품 · 배송지를 변경해 금액을 다시 계산할 때부터 적용됩니다. 이미 접수된 주문의 금액은 변경되지 않으며, 거래처에 별도로 안내하지 않습니다."
+    : "저장 후 신규 접수 주문부터 적용됩니다. 이미 접수된 주문은 변경되지 않으며, 거래처에 별도로 안내하지 않습니다.";
   const d = openDialog({
     width: REGRULE_WIDTH,
     panelClass: REGRULE_PANEL,
@@ -523,7 +523,7 @@ function openSaveConfirm({ id, draft, save, onDone, onInvalid }) {
         ${isFee ? html`<p class="rgr-chg__note">이 금액은 ${FEE_HELP}</p>` : ""}
       </div>
       <div class="rgr-fpv">
-        <p class="rgr-fpv__h">${icon("eye", { size: 14 })}<span>거래처에게 그대로 보이는 문장</span></p>
+        <p class="rgr-fpv__h">${icon("eye", { size: 14 })}<span>거래처 화면에 표시되는 문구</span></p>
         <p class="rgr-fpv__b">${conf.sentence}</p>
       </div>
       ${warnBoxes(conf.warnings, { long: true })}
@@ -547,7 +547,7 @@ function openSaveConfirm({ id, draft, save, onDone, onInvalid }) {
     if (okBtn.disabled) return;
     const res = save();
     if (res.ok) { d.close(); onDone(res); return; }
-    if (res.error === STORAGE_FULL) showFail("저장하지 못했습니다.", "입력한 내용은 그대로 있습니다. 잠시 후 다시 저장해 주세요.");
+    if (res.error === STORAGE_FULL) showFail("저장하지 못했습니다.", "입력한 내용은 유지됩니다. 잠시 후 다시 저장해 주세요.");
     else if (res.error === REGION_RULE_ERR.NOT_FOUND) showFail("저장하지 못했습니다.", "그사이 이 규칙이 삭제되었습니다. 창을 닫고 목록을 확인해 주세요.", true);
     else { d.close(); if (onInvalid) onInvalid(); } // 검사가 그사이 달라졌다 — 아래 창이 칸 오류로 말한다
   });

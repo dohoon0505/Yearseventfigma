@@ -36,7 +36,7 @@ export const PREVIEW_TABS = Object.freeze([
   Object.freeze({ key: "home", label: "홈" }),
   Object.freeze({ key: "list", label: "상품 목록" }),
   Object.freeze({ key: "who", label: "신청인 정보" }),
-  Object.freeze({ key: "closed", label: "닫힘 안내" }),
+  Object.freeze({ key: "closed", label: "비공개 안내" }),
 ]);
 const TAB_KEYS = PREVIEW_TABS.map((t) => t.key);
 const tabLabel = (key) => (PREVIEW_TABS.find((t) => t.key === key) || PREVIEW_TABS[0]).label;
@@ -47,7 +47,7 @@ const SITE_TEXT = Object.freeze({
   wedding: "청첩장 링크로 간편접수",
   faq: "자주 묻는 질문",
   whoTitle: "신청인 정보",
-  whoNote: "처음 한 번만 입력하면 이 브라우저에 30일 기억합니다.",
+  whoNote: "처음 1회만 입력하면 이 브라우저에 30일 동안 기억합니다.",
   ok: "확인",
   noItems: "진열한 상품이 없습니다.", // 지은 글 — 진열이 비었을 때 빈 틀만 보이지 않게
 });
@@ -141,7 +141,7 @@ const SCREENS = { home: homeHtml, list: listHtml, who: whoHtml, closed: closedHt
 
 /** 틀(머리 · 탭 · 휴대폰 틀 · 굴림 칸) — 한 번만 그린다. */
 const frame = (tab, uid) => html`
-  <div class="pst-pv__hd"><b class="pst-pv__t">미리보기 · 저장 전 값</b><span class="pst-pv__cap">신청은 보내지지 않습니다</span></div>
+  <div class="pst-pv__hd"><b class="pst-pv__t">미리보기 · 저장 전 내용</b><span class="pst-pv__cap">신청은 전달되지 않습니다</span></div>
   <div class="bf-seg pst-pv__tabs" role="group" aria-label="미리보기 화면">
     ${PREVIEW_TABS.map((x) => html`<button type="button" class="bf-seg__btn ${x.key === tab ? "is-sel" : ""}" data-pvtab="${x.key}" aria-pressed="${x.key === tab ? "true" : "false"}" aria-controls="${uid}">${x.label}</button>`)}
   </div>

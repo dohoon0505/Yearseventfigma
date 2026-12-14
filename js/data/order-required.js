@@ -54,10 +54,10 @@ export function requiredGapsOf(order, kind) {
 }
 
 /** 번호 꼴 안내(B2B 등록 창 요청자 요약 줄과 같은 글). */
-export const PHONE_SHAPE_TEXT = "번호 형식이 맞지 않습니다";
+export const PHONE_SHAPE_TEXT = "번호 형식이 올바르지 않습니다";
 export const PHONE_SHAPE_HELP = "010-0000-0000 처럼 입력해 주세요";
 /** B2C 주문자 연락처가 왜 필요한지 — 등록 창의 칸 도움말 · 상세 창 저장 줄이 같은 낱말을 쓴다. */
-export const ORDERER_PHONE_WHY = "배송완료 알림을 받는 번호입니다.";
+export const ORDERER_PHONE_WHY = "배송완료 알림을 수신하는 번호입니다.";
 
 /** 저장 줄 · 아래쪽 줄의 이유 — `{ head, tail }`. head 는 굵게 보일 앞마디('필수 2건: 받는분 · 보내는분'), tail 은 뒤에 붙는 보통 글
  *  (자기 구분 글자를 앞에 달고 온다 · 없으면 ""). 빈 칸이 없으면 둘 다 "".
@@ -76,18 +76,18 @@ export function requiredLineOf(gaps) {
 export const requiredText = (gaps) => { const { head, tail } = requiredLineOf(gaps); return `${head}${tail}`; };
 
 /** 빈 필수 칸의 자리표시(칸 자리에서 알린다 — 시안 O-04). */
-export const MISSING_PLACEHOLDER = "비어 있음 · 필수";
+export const MISSING_PLACEHOLDER = "미입력 · 필수";
 /** 칸 옆 짧은 꼬리표 — 수정한 칸 · 번호 꼴이 틀린 칸. */
 export const EDITED_TAG = "수정함";
-export const PHONE_BAD_TAG = "형식 틀림";
+export const PHONE_BAD_TAG = "형식 오류";
 
 /** B2C 배송완료 알림을 받을 번호가 있는가 — 주문자 연락처가 맞는 번호일 때만(B2C 는 주문자에게만 보낸다 · 명세 5.3 · M58).
  *  없으면 알림을 보낸 것으로 치지 않는다(`notified` false · 이력 '배송완료 알림 · 받을 사람 없음'). */
 export const b2cNotifyOk = (order) => !!order && phoneOk(order.ordererPhone);
 /** B2C 배송완료 처리 이력 두 줄의 글 — B2B 와 같은 꼴(전환 줄 + 알림 줄 · 사람 이름 없음 — 약관 v0.3 P2). */
 export const DELIVERED_LINE = "배송완료로 변경";
-export const b2cNotifyLine = (order) => (b2cNotifyOk(order) ? "배송완료 알림 · 주문자" : "배송완료 알림 · 받을 사람 없음");
+export const b2cNotifyLine = (order) => (b2cNotifyOk(order) ? "배송완료 알림 · 주문자" : "배송완료 알림 · 수신자 없음");
 /** 배송완료 토스트(두 창 공용 — B2B 는 뒤에 정산 안내가 이어진다). 알림을 '보냈다' 고 단정하지 않는다(M58 ⓒ · N16 ⓓ). */
 export const deliveredToast = (notified) => (notified
   ? "배송완료로 변경했습니다. 배송완료 알림 발송을 요청했습니다."
-  : "배송완료로 변경했습니다. 받을 사람이 없어 배송완료 알림은 발송되지 않습니다.");
+  : "배송완료로 변경했습니다. 수신자가 없어 배송완료 알림은 발송되지 않습니다.");

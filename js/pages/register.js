@@ -178,16 +178,16 @@ export function mount(root, { nav }) {
     if (state.step === LAST) return invoiceStep();
     if (state.step === 1) {
       return html`
-        ${field({ label: "접속 아이디", name: "userId", placeholder: "4자 이상의 아이디를 입력해주세요", hint: "영문 소문자와 숫자 조합을 권장합니다" })}
-        ${field({ label: "접속 비밀번호", name: "password", placeholder: "8자 이상 입력해주세요", eye: "showPw" })}
+        ${field({ label: "접속 아이디", name: "userId", placeholder: "4자 이상의 아이디를 입력해 주세요", hint: "영문 소문자와 숫자 조합을 권장합니다" })}
+        ${field({ label: "접속 비밀번호", name: "password", placeholder: "8자 이상 입력해 주세요", eye: "showPw" })}
         <div class="rf-strength" data-slot="strength">${strengthBlock()}</div>
-        ${field({ label: "비밀번호 확인", name: "passwordConfirm", placeholder: "비밀번호를 한번 더 입력해주세요", eye: "showPwC" })}
+        ${field({ label: "비밀번호 확인", name: "passwordConfirm", placeholder: "비밀번호를 한 번 더 입력해 주세요", eye: "showPwC" })}
         <div data-slot="match">${matchBlock()}</div>
       `;
     }
     if (state.step === 2) {
       return html`
-        ${field({ label: "경조사 담당자명", name: "managerName", placeholder: "담당자 성명을 입력해주세요" })}
+        ${field({ label: "경조사 담당자명", name: "managerName", placeholder: "담당자 성명을 입력해 주세요" })}
         ${field({ label: "부서·직위", name: "managerRole", placeholder: "예) 총무팀 / 인사부 대리 / 영업본부 팀장" })}
         ${field({ label: "담당자 연락처", name: "contact", placeholder: "010-0000-0000" })}
         <div class="rf-note">
@@ -203,25 +203,25 @@ export function mount(root, { nav }) {
     return html`
       <div class="rf-grid2">
         ${field({ label: "사업자번호", name: "bizNumber", placeholder: "000-00-00000", req: true })}
-        ${field({ label: "회사명", name: "companyName", placeholder: "법인명을 입력해주세요", req: true })}
+        ${field({ label: "회사명", name: "companyName", placeholder: "법인명을 입력해 주세요", req: true })}
       </div>
       ${field({ label: "계정 구분", name: "department", placeholder: "예) 총무팀 · 정민수 변호사", opt: true, max: DEPT_MAX,
-        hint: "같은 회사에서 부서별로 따로 가입할 때 구분하는 이름입니다. 해당 없으면 비워 두세요." })}
+        hint: "같은 회사에서 부서별로 별도 가입할 때 구분하는 이름입니다. 해당이 없으면 입력하지 않아도 됩니다." })}
       <div class="rf-grid2 rf-grid2--stack">
-        ${field({ label: "대표자명", name: "ceoName", placeholder: "대표자 성명을 입력해주세요", req: true })}
+        ${field({ label: "대표자명", name: "ceoName", placeholder: "대표자 성명을 입력해 주세요", req: true })}
         ${field({ label: "계산서 수신 이메일", name: "email", type: "email", placeholder: "계산서를 수신할 이메일 주소", req: true })}
       </div>
-      ${field({ label: "사업장 소재지", name: "address", placeholder: "사업자등록증 상의 주소를 입력해주세요", req: true })}
+      ${field({ label: "사업장 소재지", name: "address", placeholder: "사업자등록증 상의 주소를 입력해 주세요", req: true })}
       <div class="rf" data-field="bizLicense">
         <label class="rf__label">사업자등록증<span class="rf__req">*</span></label>
         <input type="file" accept="image/*,application/pdf" data-license-input hidden />
         <button type="button" class="rf-file" data-action="pick-license">
           ${state.form.bizLicense
             ? html`<span class="rf-file__name">${state.form.bizLicense.name} · ${fileSizeLabel(state.form.bizLicense.size)}</span><span class="rf-file__re">다시 선택</span>`
-            : html`<span class="rf-file__name rf-file__name--empty">파일을 선택해주세요 (이미지 또는 PDF)</span><span class="rf-file__re">파일 선택</span>`}
+            : html`<span class="rf-file__name rf-file__name--empty">파일을 선택해 주세요 (이미지 또는 PDF)</span><span class="rf-file__re">파일 선택</span>`}
         </button>
         <!-- 끝 문장 — 등록증에 대표자 주민등록번호가 찍혀 있을 수 있다(P6 · 2026-11-11). -->
-        <p class="rf__hint">가입 승인 심사에 쓰입니다. 사업자번호·대표자명이 등록증과 일치해야 합니다. 주민등록번호가 보이면 가리고 올려 주세요.</p>
+        <p class="rf__hint">가입 승인 심사에 사용됩니다. 사업자번호·대표자명이 등록증과 일치해야 합니다. 주민등록번호가 표시되어 있으면 가린 후 첨부해 주세요.</p>
       </div>
       <!-- 예전 '계약서 전자서명 · 서명하기' 버튼은 지웠다 — 눌러도 아무 일 없는 버튼이었고 따로 맺는 계약서가 없다(T2 · V20 · 2026-11-11). -->
     `;
@@ -240,15 +240,15 @@ export function mount(root, { nav }) {
              테두리에 붙어 보였다(2026-11-28 사용자 지적) · 눌러도 select 가 받게 pointer-events 없음 */ ""}
         <div class="rf__wrap">
           <select class="rf__input rf__select ${err ? "is-error" : ""}" id="rf-invoiceDay" name="invoiceDay">
-            <option value="" ${v ? "" : "selected"} disabled>발급일을 선택해주세요</option>
-            <optgroup label="${`매월 ${span(EARLY)} (계산서 작성일자: 이용한 달의 말일)`}">${EARLY.map(opt)}</optgroup>
-            <optgroup label="${`매월 ${span(LATE)} (계산서 작성일자: 동의한 날)`}">${LATE.map(opt)}</optgroup>
+            <option value="" ${v ? "" : "selected"} disabled>발급일을 선택해 주세요</option>
+            <optgroup label="${`매월 ${span(EARLY)} (계산서 작성일자: 이용 월의 말일)`}">${EARLY.map(opt)}</optgroup>
+            <optgroup label="${`매월 ${span(LATE)} (계산서 작성일자: 동의일)`}">${LATE.map(opt)}</optgroup>
           </select>
           <span class="rf__chev" aria-hidden="true">${icon("chevron-down", { size: 16 })}</span>
         </div>
         ${err
           ? html`<p class="rf__msg rf__msg--error">${icon("alert-circle", { size: 11 })} ${err}</p>`
-          : html`<p class="rf__hint">가입 후에도 정산회계 조회 › 회사정보 수정에서 변경할 수 있습니다. 변경하면 다음 달 발급분부터 적용됩니다.</p>`}
+          : html`<p class="rf__hint">가입 후에도 정산회계 조회 › 회사정보 수정에서 변경할 수 있습니다. 변경하면 익월 발급분부터 적용됩니다.</p>`}
       </div>
       <div class="rf-inv" data-slot="inv-guide">${invGuide()}</div>
       <!-- 이용약관 중요 내용 요약 — 페이지 안에 펼쳐 둔다(시안 K-03 '가입 4단계 · 요약 확인을 받는 자리' · 발급 안내 상자와 같은 모양).
@@ -299,12 +299,12 @@ export function mount(root, { nav }) {
     const day = state.form.invoiceDay;
     if (!day) {
       return html`
-        <p class="rf-inv__lead">발급일에 따라 동의 마감과 계산서 작성일자가 달라집니다</p>
+        <p class="rf-inv__lead">발급일에 따라 동의 마감과 계산서 작성일자가 상이합니다</p>
         <table class="rf-inv__tbl">
           <thead><tr><th scope="col"></th><th scope="col">${span(EARLY)}</th><th scope="col">${span(LATE)}</th></tr></thead>
           <tbody>
-            <tr><th scope="row">동의 마감</th><td>발급한 달 10일 ${hm(DEADLINE_HOUR)}</td><td>발급한 달 28일 ${hm(DEADLINE_HOUR)}</td></tr>
-            <tr><th scope="row">계산서 작성일자</th><td>이용한 달의 말일</td><td>동의한 날</td></tr>
+            <tr><th scope="row">동의 마감</th><td>발급 월 10일 ${hm(DEADLINE_HOUR)}</td><td>발급 월 28일 ${hm(DEADLINE_HOUR)}</td></tr>
+            <tr><th scope="row">계산서 작성일자</th><td>이용 월의 말일</td><td>동의일</td></tr>
           </tbody>
         </table>`;
     }
@@ -322,25 +322,25 @@ export function mount(root, { nav }) {
       <p class="rf-inv__lead"><b>${periodLabel(period)} 이용분</b>은 이렇게 정산됩니다</p>
       <ol class="rf-inv__steps">
         <li><b>${fmtKoShortTimeY(issue, now)}</b><span>거래명세서 발급 · ${who}에게 알림톡</span></li>
-        <li><b>${fmtKoShortTimeY(remind, now)}</b><span>아직 동의하지 않았으면 한 번 더 알림</span></li>
-        <li><b>${fmtKoShortTimeY(deadline, now)}</b><span>동의 마감: 이때까지 동의가 없으면 <em>자동으로 동의</em>한 것으로 봅니다</span></li>
+        <li><b>${fmtKoShortTimeY(remind, now)}</b><span>미동의 시 한 번 더 알림</span></li>
+        <li><b>${fmtKoShortTimeY(deadline, now)}</b><span>동의 마감: 이때까지 동의가 없으면 <em>자동으로 동의</em>한 것으로 간주합니다</span></li>
         <li><b>동의 즉시</b><span>계산서 발급 · 작성일자 ${early
-          ? `${fmtKoShortY(periodEnd(period), now)}(이용한 달의 말일)`
-          : `동의한 날(자동 동의면 ${fmtKoShortY(deadline, now)})`}</span></li>
+          ? `${fmtKoShortY(periodEnd(period), now)}(이용 월의 말일)`
+          : `동의일(자동 동의 시 ${fmtKoShortY(deadline, now)})`}</span></li>
         <li><b>${fmtKoShortY(dueDate(period), now)}</b><span>정산기한: 이날까지 입금</span></li>
       </ol>
       <ul class="rf-inv__notes">
         <li>동의할 수 있는 시간은 ${Math.floor(hours / 24)}일 ${hours % 24}시간입니다(어느 발급일이든 최소 ${MIN_CONSENT_DAYS}일).</li>
         <li>품목(생화·화환)이 모두 면세라 세금계산서가 아니라 <b>계산서</b>가 발급됩니다.</li>
-        <li>알림톡이 실패하면 같은 내용을 문자로 보냅니다.</li>
+        <li>알림톡 발송에 실패하면 동일한 내용을 문자로 발송합니다.</li>
       </ul>`;
   }
 
   const cardHead = {
-    1: ["계정 정보 설정", "서비스 접속에 사용할 아이디와 비밀번호를 설정해주세요"],
-    2: ["경조사 담당자 정보", "서비스를 관리할 담당자 정보를 입력해주세요"],
-    3: ["사업자 정보", "거래명세서 및 계약 처리에 필요한 사업자 정보를 입력해주세요"],
-    4: ["정산 방식", "거래명세서를 받을 날짜를 고르고, 계산서가 어떻게 발급되는지 확인해주세요"],
+    1: ["계정 정보 설정", "서비스 접속에 사용할 아이디와 비밀번호를 설정해 주세요"],
+    2: ["경조사 담당자 정보", "서비스를 관리할 담당자 정보를 입력해 주세요"],
+    3: ["사업자 정보", "거래명세서 및 계약 처리에 필요한 사업자 정보를 입력해 주세요"],
+    4: ["정산 방식", "거래명세서 수령일을 선택하고, 계산서 발급 방식을 확인해 주세요"],
   };
 
   function stepIndicator() {
@@ -423,7 +423,7 @@ export function mount(root, { nav }) {
         <div class="auth__title">
           <h1>제휴기업 회원가입</h1>
           ${/* 3단계만 선택 칸(계정 구분)이 있어 '모든 항목' 과 모순된다 — 그 단계에서만 시안 A-06 글로(1 · 2 · 4단계는 모든 칸이 필수라 그대로) */ ""}
-          <p>${state.step === 3 ? "별표(*) 항목은 꼭 입력해 주세요. ‘선택’ 항목은 비워 두어도 됩니다." : "모든 항목을 정확하게 입력해주세요"}</p>
+          <p>${state.step === 3 ? "별표(*) 항목은 꼭 입력해 주세요. ‘선택’ 항목은 입력하지 않아도 됩니다." : "모든 항목을 정확하게 입력해 주세요"}</p>
         </div>
         <div class="rstep-bar">${stepIndicator()}</div>
         <form class="login-card" data-form="step" novalidate>
@@ -453,11 +453,11 @@ export function mount(root, { nav }) {
       if (!state.form[k].trim()) next[k] = msg;
     }
     if (!next.password && state.step === 1 && state.form.password && state.form.password.length < 8)
-      next.password = "8자 이상 입력해주세요";
+      next.password = "8자 이상 입력해 주세요";
     if (!next.passwordConfirm && state.step === 1 && state.form.passwordConfirm && state.form.password !== state.form.passwordConfirm)
       next.passwordConfirm = "비밀번호가 일치하지 않습니다";
     if (!next.email && state.step === 3 && state.form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.form.email))
-      next.email = "올바른 이메일 형식으로 입력해주세요";
+      next.email = "올바른 이메일 형식으로 입력해 주세요";
     /* 2단계 담당자가 이 거래처의 첫 정산·회계 담당이 된다 — 연락처가 맞지 않으면 명세서·마감 알림(T3·T4)이 갈 곳이 없다
        (2026-10-19 사용자 결정 '정산 담당 연락처는 비울 수 없음'). 판정은 담당자 연락처 기준(util/phone.js contactPhoneOk — 숫자
        10~12자리 · 010 번호는 정확히 11자리 · 숫자·하이픈·공백 밖의 글자 거부 · 결정 ⓔ)으로 관리자 신규 등록의 정산 담당 칸·담당자
@@ -473,19 +473,19 @@ export function mount(root, { nav }) {
   }
 
   function goNext() {
-    if (state.step === 1 && check({ userId: "아이디를 입력해주세요", password: "비밀번호를 입력해주세요", passwordConfirm: "비밀번호를 확인해주세요" })) state.step = 2;
-    else if (state.step === 2 && check({ managerName: "담당자명을 입력해주세요", managerRole: "부서·직위를 입력해주세요", contact: "연락처를 입력해주세요" })) state.step = 3;
+    if (state.step === 1 && check({ userId: "아이디를 입력해 주세요", password: "비밀번호를 입력해 주세요", passwordConfirm: "비밀번호를 확인해 주세요" })) state.step = 2;
+    else if (state.step === 2 && check({ managerName: "담당자명을 입력해 주세요", managerRole: "부서·직위를 입력해 주세요", contact: "연락처를 입력해 주세요" })) state.step = 3;
     else if (state.step === 3) {
-      const ok = check({ bizNumber: "사업자번호를 입력해주세요", companyName: "회사명을 입력해주세요", ceoName: "대표자명을 입력해주세요", address: "소재지를 입력해주세요", email: "이메일을 입력해주세요" });
+      const ok = check({ bizNumber: "사업자번호를 입력해 주세요", companyName: "회사명을 입력해 주세요", ceoName: "대표자명을 입력해 주세요", address: "소재지를 입력해 주세요", email: "이메일을 입력해 주세요" });
       /* 사업자등록증은 승인 심사의 근거다 — 없으면 관리자가 무엇을 보고 승인할지가 없다. */
-      if (!state.form.bizLicense) { state.errors.bizLicense = "사업자등록증을 첨부해주세요"; renderWizard(); return; }
+      if (!state.form.bizLicense) { state.errors.bizLicense = "사업자등록증을 첨부해 주세요"; renderWizard(); return; }
       if (ok) state.step = 4;
     } else if (state.step === LAST) {
       const next = {};
-      if (!INVOICE_DAYS.includes(state.form.invoiceDay)) next.invoiceDay = "발급일을 선택해주세요";
-      if (!state.form.summaryAck) next.summaryAck = "중요 내용 요약을 읽고 확인해주세요";
-      if (!state.form.termsAgreed) next.termsAgreed = "이용약관에 동의해주세요";
-      if (!state.form.privacyAgreed) next.privacyAgreed = "개인정보 수집·이용에 동의해주세요";
+      if (!INVOICE_DAYS.includes(state.form.invoiceDay)) next.invoiceDay = "발급일을 선택해 주세요";
+      if (!state.form.summaryAck) next.summaryAck = "중요 내용 요약을 읽고 확인해 주세요";
+      if (!state.form.termsAgreed) next.termsAgreed = "이용약관에 동의해 주세요";
+      if (!state.form.privacyAgreed) next.privacyAgreed = "개인정보 수집·이용에 동의해 주세요";
       state.errors = next;
       if (!Object.keys(next).length) {
         registerClient(); // 신규 가입 → 거래처 '승인대기'로 등록 (어드민 승인 대상)
@@ -557,7 +557,7 @@ export function mount(root, { nav }) {
             </ul>
           </div>
           <div class="auth__brand-foot">
-            <p class="auth__brand-foot-q">이미 계정이 있으신가요?</p>
+            <p class="auth__brand-foot-q">계정이 이미 있는 경우</p>
             <button type="button" class="auth__brand-foot-link" data-action="to-login">
               로그인하기 ${icon("arrow-right", { size: 11 })}
             </button>

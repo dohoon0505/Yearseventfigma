@@ -59,12 +59,12 @@ const EARLY = INVOICE_DAYS.filter((d) => deadlineDayOf(d) === 10);
 const LATE = INVOICE_DAYS.filter((d) => deadlineDayOf(d) !== 10);
 const span = (ds) => `${ds[0]}~${ds[ds.length - 1]}일`;
 const DAY_GROUPS = [
-  { label: `${span(EARLY)} · 작성일자 이용한 달의 말일`, days: EARLY },
-  { label: `${span(LATE)} · 작성일자 동의한 날`, days: LATE },
+  { label: `${span(EARLY)} · 작성일자 이용 월의 말일`, days: EARLY },
+  { label: `${span(LATE)} · 작성일자 동의일`, days: LATE },
 ];
 /* 제한 전에 저장된 값(8~10·26~28일)은 그대로 보여 주고 조용히 바꾸지 않는다 — 그 값으로 이미 발급된 달이 있다
    (관리자 거래처 창의 발급일 드롭다운과 같은 문구). */
-const dayLabel = (v) => (INVOICE_DAYS.includes(String(v)) ? `매월 ${v}일` : `매월 ${v}일 · 지금은 고를 수 없는 날`);
+const dayLabel = (v) => (INVOICE_DAYS.includes(String(v)) ? `매월 ${v}일` : `매월 ${v}일 · 현재 선택할 수 없는 일자`);
 
 /* 저장 게이트 — [키, 사람이 읽을 이름]. 관리자 거래처 창의 REQUIRED 와 같은 다섯이다(2026-10-07 결정 셋 + 2026-10-30 BB1 사업장주소
    + 2026-11-11 약관 v0.3 T27 계산서 이메일 — 계산서·거래 조건 안내(V10-19)를 받을 곳이라 비울 수 없다). */
@@ -103,10 +103,10 @@ const howOf = (s) => (s.mode === "auto" ? "자동 동의" : "직접 동의");
    마우스 올림에서 거래명세서 조회(S-02) 동의 카드와 같은 말로 한다. (예전 '고지 미도달'('마감 안내가 전달되지 않아 …')은 2026-10-23
    운영자 결정 D1 로, '정지 중 마감' 은 2026-10-22 결정 A 로 지웠다 — 그런 달은 이제 마감에 평소대로 자동 동의된다.) */
 const HOLD_NOTE = {
-  TERMS_NOT_AGREED: "약관 동의 전 · 자동 동의 안 함",
+  TERMS_NOT_AGREED: "약관 동의 전 · 자동 동의 미적용",
 };
 const HOLD_WHY = {
-  TERMS_NOT_AGREED: "약관 동의 전에 마감이 지나 자동 동의되지 않았습니다",
+  TERMS_NOT_AGREED: "약관 동의 전에 마감이 경과하여 자동 동의되지 않았습니다",
 };
 const NOT_YET = { kind: "none" };
 
@@ -122,7 +122,7 @@ function invStage(s, now) {
   if (zeroish(s) && s.status === "PAID") {
     return {
       kind: "done", label: "계산서 없음", tone: "gray",
-      meta: "수정 후 0원 · 마감에 계산서 없이 닫힘", title: "동의가 필요 없습니다",
+      meta: "수정 후 0원 · 마감에 계산서 미발급 종결", title: "동의가 필요 없습니다",
     };
   }
   if (s.status === "SCHEDULED") return { kind: "live", label: "발행 전", tone: "gray", meta: `${fmtMdHm(s.issueAt)} 발급`, title: "발급되면 내용을 확인하고 동의할 수 있습니다" };
@@ -132,8 +132,8 @@ function invStage(s, now) {
     if (s.zeroEdited) {
       return {
         kind: "live", label: "계산서 없음", tone: "gray",
-        meta: `수정 후 0원 · ${fmtMdHm(s.deadline)} 마감에 닫힘`,
-        title: "발급 뒤 내역이 수정되어 0원이 되었습니다. 동의 없이 마감에 계산서 없이 닫힙니다",
+        meta: `수정 후 0원 · ${fmtMdHm(s.deadline)} 마감에 종결`,
+        title: "발급 후 내역이 수정되어 0원이 되었습니다. 동의 없이 마감에 계산서 미발급으로 종결됩니다",
       };
     }
     /* 마감이 지났는데 자동 동의하지 않은 달 — 마감을 찍으면 '곧 자동 동의된다' 로 읽힌다. 이유를 쓰고 지금 받는다. */
@@ -141,7 +141,7 @@ function invStage(s, now) {
       return {
         kind: "live", label: "동의 필요", tone: "orange", amb: true,
         meta: HOLD_NOTE[s.autoAgreeHold] || HOLD_NOTE.TERMS_NOT_AGREED,
-        title: `${HOLD_WHY[s.autoAgreeHold] || HOLD_WHY.TERMS_NOT_AGREED}. 마감이 지났어도 동의할 수 있습니다`,
+        title: `${HOLD_WHY[s.autoAgreeHold] || HOLD_WHY.TERMS_NOT_AGREED}. 마감이 경과했어도 동의할 수 있습니다`,
       };
     }
     const hot = s.deadline.getTime() - now.getTime() <= DAY;
@@ -151,7 +151,7 @@ function invStage(s, now) {
     if (chg) {
       return {
         kind: "live", label: "동의 필요", tone: "orange", hot, chg: true, meta: chg,
-        title: `발급 뒤 내역이 수정되었습니다. 마감 ${fmtMdHm(s.deadline)}까지 동의가 없으면 자동 동의됩니다`,
+        title: `발급 후 내역이 수정되었습니다. 마감 ${fmtMdHm(s.deadline)}까지 동의가 없으면 자동 동의됩니다`,
       };
     }
     /* 수정 마감 전(①) — 아직 금액이 바뀔 수 있다. 판정은 settlementOf 의 editable(명세 6.6 — 날짜로 짐작하지 않는다). */
@@ -182,7 +182,7 @@ function payStage(s, now) {
   if (zeroish(s) && s.status === "PAID") {
     return {
       kind: "done", label: "정산완료", tone: "gray",
-      meta: s.count ? `0원 주문 ${s.count}건 · 입금 없음` : "0원 · 입금 없음", title: "실제 입금 없이 정산완료 처리된 달입니다",
+      meta: s.count ? `0원 주문 ${s.count}건 · 입금 없음` : "0원 · 입금 없음", title: "실제 입금 없이 정산완료 처리된 월입니다",
     };
   }
   if (s.status === "PAID") return { kind: "done", label: "정산완료", tone: "green", meta: s.paidAt ? `${fmtMd(s.paidAt)} 입금 확인` : "입금 확인" };
@@ -193,7 +193,7 @@ function payStage(s, now) {
     const days = Math.max(1, Math.floor((now.getTime() - from.getTime()) / DAY));
     return {
       kind: "live", label: "기한 초과", tone: "red", hot: true,
-      meta: `${days}일 지남 · ${fmtMd(from)}부터`, title: `${fmtMdHm(from)}부터 기한 초과 · 정산기한 ${fmtMd(s.dueAt)}`,
+      meta: `${days}일 경과 ·${fmtMd(from)}부터`, title: `${fmtMdHm(from)}부터 기한 초과 · 정산기한 ${fmtMd(s.dueAt)}`,
     };
   }
   if (s.status === "ISSUED") return { kind: "live", label: "정산필요", tone: "gray", meta: `기한 ${fmtMd(s.dueAt)}까지`, title: "" };
@@ -318,7 +318,7 @@ export function mount(root, { nav }) {
     const steps = [
       ["명세서 발급", `매월 ${day}일 ${hm(ISSUE_HOUR)}`],
       ["내역 확인 · 동의", two(`수정 마감 ${editLockDayOf(day)}일 ${hm(ISSUE_HOUR)}`, `동의 마감 ${dl}일 ${hm(DEADLINE_HOUR)}`)],
-      ["계산서(면세) 발급", two("동의하면 바로", `작성일자 ${early ? "이용한 달의 말일" : "동의한 날"}`)],
+      ["계산서(면세) 발급", two("동의하면 바로", `작성일자 ${early ? "이용 월의 말일" : "동의일"}`)],
       ["입금 · 정산 완료", "기한 발급월 말일"],
     ];
 
@@ -347,7 +347,7 @@ export function mount(root, { nav }) {
               ${info("사업장주소", client.address || "미등록", { empty: !client.address, cls: "st-co__addr" })}
               <div class="st-co__chips">
                 <span class="st-chip">매월 <b>${day}일</b> 명세서 발급</span>
-                ${pend ? html`<span class="st-chip st-chip--note">이번 달은 ${fmtKoShortTime(pend.at)} · 변경 전 날짜</span>` : ""}
+                ${pend ? html`<span class="st-chip st-chip--note">당월은 ${fmtKoShortTime(pend.at)} · 변경 전 날짜</span>` : ""}
               </div>
             </section>
 
@@ -367,9 +367,9 @@ export function mount(root, { nav }) {
               <div class="st-tbl__hd">
                 <div>
                   <h2 id="st-tbl-t">정산 내역 <span class="st-count">최근 6개월</span></h2>
-                  <p>명세서 보기를 누르면 그 달의 거래명세서가 열립니다. 발급 동의는 그 화면에서 합니다.</p>
+                  <p>명세서 보기를 누르면 해당 월의 거래명세서가 열립니다. 발급 동의는 그 화면에서 합니다.</p>
                 </div>
-                <span class="st-todo ${todo ? "" : "is-zero"}">처리할 달 <b>${todo}건</b></span>
+                <span class="st-todo ${todo ? "" : "is-zero"}">처리할 월 <b>${todo}건</b></span>
               </div>
               <div class="st-table">${tableGrid({ columns: COLUMNS, rows, rowKey: (r) => r.id })}</div>
             </section>
@@ -412,7 +412,7 @@ export function mount(root, { nav }) {
     /* 푸터 힌트 — 막혔으면 **왜** 막혔는지 이름을 대서 말한다(다이얼로그 규격). */
     const footer = () => {
       const m = missing();
-      if (m.length) return { block: true, text: `필수 항목이 남았습니다: ${m.join(" · ")}` };
+      if (m.length) return { block: true, text: `필수 항목이 입력되지 않았습니다: ${m.join(" · ")}` };
       if (emailBad()) return { block: true, text: "이메일 형식을 확인해 주세요(예: billing@company.com)" };
       const n = changed();
       return { block: false, text: n ? `수정한 항목 ${n}개 · 관리자 화면에도 함께 반영됩니다` : "관리자 화면에도 함께 반영됩니다" };
@@ -423,14 +423,14 @@ export function mount(root, { nav }) {
       const now = new Date();
       const d = form.invoiceDay;
       const pend = pendingOldIssue(client, now);
-      const keep = pend ? ` 이번 달 명세서는 변경 전 날짜(${fmtKoShortTime(pend.at)})에 발급됩니다.` : "";
+      const keep = pend ? ` 당월 명세서는 변경 전 날짜(${fmtKoShortTime(pend.at)})에 발급됩니다.` : "";
       if (d === orig.invoiceDay)
         return `매월 ${d}일 ${hm(ISSUE_HOUR)}에 전월 이용분 명세서가 발급되고, 동의 마감은 ${deadlineDayOf(d)}일 ${hm(DEADLINE_HOUR)}입니다.${keep}`;
       const from = invoiceDayEffectiveFrom(now);
       const early = deadlineDayOf(d) === 10;
       /* 첫 적용 발급은 다음 달이라 12월에 바꾸면 다음 해다 — 해가 다르면 연도를 붙인다(fmtKoShortTimeY). */
       return `${periodLabel(from)} 이용분부터 적용: ${fmtKoShortTimeY(issueDate(from, d), now)} 발급 · 동의 마감 `
-        + `${fmtKoShortTimeY(agreeDeadline(from, d), now)} · 작성일자 ${early ? "이용한 달의 말일" : "동의한 날"}.${keep}`;
+        + `${fmtKoShortTimeY(agreeDeadline(from, d), now)} · 작성일자 ${early ? "이용 월의 말일" : "동의일"}.${keep}`;
     };
     const dayChip = () => html`매월 <b>${form.invoiceDay}일</b> 발급`;
 
@@ -468,7 +468,7 @@ export function mount(root, { nav }) {
             : html`<span class="dlg-val setco-none">지정된 담당자 없음</span>`}
           <button type="button" class="dlg-minibtn" data-action="go-billing">${bill ? "변경" : "지정하기"}</button>
         </div>
-        <p class="dlg-hintline">명세서·계산서·입금 기한 알림톡을 받는 사람입니다. 프로필 저장공간에서 지정합니다</p>
+        <p class="dlg-hintline">명세서·계산서·입금 기한 알림톡의 수신자입니다. 프로필 저장공간 메뉴에서 지정할 수 있습니다</p>
       </div>`;
 
     const st0 = footer();
@@ -498,13 +498,13 @@ export function mount(root, { nav }) {
             ${dlgRow({ k: "사업자등록증", top: true, v: html`
               <div class="setco-stack">
                 <div class="setco-inline" data-slot="attach">${attachCell()}</div>
-                <p class="dlg-hintline">이미지 또는 PDF(10MB 이하) · 사업자번호와 대표자명이 위 입력값과 같아야 합니다. 주민등록번호가 보이면 가리고 올려 주세요</p>
+                <p class="dlg-hintline">이미지 또는 PDF(10MB 이하) · 사업자번호와 대표자명이 위 입력값과 일치해야 합니다. 주민등록번호가 표시되어 있으면 가린 후 첨부해 주세요</p>
               </div>` })}
           </div>
           <input type="file" hidden data-license-file accept="image/*,application/pdf" />
         </section>
         <section>
-          ${dlgRule({ t: "계산서 수신", cap: "명세서 발급일과 계산서를 받을 곳" })}
+          ${dlgRule({ t: "계산서 수신", cap: "명세서 발급일과 계산서 수신처" })}
           <div class="dlg-rows">
             ${dlgRow({ k: "발급일", top: true, htmlFor: "setco-day", v: html`
               <div class="setco-stack">
@@ -565,7 +565,7 @@ export function mount(root, { nav }) {
       const file = t.files && t.files[0];
       t.value = ""; /* 같은 파일을 다시 골라도 change 가 나게 */
       if (!file) return;
-      if (file.size > MAX_FILE) { toast("10MB 이하 파일만 올릴 수 있습니다", "warn"); return; }
+      if (file.size > MAX_FILE) { toast("10MB 이하 파일만 첨부할 수 있습니다", "warn"); return; }
       try {
         /* 이미지는 축소해 dataURL 로, PDF 는 이름·크기만 남는다(image.js) */
         form.bizLicense = await attachmentOf(file);
@@ -582,7 +582,7 @@ export function mount(root, { nav }) {
       /* 누른 버튼이 다시 그려지며 사라졌다 — 키보드 사용자가 제자리를 잃지 않게 새 '변경' 으로 */
       const again = qs(panel, "[data-action='pick-license']");
       if (again) again.focus();
-      toast(`${form.bizLicense.name} 을 첨부했습니다. 저장하면 반영됩니다`);
+      toast(`${form.bizLicense.name} 파일을 첨부했습니다. 저장하면 반영됩니다`);
     });
     on(panel, "click", "[data-action='zoom-license']", () => {
       const a = form.bizLicense;
@@ -592,7 +592,7 @@ export function mount(root, { nav }) {
     /* 정산 담당은 담당자 저장공간이 정본이다(정산담당 1명 불변식이 거기 있다). 화면을 옮기면 라우터가 이 창을
        닫으므로, 저장하지 않은 수정이 있으면 떠나지 않는다(관리자 거래처 창 → 단가 화면과 같은 규칙). */
     on(panel, "click", "[data-action='go-billing']", () => {
-      if (changed()) { toast("저장하지 않은 수정이 있습니다. 저장하거나 취소한 뒤 이동해 주세요", "warn"); return; }
+      if (changed()) { toast("저장하지 않은 수정이 있습니다. 저장하거나 취소한 후 이동해 주세요", "warn"); return; }
       setFocusSection("profile", "contacts");
       nav("#/app/profile");
     });
@@ -609,7 +609,7 @@ export function mount(root, { nav }) {
       store.updateClient({ ...(currentClient() || client), ...patch });
       refreshClientBadge(); // 회사명을 고쳤으면 셸 배지도 같이
       const dayMsg = patch.invoiceDay
-        ? ` · 새 발급일은 ${fmtKoShortY(issueDate(invoiceDayEffectiveFrom(new Date()), patch.invoiceDay))} 발급분부터`
+        ? ` · 변경된 발급일은 ${fmtKoShortY(issueDate(invoiceDayEffectiveFrom(new Date()), patch.invoiceDay))} 발급분부터`
         : "";
       d.close();
       render();

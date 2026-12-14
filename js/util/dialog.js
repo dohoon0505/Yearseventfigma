@@ -175,7 +175,7 @@ export function openDeleteConfirm({ orderNo, eyebrow, title, desc, note, okLabel
     /* 에어브로는 **무엇을 지우는지**다 — 주문이면 주문번호,
        거래처면 호출부가 넘긴 식별자(접속 아이디·회사명). */
     eyebrow: eyebrow ?? orderNo,
-    title: title ?? "주문서를 삭제할까요?",
+    title: title ?? "주문서를 삭제하시겠습니까?",
     width: width || 440,
     onClose,
     /* ⚠️ 섹션 간격(`--sections`)을 쓰지 않는다 — `.dlg-desc + .dlg-note`(12px)와
@@ -184,12 +184,12 @@ export function openDeleteConfirm({ orderNo, eyebrow, title, desc, note, okLabel
     body: html`
       ${/* 주문 삭제의 기본 문장(약관 v0.3 T20 · 2026-11-11) — 화면(목록·정산)에서 빠질 뿐 기록은 보관 기간 동안 남긴다(저장 방식은 서버 몫).
            예전 '정산 근거에서 함께 사라지며' 는 기록까지 없어진다는 말로 읽혔다. 주문취소 권유는 '목록에 남기는' 길로 남긴다. */ ""}
-      ${body ?? html`<p class="dlg-desc">${desc ?? html`목록과 정산에서 빠지며 되돌릴 수 없습니다. 기록은 보관 기간 동안 남겨 둡니다.
-        목록에 남겨야 한다면 삭제 대신 <b>주문취소</b>를 사용하세요.`}</p>
+      ${body ?? html`<p class="dlg-desc">${desc ?? html`목록과 정산에서 제외되며 복구할 수 없습니다. 기록은 보관 기간 동안 유지됩니다.
+        목록에 유지해야 한다면 삭제 대신 <b>주문취소</b>를 사용하세요.`}</p>
       ${note ? html`<div class="dlg-note">${note}</div>` : ""}`}
       <button class="dlg-check" data-action="ack" aria-pressed="false">
         <span class="dlg-check__box" aria-hidden="true"></span>
-        <span>${checkLabel ?? "되돌릴 수 없음을 확인했습니다"}</span>
+        <span>${checkLabel ?? "복구할 수 없음을 확인했습니다"}</span>
       </button>`,
     hint: HINT_OFF,
     hintBlock: true,

@@ -57,7 +57,7 @@ export function openContactForm({ clientId = null, row = null, eyebrow = "담당
   };
   const ok = () => need().length === 0;
 
-  const HINT_OK = first ? "첫 담당자라 정산 · 회계 담당이 됩니다" : "정산담당을 옮기려면 다른 담당자를 지정하세요";
+  const HINT_OK = first ? "첫 담당자라 정산 · 회계 담당이 됩니다" : "정산담당을 변경하려면 다른 담당자를 지정하세요";
   /* ⚠️ 버튼만 흐려 두지 않는다 — **무엇이** 남았는지 그 자리에서 말한다(규약). 연락처를 적다 만 경우는 '남았습니다' 가 아니라
      무엇이 모자란지 말한다 — 칸에 글자가 있는데 '연락처가 남았다' 고 하면 이유를 찾아 헤맨다. 모자란 것은 contactPhoneNeed 가
      말한다(010 으로 시작하면 '010 번호는 숫자 11자리' — 기준을 화면에 손으로 적지 않는다). */
@@ -66,10 +66,10 @@ export function openContactForm({ clientId = null, row = null, eyebrow = "담당
     const partial = !!trim(form.phone) && !contactPhoneOk(form.phone);
     /* 칸이 자르지 않으므로(fmtContactPhone) 숫자가 많은 번호도 남는다 — 그때는 '끝까지' 가 아니라 '많다' 고 말한다. 숫자 밖의 글자
        ('+82' 등)가 섞인 값은 칸이 정형하지 않고 그대로 두므로 그 사실을 먼저 말한다. */
-    const lead = contactPhoneOdd(form.phone) ? "연락처에 다른 글자가 섞였습니다"
-      : contactPhoneLong(form.phone) ? "연락처 숫자가 너무 많습니다" : "연락처를 끝까지 입력하세요";
+    const lead = contactPhoneOdd(form.phone) ? "연락처에 허용되지 않는 문자가 포함되었습니다"
+      : contactPhoneLong(form.phone) ? "연락처 숫자가 너무 많습니다" : "연락처를 모두 입력하세요";
     if (n.length === 1 && partial) return `${lead}(${contactPhoneNeed(form.phone)})`;
-    return `필수 항목이 남았습니다: ${n.map((k) => (k === "연락처" && partial ? `연락처(${contactPhoneNeed(form.phone)})` : k)).join(" · ")}`;
+    return `필수 항목이 입력되지 않았습니다: ${n.map((k) => (k === "연락처" && partial ? `연락처(${contactPhoneNeed(form.phone)})` : k)).join(" · ")}`;
   };
 
   /* '지정됨' 표지의 tabindex=-1 은 '지정' 을 누른 직후 초점이 머무를 자리다(아래 setbill — 탭 순서에는 끼지 않는다). */
@@ -79,7 +79,7 @@ export function openContactForm({ clientId = null, row = null, eyebrow = "담당
       : html`<button type="button" class="pf-billset" data-action="setbill">지정</button>`;
 
   const body = html`
-    ${dlgRule({ t: "기본 정보", cap: "주문 요청자 목록에 함께 뜹니다" })}
+    ${dlgRule({ t: "기본 정보", cap: "주문 요청자 목록에 함께 표시됩니다" })}
     ${dlgRow({
       k: "성함", req: true, htmlFor: "pf-name",
       v: html`<input class="ord-in" id="pf-name" data-f="name" value="${form.name ?? ""}" placeholder="예) 홍길동" />`,
@@ -96,7 +96,7 @@ export function openContactForm({ clientId = null, row = null, eyebrow = "담당
     <div class="pf-set">
       <span class="pf-set__l">
         <b>배송완료 알림톡</b>
-        <span>주문마다 배송완료 알림을 받습니다</span>
+        <span>주문마다 배송완료 알림을 수신합니다</span>
       </span>
       <button type="button" class="toggle" role="switch" data-action="msg"
               aria-checked="${form.message === MSG_RECEIVE ? "true" : "false"}"
@@ -105,7 +105,7 @@ export function openContactForm({ clientId = null, row = null, eyebrow = "담당
     <div class="pf-set">
       <span class="pf-set__l">
         <b>정산 · 회계 담당</b>
-        <span>거래명세서 · 입금요청 알림톡을 받습니다</span>
+        <span>거래명세서 · 입금요청 알림톡을 수신합니다</span>
       </span>
       <span data-slot="bill">${billBody()}</span>
     </div>
@@ -113,7 +113,7 @@ export function openContactForm({ clientId = null, row = null, eyebrow = "담당
 
   const d = openDialog({
     eyebrow,
-    title: isNew ? "새 담당자를 등록합니다" : `${row.name} 담당자 수정`,
+    title: isNew ? "신규 담당자를 등록합니다" : `${row.name} 담당자 수정`,
     width: 560,
     body,
     hint: ok() ? HINT_OK : hintNo(),

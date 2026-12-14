@@ -36,19 +36,19 @@ export const isWithdrawn = (client) => !!client && client.status === WITHDRAWN;
  *  탈퇴 문구는 **자격 증명이 맞은 뒤에만** 보인다(login.js) — 아이디를 다시 쓸 수 없다는 말이 남의 계정을 알아내는 통로가 되지 않는다.
  *  탈퇴한 계정의 접속 아이디는 그대로 '쓰는 중' 이다(store.accountIdTaken) — 그래서 '다른 아이디로' 새로 가입하라고 말한다. */
 export function portalBlock(client) {
-  if (!client) return "계정 정보를 찾을 수 없습니다. 다시 로그인해 주세요.";
+  if (!client) return "계정 정보를 확인할 수 없습니다. 다시 로그인해 주세요.";
   switch (client.status || "활성") {
     case "활성":
       return null;
     case "승인대기":
-      return "가입 승인 심사 중입니다. 승인 안내를 받은 뒤 로그인할 수 있습니다.";
+      return "가입 승인 심사 중입니다. 승인 안내를 수신한 후 로그인할 수 있습니다.";
     /* 반려된 계정의 다시 신청은 다른 아이디로 새로 가입하는 길이다(T3 · 2026-11-11 — 반려된 접속 아이디도 '쓰는 중' 으로 남는다 · V19). */
     case "반려":
-      return `가입이 반려되었습니다${client.rejectReason ? ` (사유: ${client.rejectReason})` : ""}. 다시 신청하시려면 다른 아이디로 새로 가입해 주세요. 고객센터(${CS_PHONE})로 문의해 주세요.`;
+      return `가입이 반려되었습니다${client.rejectReason ? ` (사유: ${client.rejectReason})` : ""}. 다시 신청하시려면 다른 아이디로 신규 가입해 주세요. 고객센터(${CS_PHONE})로 문의해 주세요.`;
     case WITHDRAWN:
-      return `탈퇴한 계정입니다. 다시 이용하시려면 다른 아이디로 새로 가입해 주세요. 궁금한 점은 고객센터(${CS_PHONE})로 문의해 주세요.`;
+      return `탈퇴한 계정입니다. 다시 이용하시려면 다른 아이디로 신규 가입해 주세요. 궁금한 점은 고객센터(${CS_PHONE})로 문의해 주세요.`;
     default:
-      return `지금은 이용할 수 없는 계정입니다. 고객센터(${CS_PHONE})로 문의해 주세요.`;
+      return `현재 이용할 수 없는 계정입니다. 고객센터(${CS_PHONE})로 문의해 주세요.`;
   }
 }
 

@@ -61,10 +61,10 @@ export const SITE_SECTIONS = Object.freeze([
 export const SITE_REQUIRED = Object.freeze([
   Object.freeze({ key: "name", section: "basic", field: "name", label: "사이트 이름", short: "사이트 이름" }),
   Object.freeze({ key: "phone", section: "basic", field: "phone", label: "고객센터 번호", short: "고객센터 번호" }),
-  Object.freeze({ key: "companies", section: "people", field: "companies", label: "회사 1곳 이상(모든 회사가 계정에 이어짐)", short: "회사 계정" }),
+  Object.freeze({ key: "companies", section: "people", field: "companies", label: "회사 1개 이상(모든 회사가 계정에 연결됨)", short: "회사 계정" }),
   Object.freeze({ key: "departments", section: "people", field: "departments", label: "부서 1개 이상", short: "부서 목록" }),
-  Object.freeze({ key: "products", section: "display", field: "categories", label: "보이는 상품 1개 이상", short: "보이는 상품" }),
-  Object.freeze({ key: "homeFaq", section: "faq", field: "faq", label: "홈에 보일 질문 1개 이상", short: "홈 질문" }),
+  Object.freeze({ key: "products", section: "display", field: "categories", label: "노출 상품 1개 이상", short: "노출 상품" }),
+  Object.freeze({ key: "homeFaq", section: "faq", field: "faq", label: "홈 노출 질문 1개 이상", short: "홈 질문" }),
 ]);
 
 /** 글 칸 — 한도 · 칸 이름(오류 글) · 구역. 줄 종류(kind)마다 칸이 정해져 있다(SITE_ROW_FIELDS). */
@@ -73,15 +73,15 @@ export const SITE_FIELD = Object.freeze({
   phone: { word: "고객센터 번호", max: SITE_MAX.phone, section: "basic" },
   desc: { word: "사이트 설명", max: SITE_MAX.desc, section: "basic" },
   hours: { word: "배송 가능 시간 안내", max: SITE_MAX.hours, section: "basic" },
-  closedMessage: { word: "닫음 안내 글", max: SITE_MAX.closedMessage, section: "status" },
+  closedMessage: { word: "비공개 안내 문구", max: SITE_MAX.closedMessage, section: "status" },
   company: { word: "회사 이름", max: SITE_MAX.company, section: "people" },
   department: { word: "부서 이름", max: SITE_MAX.department, section: "people" },
   category: { word: "분류 이름", max: SITE_MAX.category, section: "display" },
   blurb: { word: "한 줄 설명", max: SITE_MAX.blurb, section: "display" },
   section: { word: "섹션 제목", max: SITE_MAX.section, section: "display" },
-  tag: { word: "표지 글", max: SITE_MAX.tag, section: "display" },
-  label: { word: "사이트에 보일 이름", max: SITE_MAX.label, section: "display" },
-  substitute: { word: "대체상품 글", max: SITE_MAX.substitute, section: "display" },
+  tag: { word: "표지 문구", max: SITE_MAX.tag, section: "display" },
+  label: { word: "사이트 표시 이름", max: SITE_MAX.label, section: "display" },
+  substitute: { word: "대체상품 문구", max: SITE_MAX.substitute, section: "display" },
   question: { word: "질문", max: SITE_MAX.question, section: "faq" },
   answer: { word: "답", max: SITE_MAX.answer, section: "faq" },
   phrase: { word: "문구", max: SITE_MAX.phrase, section: "ribbon" },
@@ -250,7 +250,7 @@ export function siteAccountChoices(pid) {
 }
 const isActiveAccount = (a) => !!a && a.status === "활성" && !a.withdrawn && !a.hidden;
 /** 계정이 활성이 아닐 때의 상태 낱말 — 감춤 > 탈퇴 > 그 밖 상태 이름. */
-const inactiveWord = (a) => (a.hidden ? "목록에서 감춤" : a.withdrawn ? "탈퇴" : a.status || "확인 필요");
+const inactiveWord = (a) => (a.hidden ? "목록 미노출" : a.withdrawn ? "탈퇴" : a.status || "확인 필요");
 
 /** 회사 선택지마다 계정 상태 — { [회사 id]: { state, fresh, level, account, text } }
  *    state: "ok"(딸린 활성 계정) · "none"(계정을 고르지 않음) · "gone"(그 계정이 이 제휴기업에 딸린 계정이 아님 — 끊긴 · 지운 계정) ·
@@ -284,23 +284,23 @@ export function siteCompanyStates(pid, draft) {
 }
 /** 회사 줄 아래 글(시안 people-none · people-left · 그 밖은 같은 꼴로 지은 글) — 회사 이름 바로 뒤에 조사를 붙이지 않는다('‘…’ 선택지에'). */
 export function siteCompanyText(state, level, name, account) {
-  if (state === "none") return `‘${name}’ 선택지에 주문을 받을 거래처 계정이 없습니다. 계정을 고르거나 선택지를 삭제해 주세요.`;
-  if (state === "gone") return `‘${name}’ 선택지에 이어진 거래처 계정이 이 제휴기업에 딸려 있지 않습니다. 계정을 다시 골라 주세요.`;
-  if (state === "inactive" && level === "error") return `‘${name}’ 선택지에 고른 계정은 활성이 아니라 고를 수 없습니다. 활성 계정을 골라 주세요.`;
-  /* 감춘 계정은 낱말('목록에서 감춤')이 '… 상태라' 자리에 맞지 않아 문장을 따로 둔다(2026-12-03 검토) */
-  if (state === "inactive" && account && account.word === "목록에서 감춤") return "이 회사에 이어진 거래처 계정은 목록에서 감춘 계정이라 신청을 받을 수 없습니다. 다른 계정을 골라 주세요.";
-  if (state === "inactive") return `이 회사에 이어진 거래처 계정이 ${account ? account.word : "활성이 아닌"} 상태라 신청을 받을 수 없습니다. 다른 계정을 골라 주세요.`;
+  if (state === "none") return `‘${name}’ 선택지에 주문 접수 거래처 계정이 없습니다. 계정을 선택하거나 선택지를 삭제해 주세요.`;
+  if (state === "gone") return `‘${name}’ 선택지의 거래처 계정이 이 제휴기업에 연결되어 있지 않습니다. 계정을 다시 선택해 주세요.`;
+  if (state === "inactive" && level === "error") return `‘${name}’ 선택지에 선택한 계정은 활성 상태가 아니어서 선택할 수 없습니다. 활성 계정을 선택해 주세요.`;
+  /* 감춘 계정은 낱말('목록 미노출')이 '… 상태여서' 자리에 맞지 않아 문장을 따로 둔다(2026-12-03 검토) */
+  if (state === "inactive" && account && account.word === "목록 미노출") return "이 회사에 연결된 거래처 계정은 목록 미노출 계정이어서 신청을 접수할 수 없습니다. 다른 계정을 선택해 주세요.";
+  if (state === "inactive") return `이 회사에 연결된 거래처 계정이 ${account ? account.word : "활성이 아닌"} 상태여서 신청을 접수할 수 없습니다. 다른 계정을 선택해 주세요.`;
   return "";
 }
 /** 활성이 아닌 계정에 이어진 회사가 있을 때의 호박 상자(시안 people-left). */
 export const SITE_INACTIVE_NOTE = Object.freeze({
-  strong: "계정이 활성이 아닌 회사가 있어도 다른 값의 저장은 막지 않습니다.",
-  text: "그 회사를 고른 신청은 접수되지 않습니다.",
+  strong: "계정이 활성이 아닌 회사가 있어도 다른 항목의 저장은 제한하지 않습니다.",
+  text: "그 회사를 선택한 신청은 접수되지 않습니다.",
 });
 /** 같은 상자 — 활성 계정에 이어진 회사가 하나도 남지 않았을 때(공개 필수 '회사' 가 비어 공개 중인 사이트는 저장이 막힌다 · 명세 6.12 ·
  *  지은 글 · 2026-12-03 2차 검토 — 위 굵은 줄 '막지 않습니다' 가 사실과 달랐다). */
 export const SITE_INACTIVE_NOTE_NONE = Object.freeze({
-  strong: "활성 계정에 이어진 회사가 없어 공개 중인 사이트는 저장할 수 없습니다. 다른 계정을 고르거나 사이트를 닫아 주세요.",
+  strong: "활성 계정에 연결된 회사가 없어 공개 중인 사이트는 저장할 수 없습니다. 다른 계정을 선택하거나 사이트를 비공개로 전환해 주세요.",
   text: SITE_INACTIVE_NOTE.text,
 });
 /** 호박 상자 글 고르기 — states = siteCompanyStates 결과. 활성 계정에 이어진 회사(state ok)가 남아 있으면 SITE_INACTIVE_NOTE. */
@@ -311,8 +311,8 @@ export const siteInactiveNote = (states) =>
 export function siteAccountsNote(pid) {
   if (siteAccountChoices(pid).length) return "";
   return (partnerView(pid)?.accounts || []).length
-    ? "공통 구역에 딸린 계정 가운데 활성 계정이 없습니다."
-    : "공통 구역에 딸린 거래처 계정이 없습니다. 먼저 계정을 이어 주세요.";
+    ? "공통 구역에 연결된 계정 가운데 활성 계정이 없습니다."
+    : "공통 구역에 연결된 거래처 계정이 없습니다. 공통 구역에서 먼저 계정을 연결해 주세요.";
 }
 
 /** 보이는 진열 줄인가 — 섹션 · 줄이 모두 보임이고 카탈로그에 있는 상품(공개 필수 '보이는 상품' · 미리보기 · 가격이 같은 판정). */
@@ -474,11 +474,11 @@ export function sitePriceInfo(pid, draft) {
  *  한 벌: 글 하나(끝 '지금 보이는 가격: {계정} 계정' — 시안의 ' · ' 를 쌍점으로 고쳐 옮김) · 이어진 계정 없음: 끝 문장(지은 글) ·
  *  계정마다 다름: 호박 상자 굵은 줄 + 둘째 줄. */
 export function sitePriceNote(info) {
-  const base = "가격은 이어진 거래처 계정의 적용 단가입니다. 수정은 거래처 상품단가에서 합니다.";
+  const base = "가격은 연결된 거래처 계정의 적용 단가입니다. 거래처 상품단가 메뉴에서 수정할 수 있습니다.";
   /* 둘째 줄 첫 문장은 시안 display-multi 글(주문 금액은 신청인이 고른 회사에 이어진 계정의 단가 — 결정 S9) */
-  if (info.diffCount > 0) return { tone: "amber", strong: `회사마다 이어진 계정의 단가가 다른 상품이 ${info.diffCount}개 있습니다.`, text: `신청인이 고른 회사의 계정 단가가 적용됩니다. ${base}` };
-  if (info.noAccount) return { tone: "plain", strong: "", text: `${base} 이어진 계정이 없어 가격을 보일 수 없습니다.` };
-  return { tone: "plain", strong: "", text: `${base} 지금 보이는 가격: ${accountWord(info.shownLabel)}` };
+  if (info.diffCount > 0) return { tone: "amber", strong: `회사마다 연결된 계정의 단가가 상이한 상품이 ${info.diffCount}개 있습니다.`, text: `신청인이 선택한 회사의 계정 단가가 적용됩니다. ${base}` };
+  if (info.noAccount) return { tone: "plain", strong: "", text: `${base} 연결된 계정이 없어 가격을 표시할 수 없습니다.` };
+  return { tone: "plain", strong: "", text: `${base} 현재 표시되는 가격: ${accountWord(info.shownLabel)}` };
 }
 /** 상품 싣기 창의 목록 — 카탈로그 전부(ALL_PRODUCTS 차례 = 분류 차례) → [{ productKey, name, category, price, accountLabel, taken }]
  *  price = 첫 회사 계정의 적용 단가(이어진 활성 계정이 없으면 null) · taken = 그 섹션에 이미 있음(고를 수 없다 — 다른 섹션은 다시 싣기). */
@@ -706,13 +706,13 @@ export function siteImageCheck(file) {
 }
 /** 그림 칸 오류 글(시안 banner) — type 형식 거부 · size 용량 초과 · fail 실패(줄이지 못함). */
 export function siteImageErrorText(kind) {
-  if (kind === "type") return "이 파일 형식은 올릴 수 없습니다.";
+  if (kind === "type") return "이 파일 형식은 업로드할 수 없습니다.";
   if (kind === "size") return `파일이 너무 큽니다. ${SITE_IMAGE_MAX_MB}MB 이하로 줄여 주세요.`;
-  if (kind === "fail") return "올리지 못했습니다. 다시 올려 주세요.";
+  if (kind === "fail") return "업로드하지 못했습니다. 다시 업로드해 주세요.";
   return "";
 }
 /** 받는 형식 안내(시안 banner 머리 아래 글). */
-export const SITE_IMAGE_HELP = `사진은 JPG · PNG 파일만, 1장에 ${SITE_IMAGE_MAX_MB}MB까지 올릴 수 있습니다.`;
+export const SITE_IMAGE_HELP = `사진은 JPG · PNG 파일만, 1장에 ${SITE_IMAGE_MAX_MB}MB까지 업로드할 수 있습니다.`;
 /** 그림 칸 이름 — "share"(공유 그림) · "banner:{분류 id}" · "photo:{분류 id}". */
 const slotRef = (draft, slot) => {
   if (slot === "share") return { obj: draft.basic, key: "shareImage" };
@@ -773,9 +773,9 @@ export function partnerSiteSave(pid, draft, opts = {}) {
 /** 머리 줄 상태 넷(시안 bar-*). */
 export const SITE_BAR_TEXT = Object.freeze({
   savedOpen: "모두 저장되었습니다. 사이트에 반영되어 있습니다.",
-  savedClosed: "저장되었습니다. 사이트가 닫혀 있어 공개하면 반영됩니다.",
+  savedClosed: "저장되었습니다. 사이트가 비공개 상태여서 공개하면 반영됩니다.",
   dirty: "저장하지 않은 변경 사항이 있습니다.",
-  failed: "저장하지 못했습니다. 변경 사항은 그대로 있습니다.",
+  failed: "저장하지 못했습니다. 변경 사항은 유지됩니다.",
 });
 /** 머리 줄 상태 — saved(저장본) · draft(작업본) · opts.failed(바로 앞 저장이 STORAGE_FULL 이고 그 뒤로 작업본이 그대로) →
  *  { key: "savedOpen" | "savedClosed" | "dirty" | "failed", dirty, text }. 저장본과 같아지면 '저장됨' 으로 돌아간다. */
@@ -785,15 +785,15 @@ export function siteBarState(saved, draft, opts = {}) {
   return { key, dirty, text: SITE_BAR_TEXT[key] };
 }
 /** 공개 상태 칩 글. */
-export const siteStatusWord = (status) => (status === "OPEN" ? "공개 중" : "닫음");
-/** 빨간 칩 '필수 항목 N개 남음'(0 이면 ""). */
-export const siteRequiredChip = (n) => (n > 0 ? `필수 항목 ${n}개 남음` : "");
+export const siteStatusWord = (status) => (status === "OPEN" ? "공개 중" : "비공개");
+/** 빨간 칩 '필수 항목 N개 미입력'(0 이면 ""). */
+export const siteRequiredChip = (n) => (n > 0 ? `필수 항목 ${n}개 미입력` : "");
 const shortNames = (missing) => missing.map((m) => m.short).join(" · ");
 /** 저장을 눌렀는데 공개 필수로 막혔을 때의 띠(시안 errors · role=alert). */
 export const siteSaveBlockText = (missing) =>
-  `필수 항목 ${missing.length}개(${shortNames(missing)})를 채워야 저장할 수 있습니다. 공개 중인 사이트는 필수 값을 비운 채 저장할 수 없습니다.`;
+  `필수 항목 ${missing.length}개(${shortNames(missing)})를 입력해야 저장할 수 있습니다. 공개 중인 사이트는 필수 항목을 입력하지 않은 채 저장할 수 없습니다.`;
 /** 저장을 눌렀는데 오류(errors)로 막혔을 때의 띠(지은 글 — 시안에 없다). 칸마다의 글은 errors[].text. */
-export const siteSaveErrorText = (errors) => `확인이 필요한 값이 ${errors.length}개 있어 저장할 수 없습니다. ${errors[0] ? errors[0].text : ""}`.trim();
+export const siteSaveErrorText = (errors) => `확인이 필요한 항목이 ${errors.length}개 있어 저장할 수 없습니다. ${errors[0] ? errors[0].text : ""}`.trim();
 /** 공개 상태 상자(시안 first · closed · reopen-block) — 공개 중이면 null(상자 없음).
  *  → { tone: "danger" | "info", strong, text } — 처음(저장한 적 없음)은 둘째 줄 '지금 사이트 코드의 값을 옮겨 오기 전입니다.',
  *  다시 공개가 막혔을 때(opts.blocked)는 괄호에 짧은 이름을 넣는다. */
@@ -801,9 +801,9 @@ export function siteStatusBox(status, missing, opts = {}) {
   if (status === "OPEN") return null;
   if (missing.length) {
     const names = opts.blocked ? `(${shortNames(missing)})` : "";
-    return { tone: "danger", strong: `필수 항목 ${missing.length}개${names}를 채워야 사이트를 공개할 수 있습니다.`, text: opts.saved ? "" : "지금 사이트 코드의 값을 옮겨 오기 전입니다." };
+    return { tone: "danger", strong: `필수 항목 ${missing.length}개${names}를 입력해야 사이트를 공개할 수 있습니다.`, text: opts.saved ? "" : "현재 사이트 코드의 내용을 이관하기 전입니다." };
   }
-  return { tone: "info", strong: "사이트가 닫혀 있습니다.", text: "방문자에게는 아래 닫음 안내 글만 보이고 신청을 받지 않습니다. 저장한 값은 공개하면 반영됩니다." };
+  return { tone: "info", strong: "사이트가 비공개 상태입니다.", text: "방문자에게는 아래 비공개 안내 문구만 표시되고 신청을 접수하지 않습니다. 저장한 내용은 공개하면 반영됩니다." };
 }
 /** 칸 아래 오류 줄 · 작은 창 푸터의 글 — 검사 오류 하나 → 문장(조사는 정해진 칸 이름에). */
 export function siteErrorText(err) {
@@ -811,11 +811,11 @@ export function siteErrorText(err) {
   const word = (SITE_FIELD[err.field] || {}).word || "";
   if (err.kind === "required") return `${eul(word)} 입력해 주세요.`;
   if (err.kind === "tooLong") return `${eun(word)} ${err.max}자까지 입력할 수 있습니다.`;
-  if (err.kind === "closedRequired") return "사이트를 닫을 때 방문자에게 보일 안내 글을 입력해 주세요.";
-  if (err.kind === "product") return "관리자 사이트 상품 목록에 없는 상품입니다. 진열에서 빼거나 다른 상품을 골라 주세요.";
-  if (err.kind === "duplicate") return "같은 섹션에 같은 상품이 이미 있습니다.";
-  if (err.kind === "ribbonDefault") return "기본 문구가 문구 목록에 없습니다. 기본 문구를 다시 골라 주세요.";
-  if (err.kind === "image") return "그림을 찾지 못했습니다. 다시 올려 주세요.";
+  if (err.kind === "closedRequired") return "사이트를 비공개로 전환할 때 방문자에게 표시할 안내 문구를 입력해 주세요.";
+  if (err.kind === "product") return "관리자 사이트 상품 목록에 없는 상품입니다. 진열에서 제외하거나 다른 상품을 선택해 주세요.";
+  if (err.kind === "duplicate") return "같은 섹션에 이미 진열된 상품입니다.";
+  if (err.kind === "ribbonDefault") return "기본 문구가 문구 목록에 없습니다. 기본 문구를 다시 선택해 주세요.";
+  if (err.kind === "image") return "그림을 확인할 수 없습니다. 다시 업로드해 주세요.";
   return "";
 }
 /** 삭제 확인 창의 글(시안 X06-faq-del 꼴) — '‘{이름}’ {낱말}을/를 삭제합니다. 저장하면 사이트에서도 사라집니다.'
@@ -824,15 +824,15 @@ export function siteDeleteText(info) {
   if (!info) return "";
   const word = (SITE_KIND[info.kind] || {}).word || "";
   const head = info.kind === "item"
-    ? `‘${info.name}’ 상품을 진열에서 뺍니다. 저장하면 사이트에서도 사라집니다.`
+    ? `‘${info.name}’ 상품을 진열에서 제외합니다. 저장하면 사이트에서도 사라집니다.`
     : `‘${info.name}’ ${eul(word)} 삭제합니다. 저장하면 사이트에서도 사라집니다.`;
   let more = "";
   /* 진열 줄은 구역 머리 캡션(시안 '진열 칸 N')과 같은 낱말로 부른다(2026-12-03 2차 검토 — 예전 '진열 상품') */
-  if (info.kind === "category" && info.sections && info.items) more = ` 이 분류의 섹션 ${info.sections}개와 진열 칸 ${info.items}개도 함께 빠집니다.`;
-  else if (info.kind === "category" && info.sections) more = ` 이 분류의 섹션 ${info.sections}개도 함께 빠집니다.`; // 칸이 0개면 '진열 칸 0개도' 라고 하지 않는다
-  else if (info.kind === "section" && info.items) more = ` 이 섹션의 진열 칸 ${info.items}개도 함께 빠집니다.`;
+  if (info.kind === "category" && info.sections && info.items) more = ` 이 분류의 섹션 ${info.sections}개와 진열 상품 ${info.items}개도 함께 삭제됩니다.`;
+  else if (info.kind === "category" && info.sections) more = ` 이 분류의 섹션 ${info.sections}개도 함께 삭제됩니다.`; // 칸이 0개면 '진열 칸 0개도' 라고 하지 않는다
+  else if (info.kind === "section" && info.items) more = ` 이 섹션의 진열 상품 ${info.items}개도 함께 삭제됩니다.`;
   return head + more;
 }
 /** 기본 문구 삭제 막힘 창(시안 X06-ribbon-block · '쓰고' → '사용하고'로 고쳐 옮김) — group = 리본 분류 이름(정해진 낱말 '근조' · '결혼'). */
 export const siteRibbonBlockText = (group) =>
-  `이 문구는 ${group} 기본 문구로 사용하고 있어 삭제할 수 없습니다. 다른 문구를 기본 문구로 고른 뒤 삭제해 주세요.`;
+  `이 문구는 ${group} 기본 문구로 사용하고 있어 삭제할 수 없습니다. 다른 문구를 기본 문구로 선택한 후 삭제해 주세요.`;

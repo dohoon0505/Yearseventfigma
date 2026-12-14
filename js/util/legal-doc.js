@@ -247,7 +247,7 @@ export function legalNotice(kind, now = new Date()) {
   if (!own) links.push({ label: legalWord(kind).now, to: "current", kind, cur: true });
   return {
     title: both ? "이용약관이 개정되고 개인정보 처리방침이 변경됩니다" : t ? "이용약관이 개정됩니다" : "개인정보 처리방침이 변경됩니다",
-    when: `${fmtLongDate(eff.effective)}부터 시행 · ${eff.left}일 남음`,
+    when: `${fmtLongDate(eff.effective)}부터 시행 · 잔여 ${eff.left}일`,
     items,
     consent,
     links,

@@ -71,7 +71,7 @@ export function openRowPicker(o) {
     ? dlgPick({
         v: MANUAL,
         name: man.label || "직접 입력",
-        sub: man.hint || "목록에 없는 사람",
+        sub: man.hint || "목록에 없는 경우",
         sel: pick === MANUAL,
       })
     : "";
@@ -195,13 +195,13 @@ const AU_MODES = [
   { k: "obit", seg: "부고장 자동입력", label: "부고장 링크", ph: "https://..." },
   { k: "wed", seg: "청첩장 자동입력", label: "청첩장 링크", ph: "https://..." },
   { k: "text", seg: "텍스트 인식", label: "주문 문자 본문",
-    ph: "받은 문자를 그대로 붙여 넣으세요\n\n예) 대구광역시 수성구 예시로 123\n송정섭님 (010-0000-0000)\n생신을 진심으로 축하드립니다" },
+    ph: "수신한 문자 원문을 붙여 넣으세요\n\n예) 대구광역시 수성구 예시로 123\n송정섭님 (010-0000-0000)\n생신을 진심으로 축하드립니다" },
 ];
 const AU_FOOT = "금액과 상품은 직접 확인해 주세요";
 const auMode = (k) => AU_MODES.find((m) => m.k === k) || AU_MODES[0];
 const auHint = (k) =>
   k === "text"
-    ? "주소 · 받는분 · 연락처 · 일시 · 리본문구 · 보내는분을 문장에서 찾아 채웁니다. 못 읽은 줄은 요청사항에 남깁니다."
+    ? "주소 · 받는분 · 연락처 · 일시 · 리본문구 · 보내는분을 문장에서 인식해 자동 입력합니다. 인식하지 못한 줄은 요청사항에 기록합니다."
     : `인식 가능한 링크 · ${AUTOFILL_HINT}`;
 /* 채운 항목을 사람 말로 — 토스트가 "무엇이 들어갔는지"를 말해야 담당자가 확인할 곳을 안다.
    순서는 주문서에 놓인 순서를 따른다(파서가 읽은 순서가 아니라). `time`·`vague` 는
@@ -226,7 +226,7 @@ const gotText = (got, { noTime = false } = {}) => {
 
 /* 링크 자동작성을 감춘 동안(`LINK_AUTOFILL_ON` false — N24 ② · 시안 O-9)의 텍스트 칸 하나 모양.
    켜면 이 값들을 쓰지 않고 예전 세그먼트 셋 화면이 그대로 돌아온다. */
-const AU_TEXT_ONLY = { label: "텍스트 인식", ph: "거래처가 보낸 주문 문자를 붙여 넣어 주세요" };
+const AU_TEXT_ONLY = { label: "텍스트 인식", ph: "거래처에서 수신한 주문 문자를 붙여 넣어 주세요" };
 let auSeq = 0;
 
 export function openAutofill({ toast, onApply }) {
@@ -237,7 +237,7 @@ export function openAutofill({ toast, onApply }) {
 
   const d = openDialog({
     eyebrow: "주문서 자동작성",
-    title: "무엇으로 채울까요?",
+    title: textOnly ? "주문 문자로 자동작성" : "자동작성 방법 선택",
     width: textOnly ? 560 : 540,
     bodyClass: "dlg-body--sections",
     body: textOnly
@@ -358,13 +358,13 @@ export function openAutofill({ toast, onApply }) {
     if (mode === "text") {
       const t = parseOrderText(raw, { catalog: ALL_PRODUCTS.map((p) => p.product) });
       if (!t) {
-        showErr("문자에서 읽을 수 있는 항목이 없습니다. 배송지·받는분·연락처·일시·리본문구가 들어 있는지 확인해 주세요.");
+        showErr("문자에서 읽을 수 있는 항목이 없습니다. 배송지·받는분·연락처·일시·리본문구가 포함되어 있는지 확인해 주세요.");
         return;
       }
       d.close();
       onApply({ source: "text", ...t });
       const what = gotText(t.got, { noTime: !t.time });
-      toast(what ? `문자에서 ${what}${eul(what)} 채웠습니다` : "문자에서 배송 정보를 불러왔습니다", "ok");
+      toast(what ? `문자에서 ${what}${eul(what)} 자동 입력했습니다` : "문자에서 배송 정보를 불러왔습니다", "ok");
       return;
     }
     const res = parseOrderUrl(raw);
@@ -375,8 +375,8 @@ export function openAutofill({ toast, onApply }) {
     if (mode !== "text" && res.kind !== mode) {
       showErr(
         mode === "obit"
-          ? "청첩장 링크입니다. '청첩장 자동입력'으로 변경하거나 부고장 링크를 넣으세요."
-          : "부고장 링크입니다. '부고장 자동입력'으로 변경하거나 청첩장 링크를 넣으세요.",
+          ? "청첩장 링크입니다. '청첩장 자동입력'으로 변경하거나 부고장 링크를 입력하세요."
+          : "부고장 링크입니다. '부고장 자동입력'으로 변경하거나 청첩장 링크를 입력하세요.",
       );
       return;
     }

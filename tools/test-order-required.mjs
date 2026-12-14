@@ -86,16 +86,16 @@ eq("⑤ 리본문구 하나", line({ ...FULL_B2B, ribbonPhrase: "" }, "B2B"), { 
 eq("⑤ 받는분 · 보내는분", line({ ...FULL_B2B, recipientName: "", ribbonSender: "" }, "B2B"), { head: "필수 2건: 받는분 · 보내는분", tail: "" });
 eq("⑤ 날짜만", line({ ...FULL_B2B, deliverAt: "2026-12-05" }, "B2B").head, "필수 1건: 배송 시각");
 eq("⑤ 주문자 연락처 비움 — 까닭까지", Q.requiredText(Q.requiredGapsOf({ ...FULL_B2C, ordererPhone: "" }, "B2C")),
-  "필수 1건: 주문자 연락처. 주문자 연락처는 배송완료 알림을 받는 번호입니다.");
+  "필수 1건: 주문자 연락처. 주문자 연락처는 배송완료 알림을 수신하는 번호입니다.");
 eq("⑤ 주문자 연락처 · 보내는분", Q.requiredText(Q.requiredGapsOf({ ...FULL_B2C, ordererPhone: "", ribbonSender: "" }, "B2C")),
-  "필수 2건: 주문자 연락처 · 보내는분. 주문자 연락처는 배송완료 알림을 받는 번호입니다.");
+  "필수 2건: 주문자 연락처 · 보내는분. 주문자 연락처는 배송완료 알림을 수신하는 번호입니다.");
 eq("⑤ 번호 꼴 틀림", line({ ...FULL_B2C, ordererPhone: "010-0000-30" }, "B2C"), {
-  head: "필수 1건: 주문자 연락처 · 번호 형식이 맞지 않습니다",
-  tail: ". 010-0000-0000 처럼 입력해 주세요. 배송완료 알림을 받는 번호입니다.",
+  head: "필수 1건: 주문자 연락처 · 번호 형식이 올바르지 않습니다",
+  tail: ". 010-0000-0000 처럼 입력해 주세요. 배송완료 알림을 수신하는 번호입니다.",
 });
-eq("⑤ 번호 꼴 + 다른 빈 칸", line({ ...FULL_B2C, ordererPhone: "010", ribbonSender: "" }, "B2C").head, "필수 2건: 주문자 연락처 · 보내는분 · 번호 형식이 맞지 않습니다");
+eq("⑤ 번호 꼴 + 다른 빈 칸", line({ ...FULL_B2C, ordererPhone: "010", ribbonSender: "" }, "B2C").head, "필수 2건: 주문자 연락처 · 보내는분 · 번호 형식이 올바르지 않습니다");
 eq("⑤ 여덟 칸 모두", line({}, "B2C").head, "필수 8건: 주문자 · 주문자 연락처 · 주문상품 · 배송일시 · 배송지 · 받는분 · 리본문구 · 보내는분");
-eq("⑤ 자리표시 · 꼬리표 낱말", [Q.MISSING_PLACEHOLDER, Q.EDITED_TAG, Q.PHONE_BAD_TAG], ["비어 있음 · 필수", "수정함", "형식 틀림"]);
+eq("⑤ 자리표시 · 꼬리표 낱말", [Q.MISSING_PLACEHOLDER, Q.EDITED_TAG, Q.PHONE_BAD_TAG], ["미입력 · 필수", "수정함", "형식 오류"]);
 
 /* ⑥ 시드 주문 */
 const b2b = b2bList(), b2c = B2C.b2cList();
@@ -109,10 +109,10 @@ eq("⑦ 번호 없음", Q.b2cNotifyOk({ ...FULL_B2C, ordererPhone: "" }), false)
 eq("⑦ 번호 꼴 틀림", Q.b2cNotifyOk({ ...FULL_B2C, ordererPhone: "010-0000" }), false);
 eq("⑦ 주문 없음", Q.b2cNotifyOk(null), false);
 eq("⑦ 이력 글", [Q.DELIVERED_LINE, Q.b2cNotifyLine(FULL_B2C), Q.b2cNotifyLine({ ...FULL_B2C, ordererPhone: "" })],
-  ["배송완료로 변경", "배송완료 알림 · 주문자", "배송완료 알림 · 받을 사람 없음"]);
+  ["배송완료로 변경", "배송완료 알림 · 주문자", "배송완료 알림 · 수신자 없음"]);
 eq("⑦ 이력에 사람 이름 없음", [Q.b2cNotifyLine(FULL_B2C)].some((t) => t.includes("홍예시")), false);
 eq("⑦ 토스트 — 번호 있음", Q.deliveredToast(true), "배송완료로 변경했습니다. 배송완료 알림 발송을 요청했습니다.");
-eq("⑦ 토스트 — 받을 사람 없음", Q.deliveredToast(false), "배송완료로 변경했습니다. 받을 사람이 없어 배송완료 알림은 발송되지 않습니다.");
+eq("⑦ 토스트 — 받을 사람 없음", Q.deliveredToast(false), "배송완료로 변경했습니다. 수신자가 없어 배송완료 알림은 발송되지 않습니다.");
 {
   // b2cSetStatus — 주문접수 주문을 배송완료로: 번호가 있으면 notified true + 두 줄
   const mk = (over) => B2C.b2cUpsert({ ...FULL_B2C, id: B2C.b2cNewId(), orderNo: B2C.b2cNextOrderNo(), receivedAt: "2026-12-03 09:00", status: "주문접수",
@@ -126,7 +126,7 @@ eq("⑦ 토스트 — 받을 사람 없음", Q.deliveredToast(false), "배송완
   B2C.b2cSetStatus(b.id, "배송완료");
   const lb = B2C.b2cList().find((o) => o.id === b.id);
   eq("⑦ 스테퍼 — 번호 없음 notified", [lb.status, lb.notified], ["배송완료", false]);
-  eq("⑦ 스테퍼 — 번호 없음 이력 두 줄", lb.history.slice(-2).map((h) => h.label), ["배송완료로 변경", "배송완료 알림 · 받을 사람 없음"]);
+  eq("⑦ 스테퍼 — 번호 없음 이력 두 줄", lb.history.slice(-2).map((h) => h.label), ["배송완료로 변경", "배송완료 알림 · 수신자 없음"]);
   // 다른 상태 전환은 예전 그대로
   const c = mk({ status: "접수대기" });
   B2C.b2cSetStatus(c.id, "주문접수");

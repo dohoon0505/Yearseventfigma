@@ -47,7 +47,7 @@ import { leaveOrAsk } from "../util/leave-guard.js";
 
 const SAVE_FAIL = "저장하지 못했습니다. 브라우저 저장 공간이 부족합니다"; // 공용 저장 실패 문구(admin-b2c-channels 와 같은 글)
 const CHANGED = "그사이 목록이 변경되었습니다.";
-const LEAD = "이 기업에만 다른 점을 모아 봅니다. 주문과 정산은 거래처 주문관리와 거래처 정산회계에서 처리합니다.";
+const LEAD = "이 기업의 특이사항을 모아 확인합니다. 주문과 정산은 거래처 주문관리와 거래처 정산회계 메뉴에서 처리합니다.";
 /* 계약 칩 색 — 시작 전 · 끝남 회색 · 진행 중 초록 · 곧 끝남 호박(시안 con-states · 칩에는 점이 없다) */
 const CON_TONE = { before: "gray", active: "success", soon: "warn", ended: "gray" };
 
@@ -91,9 +91,9 @@ export function mount(root, { nav } = {}) {
         <span class="pill pill--${a.statusTone}">${a.status}</span>
         ${/* 약관 동의 전 칩은 활성 계정에서만 — 승인대기 · 반려 계정은 약관 기록이 없는 것이 당연해 같은 칩이 소음이 된다(안내 줄도 상태 안내가 먼저다) */
           a.termsPending && a.status === "활성" ? html`<span class="cli-tbadge">약관 동의 전</span>` : ""}
-        ${a.hidden ? html`<span class="pill pill--gray">목록에서 감춤</span>` : ""}
+        ${a.hidden ? html`<span class="pill pill--gray">목록 미노출</span>` : ""}
         <span class="ptn-fill"></span>
-        <button type="button" class="tbl-del ptn-txtbtn" data-action="unlink" data-id="${a.id}" aria-label="${a.label} 끊기">끊기</button>
+        <button type="button" class="tbl-del ptn-txtbtn" data-action="unlink" data-id="${a.id}" aria-label="${a.label} 연결 해제">연결 해제</button>
       </div>
       ${a.noteText ? html`<p class="ptn-note" id="${whyId}">${icon("info", { size: 13 })}<span>${a.noteText}</span></p>` : ""}
       <div class="ptn-gos">
@@ -107,12 +107,12 @@ export function mount(root, { nav } = {}) {
   function accBody() {
     const n = v.accounts.length;
     return html`<section class="ptn-card" aria-labelledby="ptn-acc-t ptn-acc-c">
-      ${cardHead({ key: "acc", num: 1, title: "딸린 거래처 계정", cap: n ? `${n}개` : "", action: n ? addBtn("link", "계정 잇기") : "" })}
+      ${cardHead({ key: "acc", num: 1, title: "연결된 거래처 계정", cap: n ? `${n}개` : "", action: n ? addBtn("link", "계정 연결") : "" })}
       ${n
         ? html`<ul class="ptn-list">${v.accounts.map(accRow)}</ul>`
         : html`<div class="ptn-empty">
-            <p>이어진 거래처 계정이 없습니다. 이 기업의 주문은 거래처 계정으로 접수되므로 계정을 1개 이상 이어 주세요.</p>
-            <button type="button" class="btn btn-secondary ptn-add ptn-add--lg" data-action="link">${icon("plus", { size: 16 })}계정 잇기</button>
+            <p>연결된 거래처 계정이 없습니다. 이 기업의 주문은 거래처 계정으로 접수되므로 계정을 1개 이상 연결해 주세요.</p>
+            <button type="button" class="btn btn-secondary ptn-add ptn-add--lg" data-action="link">${icon("plus", { size: 16 })}계정 연결</button>
           </div>`}
     </section>`;
   }
@@ -135,7 +135,7 @@ export function mount(root, { nav } = {}) {
   function conBody() {
     const n = v.contracts.length;
     return html`<section class="ptn-card" aria-labelledby="ptn-con-t ptn-con-c">
-      ${cardHead({ key: "con", num: 2, title: "계약", cap: n ? `${n}건 · 상태는 날짜로 정해집니다` : "", action: n ? addBtn("con-add", "계약 추가") : "" })}
+      ${cardHead({ key: "con", num: 2, title: "계약", cap: n ? `${n}건 · 상태는 날짜에 따라 정해집니다` : "", action: n ? addBtn("con-add", "계약 추가") : "" })}
       ${n
         ? html`<ul class="ptn-list">${v.contracts.map(conRow)}</ul>`
         : html`<div class="ptn-empty">
@@ -162,12 +162,12 @@ export function mount(root, { nav } = {}) {
   function noteBody() {
     const n = v.notes.length;
     return html`<section class="ptn-card" aria-labelledby="ptn-note-t ptn-note-c">
-      ${cardHead({ key: "note", num: 3, title: "이 기업에만 다른 점", cap: "직원이 입력한 줄", action: n ? addBtn("note-add", "다른 점 추가") : "" })}
+      ${cardHead({ key: "note", num: 3, title: "이 기업의 특이사항", cap: "직원이 입력한 항목", action: n ? addBtn("note-add", "특이사항 추가") : "" })}
       ${n
         ? html`<ul class="ptn-list">${v.notes.map(noteRow)}</ul>`
         : html`<div class="ptn-empty">
-            <p>입력한 다른 점이 없습니다. 이 기업에만 적용되는 약속이나 조건을 입력해 두면 직원 모두가 같은 내용을 봅니다.</p>
-            <button type="button" class="btn btn-ghost ptn-add ptn-add--lg" data-action="note-add">${icon("plus", { size: 16 })}다른 점 추가</button>
+            <p>등록된 특이사항이 없습니다. 이 기업에만 적용되는 약속이나 조건을 입력하면 모든 직원이 동일한 내용을 확인할 수 있습니다.</p>
+            <button type="button" class="btn btn-ghost ptn-add ptn-add--lg" data-action="note-add">${icon("plus", { size: 16 })}특이사항 추가</button>
           </div>`}
     </section>`;
   }
@@ -182,10 +182,10 @@ export function mount(root, { nav } = {}) {
         render: (a) => html`<span class="ptn-rd__acc"><b>${a.companyName}</b>${a.department ? html`<span>계정 구분 · ${a.department}</span>` : ""}</span>`,
       },
       { label: "거래 조건", width: "var(--ptn-w-note, minmax(0, 1fr))", render: (a) => (a.clientNote ? html`<span class="ptn-rd__note">${a.clientNote}</span>` : none) },
-      { label: "정가와 다른 단가", width: "var(--ptn-w-price, 112px)", render: (a) => (a.customPrices ? html`<b class="ptn-rd__v">${a.customPrices}개 상품</b>` : none) },
+      { label: "정가와 상이한 단가", width: "var(--ptn-w-price, 112px)", render: (a) => (a.customPrices ? html`<b class="ptn-rd__v">${a.customPrices}개 상품</b>` : none) },
       { label: "추가 배송비", width: "var(--ptn-w-fee, 100px)", render: (a) => html`<b class="ptn-rd__v">${a.surchargeWord}</b>` },
       {
-        label: "수정하는 곳", width: "var(--ptn-w-go, 188px)",
+        label: "수정 메뉴", width: "var(--ptn-w-go, 188px)",
         /* 링크 둘을 늘 둔다(시안 1366 · 1280 은 하나를 뺐지만 그러면 단가를 수정할 곳이 없다 — 세로로 쌓는다 · 브리프) */
         render: (a) => html`<div class="ptn-gos ptn-gos--col">
           ${goBtn({ action: "go-info", id: a.id, label: "거래처 정보에서 수정", aria: `${a.label} 거래처 정보에서 수정`, locked: a.lockInfo, why: a.noteText ? `ptn-why-${a.id}` : "" })}
@@ -194,8 +194,8 @@ export function mount(root, { nav } = {}) {
       },
     ];
     return html`<section class="ptn-card" aria-labelledby="ptn-read-t ptn-read-c">
-      ${cardHead({ key: "read", num: 3, title: "이 기업에만 다른 점", cap: "다른 화면에 있는 값 · 여기서는 읽기만 합니다" })}
-      <div class="ptn-read" role="group" aria-label="계정마다 다른 값">${tableGrid({ columns, rows: v.accounts, rowKey: (a) => a.id })}</div>
+      ${cardHead({ key: "read", num: 3, title: "이 기업의 특이사항", cap: "다른 메뉴에 등록된 정보 · 여기서는 조회만 합니다" })}
+      <div class="ptn-read" role="group" aria-label="계정별 상이한 정보">${tableGrid({ columns, rows: v.accounts, rowKey: (a) => a.id })}</div>
     </section>`;
   }
 
@@ -206,7 +206,7 @@ export function mount(root, { nav } = {}) {
     if (!g.routes.length) {
       return html`<div class="ptn-rt">
         ${chip}
-        <span class="ptn-rt__warn">${icon("alert-circle", { size: 16 })}<span>매출 채널(‘${g.channel}’)에 이어진 B2C 주문경로가 없습니다. B2C 유입설정에서 이을 수 있습니다.</span></span>
+        <span class="ptn-rt__warn">${icon("alert-circle", { size: 16 })}<span>매출 채널(‘${g.channel}’)에 연결된 B2C 주문경로가 없습니다. B2C 유입설정 메뉴에서 연결할 수 있습니다.</span></span>
         ${change}
       </div>`;
     }
@@ -214,11 +214,11 @@ export function mount(root, { nav } = {}) {
     return html`<div class="ptn-rt">
       ${chip}
       <span class="ptn-rt__ic" aria-hidden="true">${icon("link", { size: 16 })}</span>
-      <span class="ptn-rt__k">이어진 주문경로</span>
+      <span class="ptn-rt__k">연결된 주문경로</span>
       <ul class="ptn-rt__list">
         ${g.routes.map((r) => html`<li class="ptn-rt__item">
           <b class="ptn-rt__name">${r.name}</b>
-          ${r.enabled ? "" : html`<span class="pill pill--gray">사용 안 함</span>`}
+          ${r.enabled ? "" : html`<span class="pill pill--gray">미사용</span>`}
           <button type="button" class="ptn-go" data-action="go-b2c" data-id="${r.id}" aria-label="${r.name} B2C 주문 보기">B2C 주문 보기${icon("arrow-right", { size: 13 })}</button>
         </li>`)}
       </ul>
@@ -229,7 +229,7 @@ export function mount(root, { nav } = {}) {
   function routeBody() {
     if (!v.channels.length) return "";
     return html`<section class="ptn-card" aria-labelledby="ptn-route-t ptn-route-c">
-      ${cardHead({ key: "route", num: 4, title: "이어진 B2C 주문경로", cap: "딸린 계정의 매출 채널에서 나옵니다. 여기서는 읽기만 합니다" })}
+      ${cardHead({ key: "route", num: 4, title: "연결된 B2C 주문경로", cap: "연결된 계정의 매출 채널 기준으로 표시됩니다. 여기서는 조회만 합니다" })}
       ${v.channels.map(routeGroup)}
     </section>`;
   }
@@ -243,7 +243,7 @@ export function mount(root, { nav } = {}) {
   let site = null;
   const foldText = () => {
     const live = v.contracts.filter((c) => c.state === "active" || c.state === "soon").length;
-    return `딸린 거래처 계정 ${v.accounts.length}개 · 계약 ${live}건 진행 중 · 이 기업에만 다른 점 ${v.notes.length}줄`;
+    return `연결된 거래처 계정 ${v.accounts.length}개 · 계약 ${live}건 진행 중 · 특이사항 ${v.notes.length}개`;
   };
   const foldBtnBody = () => html`${icon(commonOpen ? "chevron-up" : "chevron-down", { size: 16 })}${commonOpen ? "공통 구역 접기" : "공통 구역 펼치기"}`;
   const commonCards = html`
@@ -271,13 +271,13 @@ export function mount(root, { nav } = {}) {
               <div class="ptn-common" id="${commonId}" hidden>${commonCards}</div>
               <div class="ptn-sep ptn-sep--site">
                 <b class="ptn-sep__t">기업별 구역</b>
-                <span class="ptn-sep__c">이 기업에만 있는 구역 · 저장이 공통 구역과 따로입니다</span>
+                <span class="ptn-sep__c">이 기업 전용 구역 · 공통 구역과 별도로 저장합니다</span>
               </div>
               <div data-site></div>`
             : html`
               <div class="ptn-sep">
                 <b class="ptn-sep__t">공통 구역</b>
-                <span class="ptn-sep__c">모든 제휴기업 화면에 같은 모양으로 있습니다</span>
+                <span class="ptn-sep__c">모든 제휴기업 화면에 동일하게 표시됩니다</span>
                 <span class="ptn-sep__line" aria-hidden="true"></span>
               </div>
               ${commonCards}`}
@@ -335,7 +335,7 @@ export function mount(root, { nav } = {}) {
         if (!alive || !acc) return;
         linkedId = acc.id;
         refresh(ACC_SLOTS);
-        toast(`‘${acc.label}’ 계정을 이었습니다.`);
+        toast(`‘${acc.label}’ 계정을 연결했습니다.`);
       },
       onClose: () => {
         if (!alive) return;
@@ -375,7 +375,7 @@ export function mount(root, { nav } = {}) {
         }
         refresh(ACC_SLOTS);
         focusRow("unlink", id, idx, "link"); // 그 자리에 올라온 줄의 '끊기' · 비면 '계정 잇기'
-        toast(`‘${a.label}’ 계정을 끊었습니다.`);
+        toast(`‘${a.label}’ 계정의 연결을 해제했습니다.`);
       },
     });
   }
@@ -417,7 +417,7 @@ export function mount(root, { nav } = {}) {
         if (!alive || !saved) return;
         savedId = saved.id;
         refresh(["note"]);
-        toast("다른 점을 저장했습니다.");
+        toast("특이사항을 저장했습니다.");
       },
       onClose: () => {
         if (!alive) return;
@@ -459,7 +459,7 @@ export function mount(root, { nav } = {}) {
         if (!res.ok && res.error === STORAGE_FULL) { toast(SAVE_FAIL, "warn"); return; }
         refresh(["note"]);
         focusRow("note-del", id, idx, "note-add");
-        toast(res.ok ? "다른 점을 삭제했습니다." : CHANGED, "warn");
+        toast(res.ok ? "특이사항을 삭제했습니다." : CHANGED, "warn");
       },
     });
   }

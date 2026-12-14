@@ -53,9 +53,9 @@ const NT_MAX = 5;
 /* 카드 보조 문구는 두 벌 — `sub` 는 링크 자동작성을 감춘 동안(시안 O-9), `subLink` 는 켰을 때(`LINK_AUTOFILL_ON`). */
 const OCC = {
   obit: { label: "근조 · 부고", cat: "경조화환", sub: "장례식장 · 추모", subLink: "부고장 간편접수 지원",
-    urlTitle: "부고장 링크가 있다면 붙여넣어주세요!", urlPh: "https:// 부고장 링크 붙여넣기" },
+    urlTitle: "부고장 링크가 있으면 붙여 넣어 주세요.", urlPh: "https:// 부고장 링크 붙여넣기" },
   wed:  { label: "축하 · 행사", cat: "경조화환", sub: "결혼 · 개업 · 승진", subLink: "청첩장 · 초대장 간편접수 지원",
-    urlTitle: "청첩장 또는 초대장 링크가 있다면 붙여넣어주세요!", urlPh: "https:// 청첩장 · 초대장 링크 붙여넣기" },
+    urlTitle: "청첩장 또는 초대장 링크가 있으면 붙여 넣어 주세요.", urlPh: "https:// 청첩장 · 초대장 링크 붙여넣기" },
 };
 const occSub = (occ) => (LINK_AUTOFILL_ON ? OCC[occ].subLink : OCC[occ].sub);
 /* 해당 경조사 3단화환 (기존 카탈로그 재사용 — 기본/고급/특대). 정의는 data/portal-products.js 한 곳(지역 규칙 경고도 같은 정의를 쓴다). */
@@ -96,7 +96,7 @@ function markup() {
       <div class="sheet">
         <div class="sheet-head">
           <b>경조상품 간편주문</b>
-          <span class="sub">경조상품을 간편하게 주문해보세요!</span>
+          <span class="sub">경조상품을 간편하게 주문할 수 있습니다.</span>
         </div>
 
         <nav class="tabs">
@@ -108,7 +108,7 @@ function markup() {
 
         <!-- STEP 1 · 경조사 및 상품 -->
         <section class="panel on" data-panel="1">
-          <h2 class="q">어떤 경조사가 있으신가요?</h2>
+          <h2 class="q">경조사 및 상품 선택</h2>
           ${LINK_AUTOFILL_ON ? html`<p class="q-sub">경조사를 선택하면 알맞은 주문 방법을 안내해 드립니다.</p>` : ""}
           <div class="sec-gap" style="margin-top:24px;">
             <div class="sec-label" style="justify-content:space-between;">경조사 구분 <small>상황에 따른 상품선택</small></div>
@@ -125,7 +125,7 @@ function markup() {
           </div>
           ${LINK_AUTOFILL_ON ? html`<div class="reveal" data-reveal="url">
             <div class="urlbox">
-              <div class="ub-title"><span data-ub-title>부고장 링크가 있다면 붙여넣어주세요!</span> <span class="obadge">간편</span></div>
+              <div class="ub-title"><span data-ub-title>부고장 링크가 있으면 붙여 넣어 주세요.</span> <span class="obadge">간편</span></div>
               <p class="ub-desc">링크 하나로 배송지 정보까지 자동으로 입력됩니다.</p>
               <div class="url-row">
                 <input type="text" data-url-input placeholder="https:// 부고장 링크 붙여넣기" />
@@ -148,8 +148,8 @@ function markup() {
 
         <!-- STEP 2 · 배송지 -->
         <section class="panel" data-panel="2">
-          <h2 class="q">어디로 보낼까요?</h2>
-          <p class="q-sub">화환을 받으실 장소와 시간을 알려주세요.</p>
+          <h2 class="q">배송지 정보 입력</h2>
+          <p class="q-sub">화환을 배송할 장소와 일시를 입력해 주세요.</p>
           <div class="sec-gap">
             <div class="ofield">
               <label>배송지 주소${LINK_AUTOFILL_ON ? html` <span class="auto-chip" data-auto-chip>링크에서 자동입력</span>` : ""}</label>
@@ -188,9 +188,9 @@ function markup() {
                 <button type="button" class="dd-trigger" aria-haspopup="dialog" aria-expanded="false"></button>
                 <div class="dd-panel cal-panel" role="dialog" aria-label="배송 날짜 선택">
                   <div class="cal-head">
-                    <button type="button" class="cal-nav cal-prev" aria-label="이전 달">‹</button>
+                    <button type="button" class="cal-nav cal-prev" aria-label="이전 월">‹</button>
                     <b class="cal-title"></b>
-                    <button type="button" class="cal-nav cal-next" aria-label="다음 달">›</button>
+                    <button type="button" class="cal-nav cal-next" aria-label="다음 월">›</button>
                   </div>
                   <div class="cal-grid"></div>
                   <p class="cal-note">오늘부터 최대 30일까지 예약할 수 있습니다</p>
@@ -216,8 +216,8 @@ function markup() {
 
         <!-- STEP 3 · 리본문구 -->
         <section class="panel" data-panel="3">
-          <h2 class="q">리본에 어떤 마음을 담을까요?</h2>
-          <p class="q-sub">왼쪽 리본에는 문구가, 오른쪽 리본에는 보내는분이 새겨집니다.</p>
+          <h2 class="q">리본문구 입력</h2>
+          <p class="q-sub">왼쪽 리본에는 문구가, 오른쪽 리본에는 보내는분이 표기됩니다.</p>
           <div class="sec-gap">
             <div class="sec-label">리본 문구</div>
             <div class="rib-field">
@@ -228,7 +228,7 @@ function markup() {
               <button class="pick-btn" data-ribbon-pick type="button">${raw(PICK_SVG)}간편선택</button>
             </div>
             <!-- V16 · 2026-11-11: 리본 문구는 배송이 출발한 뒤에도 바꿀 수 있고 비용은 협의 — '청구될'이 아니라 '생길 수 있어요(금액은 협의)'. 아래 cta-hint 도 같은 말. -->
-            <p class="warn-line"><b>배송 시작 후 문구변경 시 비용이 생길 수 있습니다(금액은 협의).</b> 한 번 더 확인해 주세요.</p>
+            <p class="warn-line"><b>배송 시작 후 문구변경 시 비용이 발생할 수 있습니다(금액은 협의).</b> 한 번 더 확인해 주세요.</p>
           </div>
           <div class="sec-gap">
             <div class="sec-label">보내는분</div>
@@ -270,7 +270,7 @@ function markup() {
                  버튼 위 같은 글(live 아님 · 버튼의 aria-describedby). -->
             <div class="nt-extra" data-nt-box>
               <div class="nt-head">
-                <div class="ol">배송완료 알림<small>배송이 끝나면 문자로 알려 드립니다</small></div>
+                <div class="ol">배송완료 알림<small>배송이 완료되면 문자로 안내해 드립니다</small></div>
                 <span class="nt-count" data-nt-count aria-live="polite"></span>
               </div>
               <div class="nt-rows" data-nt-rows></div>
@@ -278,7 +278,7 @@ function markup() {
                 <span class="nt-add__plus">+</span> 수신자 추가 <b data-nte-cnt>(0/${NT_MAX})</b>
               </button>
               <p class="nt-max" data-nte-max hidden>추가 수신자는 최대 ${NT_MAX}명까지 등록할 수 있습니다.</p>
-              <p class="nt-note" data-nte-note hidden>이름과 번호가 모두 빈 줄은 저장하지 않습니다.</p>
+              <p class="nt-note" data-nte-note hidden>이름과 번호가 모두 입력되지 않은 항목은 저장하지 않습니다.</p>
               <p class="nt-why" data-nt-zero role="alert"></p>
             </div>
           </div>
@@ -287,7 +287,7 @@ function markup() {
             <button class="btn-back" data-goto="3">이전</button>
             <button class="btn-next" data-submit>주문 접수하기</button>
           </div>
-          <p class="cta-hint">배송 시작 후 문구변경 시 비용이 생길 수 있습니다(금액은 협의) · 문의 ${CS_PHONE}</p>
+          <p class="cta-hint">배송 시작 후 문구변경 시 비용이 발생할 수 있습니다(금액은 협의) · 문의 ${CS_PHONE}</p>
         </section>
 
         <!-- 완료 -->
@@ -296,14 +296,14 @@ function markup() {
           <h2>주문이 접수되었습니다</h2>
           <!-- V22 · 2026-11-11: '배송 시작' 알림은 없다 — 주문은 회사가 확인할 때(주문접수) 맺어지고 그때 T1 주문 접수 알림이 간다.
                4단계 '배송이 끝나면 문자로 알려드려요'는 그대로 둔다(M67). -->
-          <p class="d-sub">회사가 주문을 확인하면 주문 접수 알림을 보내 드립니다.<br />진행 상황은 실시간 주문내역에서 확인할 수 있습니다.</p>
+          <p class="d-sub">회사가 주문을 확인하면 주문 접수 알림을 발송해 드립니다.<br />진행 상황은 실시간 주문내역에서 확인할 수 있습니다.</p>
           <div class="done-box" data-done-box></div>
           <div class="done-redirect" data-redirect>
             <p class="done-redirect__label"><b class="num" data-redirect-n>5</b>초 후 <b>실시간 주문내역</b>으로 이동합니다</p>
             <div class="done-progress"><span class="done-progress__fill" data-redirect-bar></span></div>
           </div>
           <div class="done-cta">
-            <button class="btn-back" data-done-new>새 주문 작성하기</button>
+            <button class="btn-back" data-done-new>신규 주문 작성하기</button>
             <button class="btn-next" data-done-orders>지금 주문내역 보기</button>
           </div>
         </section>
@@ -514,7 +514,7 @@ export function mount(root, { nav }) {
       const c = store.contactsOf().find((x) => x.id === v);
       const lbl = escapeHtml(c ? mgrLabel(c) : "담당자 없음");
       const off = c && !receivingContacts([c]).length;
-      return `<span class="dd-opt__l">${lbl}</span>${off ? ` <span class="dd-opt__r">알림 수신 꺼짐</span>` : ""}`;
+      return `<span class="dd-opt__l">${lbl}</span>${off ? ` <span class="dd-opt__r">알림 수신 해제</span>` : ""}`;
     },
   });
   /* 측근(신랑측/신부측) — 청첩 전용 필수선택(빈 값이면 "측근 선택" placeholder) */
@@ -576,11 +576,11 @@ export function mount(root, { nav }) {
          '접수 뒤 약 4시간'만 적으면 마감 4시간 전 뒤 접수가 마감으로 당겨지는 것(immBizSlot)과 어긋나 '늦어도'
          마감 시각을 함께 적는다. 영업 뒤의 옛 '다음 날 오전'은 실제 자동입력 시각(IMM_NEXT)과 달랐다. */
       const next = koClock(IMM_NEXT.h, IMM_NEXT.m);
-      if (ph === "afterClose") lines = [`오늘 영업시간이 끝나 다음 날 ${next}경 도착을 목표로 합니다.`];
-      else if (ph === "beforeOpen") lines = [`영업 시작(${hhmm(BIZ.openH, 0)}) 뒤 차례로 보내 오늘 ${next}경 도착을 목표로 합니다.`];
+      if (ph === "afterClose") lines = [`오늘 영업시간이 종료되어 익일 ${next}경 도착을 목표로 합니다.`];
+      else if (ph === "beforeOpen") lines = [`영업 시작(${hhmm(BIZ.openH, 0)}) 후 순차적으로 배송하여 오늘 ${next}경 도착을 목표로 합니다.`];
       else {
         const d = immBizSlot();
-        lines = [`영업시간에 접수한 주문은 오늘 ${hhmm(d.getHours(), d.getMinutes())}경 도착을 목표로 합니다(접수 뒤 약 ${IMM_HOURS}시간 · 늦어도 ${hhmm(BIZ.closeH, BIZ.closeM)}).`];
+        lines = [`영업시간에 접수한 주문은 오늘 ${hhmm(d.getHours(), d.getMinutes())}경 도착을 목표로 합니다(접수 후 약 ${IMM_HOURS}시간 · 늦어도 ${hhmm(BIZ.closeH, BIZ.closeM)}).`];
       }
     }
     if (!lines.length) { note.classList.remove("show"); setHTML(note, ""); return; }
@@ -612,12 +612,12 @@ export function mount(root, { nav }) {
     closePick();
     pickModal = openDialog({
       eyebrow: "리본 문구",
-      title: "추천 문구에서 고르기",
+      title: "추천 문구 선택",
       width: 480,
       panelClass: "modal-panel--pick",
       bodyClass: "dlg-body--sections",
       body: html`
-        <p class="dlg-desc">고르면 입력란에 채워지고, 그 뒤 자유롭게 수정할 수 있습니다.</p>
+        <p class="dlg-desc">선택하면 입력란에 자동 입력되며, 이후 자유롭게 수정할 수 있습니다.</p>
         ${RIBBON_GROUPS.map((g) => html`
           <section class="pick-group">
             ${dlgRule({ t: g.group })}
@@ -626,7 +626,7 @@ export function mount(root, { nav }) {
                 data-pick-phrase="${ph}" aria-current="${state.ribbon === ph ? "true" : "false"}">${ph}</button>`)}
             </div>
           </section>`)}`,
-      hint: "리본에는 20자까지 들어갑니다",
+      hint: "리본 문구는 20자까지 입력할 수 있습니다",
       actions: html`<button class="hm-btn hm-btn--secondary" data-action="close">닫기</button>`,
       onClose: () => { pickModal = null; },
     });
@@ -652,9 +652,9 @@ export function mount(root, { nav }) {
       rows: profiles.map((p) => ({ v: p.id, name: senderTextOf(p), sub: `${p.name} · ${p.role}`, meta: p.phone || "" })),
       current: cur ? cur.id : "",
       confirmLabel: "불러오기",
-      hint: "고른 명의가 보내는분 칸에 채워집니다",
+      hint: "선택한 명의가 보내는분 항목에 입력됩니다",
       empty: "저장된 발송 프로필이 없습니다.",
-      after: html`<div class="dlg-after"><button type="button" class="dlg-minibtn" data-action="new-profile">＋ 새 명의 등록하기</button></div>`,
+      after: html`<div class="dlg-after"><button type="button" class="dlg-minibtn" data-action="new-profile">＋ 신규 명의 등록하기</button></div>`,
       onPick: (v) => {
         const pf = profiles.find((x) => x.id === v);
         state.sender = senderTextOf(pf);
@@ -721,13 +721,13 @@ export function mount(root, { nav }) {
     let ack = false;
     submitModal = openDialog({
       eyebrow: state.product.product,
-      title: "이대로 주문을 접수할까요?",
+      title: "이대로 주문을 접수하시겠습니까?",
       width: 960,
       panelClass: "modal-panel--ordsubmit",
       bodyClass: "ordsub",
       body: html`
         <section class="ordsub__col">
-          ${dlgRule({ t: "접수 내용", cap: "접수한 뒤에는 포털에서 직접 수정할 수 없습니다" })}
+          ${dlgRule({ t: "접수 내용", cap: "접수 후에는 포털에서 직접 수정할 수 없습니다" })}
           <div class="dlg-rows">
             ${dlgRow({ k: "주문 금액", v: val(won(amountOf(state.product, state.addr)), "dlg-val--won") })}
             ${dlgRow({ k: "배송", v: val(dateLabel()) })}
@@ -746,16 +746,16 @@ export function mount(root, { nav }) {
           ${dlgRule({ t: "주문 전에 확인해 주세요", cap: html`<a class="ordsub-terms" href="#/legal/terms" target="_blank" rel="opener" aria-label="이용약관 전문 (새 창)">이용약관 전문${ext(11)}</a>` })}
           <div class="ordsub-info">
             <div class="ordsub-grp">
-              <p class="ordsub-grp__t">접수한 뒤에는 주문을 물릴 수 없습니다</p>
-              <p class="ordsub-grp__p">주문을 받은 뒤 만드는 상품이라 시간이 지나면 다시 팔 수 없습니다. 그래서 전자상거래법에 따라 주문을 물리는 것(청약철회)이 제한됩니다.</p>
-              <p class="ordsub-grp__p ordsub-grp__p--but"><b>다만</b> 받은 상품이 안내나 주문 내용과 다르면 물릴 수 있습니다(받은 날부터 3개월, 그 사실을 안 날부터 30일 안).</p>
+              <p class="ordsub-grp__t">접수 후에는 청약철회가 제한됩니다</p>
+              <p class="ordsub-grp__p">주문 접수 후 제작하는 상품으로, 시간이 경과하면 재판매할 수 없습니다. 따라서 전자상거래법에 따라 청약철회가 제한됩니다.</p>
+              <p class="ordsub-grp__p ordsub-grp__p--but"><b>다만</b> 수령한 상품이 안내나 주문 내용과 다르면 청약을 철회할 수 있습니다(수령일부터 3개월, 그 사실을 안 날부터 30일 이내).</p>
             </div>
-            <p class="ordsub-line"><b>수정하거나 취소하려면</b> 배송이 출발하기 전에 카카오톡 채널 <a class="ordsub-kakao" href="${CS_KAKAO_URL}" target="_blank" rel="noopener" aria-label="${`카카오톡 채널 ${CS_KAKAO_NAME} 1:1 채팅 (새 창)`}">${CS_KAKAO_NAME}${ext(10)}</a> 또는 고객센터 <b class="ordsub-num">${CS_PHONE}</b>에 알려 주세요. 리본 문구는 출발한 뒤에도 변경할 수 있습니다(비용은 협의).</p>
-            <p class="ordsub-line ordsub-line--last"><b>취소 수수료</b>는 제작·배송이 진행된 정도에 따라 0원부터 주문 금액까지입니다. 상품 품절이나 업체 사정으로 취소하면 받지 않습니다. 배송을 마친 주문은 취소할 수 없습니다.</p>
+            <p class="ordsub-line"><b>수정하거나 취소하려면</b> 배송이 출발하기 전에 카카오톡 채널 <a class="ordsub-kakao" href="${CS_KAKAO_URL}" target="_blank" rel="noopener" aria-label="${`카카오톡 채널 ${CS_KAKAO_NAME} 1:1 채팅 (새 창)`}">${CS_KAKAO_NAME}${ext(10)}</a> 또는 고객센터 <b class="ordsub-num">${CS_PHONE}</b>로 문의해 주세요. 리본 문구는 출발 후에도 변경할 수 있습니다(비용은 협의).</p>
+            <p class="ordsub-line ordsub-line--last"><b>취소 수수료</b>는 제작·배송이 진행된 정도에 따라 0원부터 주문 금액까지입니다. 상품 품절이나 업체 사정으로 취소하면 부과하지 않습니다. 배송이 완료된 주문은 취소할 수 없습니다.</p>
           </div>
           <button type="button" class="dlg-check" role="checkbox" aria-checked="false" data-action="ack-submit">
             <span class="dlg-check__box" aria-hidden="true"></span>
-            <span>주문 제작 상품이라 접수한 뒤에는 물릴 수 없다는 것과 취소 수수료 안내를 확인했습니다</span>
+            <span>주문 제작 상품으로 접수 후 청약철회가 제한된다는 점과 취소 수수료 안내를 확인했습니다</span>
           </button>
         </section>`,
       hint: SUBMIT_HINT_OFF,
@@ -832,7 +832,7 @@ export function mount(root, { nav }) {
       /* 이미 고른 상품이 허용 목록 밖이면 그 사실을 분명히 알린다 — 상품은 1단계에서
          골랐고 주소는 2단계라 순서상 뒤늦게 드러난다. */
       if (r.allowOnly.length && state.product && !matchesProduct(r.allowOnly, state.product.product)) {
-        lines.push(`선택하신 ${state.product.product}은(는) 이 배송지에 반입할 수 없습니다. 상품을 다시 골라 주세요.`);
+        lines.push(`선택한 상품(${state.product.product})은 이 배송지에 반입할 수 없습니다. 상품을 다시 선택해 주세요.`);
         tone = "deliv-fee-note--block";
       }
     }
@@ -1111,7 +1111,7 @@ export function mount(root, { nav }) {
       <div class="cf-row"><span class="cl">배송</span><span class="cv">${dateLabel()}<small>${state.addr}</small></span></div>
       <div class="cf-row"><span class="cl">주문 담당자</span><span class="cv">${mgrText}</span></div>
       <div class="cf-row"><span class="cl">배송완료 알림</span><span class="cv">${notifyCountText(R.count)}${names ? html`<small>${names}</small>` : ""}</span></div>
-      ${unsent ? html`<div class="cf-row"><span class="cl">발송 안 함</span><span class="cv">${unsent}</span></div>` : ""}
+      ${unsent ? html`<div class="cf-row"><span class="cl">미발송</span><span class="cv">${unsent}</span></div>` : ""}
       <div class="cf-row"><span class="cl">주문 금액</span><span class="cv num done-amount">${won(amountOf(state.product, state.addr))}</span></div>
     `);
     $$("[data-panel]").forEach((p) => p.classList.remove("on"));

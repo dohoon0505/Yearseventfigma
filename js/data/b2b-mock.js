@@ -362,7 +362,7 @@ function zeroMonth(clientId, ym) {
       ribbonPhrase: pick(RIBBON.obit, r[5]), ribbonSender: `${companyOf(clientId)} 임직원 일동`,
       image: "", notified: true, product: "근조바구니", amount: 0, status: "배송완료",
       receiver: pick(RECEIVERS.obit, r[6]), manager: pick(STAFF, r[7]),
-      request: "", memo: "[예시] 따로 정한 거래 조건에 따라 0원 처리", cancelFee: 0, cancelReason: "",
+      request: "", memo: "[예시] 별도로 정한 거래 조건에 따라 0원 처리", cancelFee: 0, cancelReason: "",
     };
   });
 }
@@ -392,9 +392,9 @@ function zeroMonth(clientId, ym) {
 /* 0원 사유는 약관 제18조 ⑥ 이 금액을 고칠 수 있게 한 경우로 적는다 — 배송 사고로 청구하지 않음(제34조) · 옮겨 적다 생긴 잘못(제16조 ④) ·
    따로 정한 조건(제6조). 예전 사유 '가입 혜택 1회 무료 · 첫 화환 무료' 는 혜택을 없애(2026-11-11 약관 v0.3 V2) 바꿨다. */
 const SINGLE_MONTHS = [
-  { clientId: "C019", monthsAgo: 1, product: "3단화환(고급형)", amount: 0, was: 60000, days: 0, time: "14:20", reason: "[예시] 고객센터 접수: 행사가 끝난 뒤 도착해 청구하지 않음" },
-  { clientId: "C027", monthsAgo: 1, product: "3단화환(기본형)", amount: 0, was: 50000, days: 0, time: "14:20", reason: "[예시] 고객센터 접수: 배송지를 옮겨 적다 틀려 청구하지 않음" },
-  { clientId: "C020", monthsAgo: 1, product: "3단화환(기본형)", amount: 0, memo: "[예시] 따로 정한 거래 조건에 따라 0원 처리" },
+  { clientId: "C019", monthsAgo: 1, product: "3단화환(고급형)", amount: 0, was: 60000, days: 0, time: "14:20", reason: "[예시] 고객센터 접수: 행사 종료 후 도착하여 청구하지 않음" },
+  { clientId: "C027", monthsAgo: 1, product: "3단화환(기본형)", amount: 0, was: 50000, days: 0, time: "14:20", reason: "[예시] 고객센터 접수: 배송지 기재 오류로 청구하지 않음" },
+  { clientId: "C020", monthsAgo: 1, product: "3단화환(기본형)", amount: 0, memo: "[예시] 별도로 정한 거래 조건에 따라 0원 처리" },
 ];
 const SEED_EDITS = [
   { clientId: "C011", monthsAgo: 1, match: (o) => o.product === "4단화환(표준형)", to: { product: "3단화환(기본형)", amount: 50000 }, days: 0, time: "14:20", reason: "[예시] 고객센터 접수: 4단이 아니라 3단으로 배송됨" },
@@ -445,7 +445,7 @@ function seedAmountEdits(orders, now) {
       id: `ac-seed-${o.id}-${n}`, at: atText, by: { ...SEED_ACTOR }, orderId: o.id, orderNo: o.orderNo,
       cause, before, after, reason,
     });
-    pushHistory(o, "edit", `명세서 발행 뒤 금액 수정 · ${wonText(before)} → ${wonText(after)}`, atText);
+    pushHistory(o, "edit", `명세서 발행 후 금액 수정 · ${wonText(before)} → ${wonText(after)}`, atText);
   };
   const ymAgo = (k) => periodOf(new Date(now.getFullYear(), now.getMonth() - k, 1));
   /* ⚠️ 줄 시각이 아직 오지 않았으면 **주문도 고치기 전 값**으로 둔다. 줄 시각은 발행일 당일·며칠 뒤라 '발행 ≤ 지금 < 줄 시각'

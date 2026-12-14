@@ -41,14 +41,14 @@ let dlgSeq = 0;
      onClose()          창이 닫히고 셸이 연 버튼으로 초점을 돌려준 뒤(✕ · 닫기 · ESC · 잇기 모두).
    찾기는 '찾기' 버튼 · 검색 칸 Enter 로만(입력마다 결과를 다시 그리면 결과 줄 초점이 날아간다).
    결과를 다시 그려도 초점은 검색 칸 · 찾기 버튼 그대로다(다시 그리는 것은 결과 칸뿐). 결과 수는 화면낭독기 status 칸이 말한다. */
-const LINK_HINT = "거래처를 찾아 고르면 이 기업에 이어집니다.";
-const LINK_EMPTY = "찾을 이름이나 아이디를 입력해 주세요."; // 빈 검색어로 찾기(시안에 없음 — 지은 글)
+const LINK_HINT = "거래처를 검색해 선택하면 이 기업에 연결됩니다.";
+const LINK_EMPTY = "검색할 이름이나 아이디를 입력해 주세요."; // 빈 검색어로 찾기(시안에 없음 — 지은 글)
 /** 잇기가 거부됐을 때 푸터가 말하는 이유(그 줄은 다시 찾아 잠긴 줄로 바뀌거나 빠진다). */
 const LINK_REFUSED = {
-  [PARTNER_ERR.CLIENT_TAKEN]: "그사이 다른 제휴기업에 이어진 계정입니다.",
-  [PARTNER_ERR.CLIENT_UNAVAILABLE]: "그사이 탈퇴했거나 목록에서 감춘 계정이라 이을 수 없습니다.",
-  [PARTNER_ERR.CLIENT_LINKED]: "이미 이 기업에 이어진 계정입니다.",
-  [PARTNER_ERR.CLIENT_NOT_FOUND]: "그사이 목록에서 사라진 계정입니다.",
+  [PARTNER_ERR.CLIENT_TAKEN]: "그사이 다른 제휴기업에 연결된 계정입니다.",
+  [PARTNER_ERR.CLIENT_UNAVAILABLE]: "그사이 탈퇴했거나 목록 미노출 처리된 계정이라 연결할 수 없습니다.",
+  [PARTNER_ERR.CLIENT_LINKED]: "이미 이 기업에 연결된 계정입니다.",
+  [PARTNER_ERR.CLIENT_NOT_FOUND]: "그사이 목록에서 삭제된 계정입니다.",
 };
 
 export function openLinkDialog({ partnerId, onLinked, onClose } = {}) {
@@ -72,23 +72,23 @@ export function openLinkDialog({ partnerId, onLinked, onClose } = {}) {
         <span class="pill pill--${r.statusTone}">${r.status}</span>
         <span class="ptn-hit__fill"></span>
         <button type="button" class="hm-btn hm-btn--secondary ptn-hit__go" data-action="pick" data-id="${r.id}"
-          aria-label="${r.label} 계정 잇기">이 계정 잇기</button>
+          aria-label="${r.label} 계정 연결">이 계정 연결</button>
       </li>`);
 
   const d = openDialog({
     width: WIDTH,
     panelClass: PARTNER_PANEL,
     eyebrow: partnerName(partnerId),
-    title: "계정 잇기",
+    title: "계정 연결",
     bodyClass: "ptn-dbody",
     body: html`
       <div class="ptn-srch">
         <label class="ptn-srch__k" for="${qId}">거래처 이름 또는 아이디</label>
         <div class="ptn-srch__row">
           <input class="ord-in" id="${qId}" type="search" autocomplete="off" placeholder="예) 예시식품, yesifood" aria-describedby="${helpId}" />
-          <button type="button" class="hm-btn hm-btn--secondary" data-action="find">찾기</button>
+          <button type="button" class="hm-btn hm-btn--secondary" data-action="find">검색</button>
         </div>
-        <p class="ptn-srch__help" id="${helpId}">탈퇴한 계정과 목록에서 감춘 계정은 찾는 대상에 포함하지 않습니다.</p>
+        <p class="ptn-srch__help" id="${helpId}">탈퇴한 계정과 목록 미노출 계정은 검색 대상에 포함하지 않습니다.</p>
       </div>
       <div class="ptn-hits" data-slot="hits" hidden></div>
       <div class="dlg-box dlg-box--err" role="alert" data-slot="fail" hidden></div>
@@ -130,7 +130,7 @@ export function openLinkDialog({ partnerId, onLinked, onClose } = {}) {
       if (announce) say(linkZeroText(res.query));
       return;
     }
-    setHTML(hits, html`<ul class="ptn-hits__list" aria-label="찾은 거래처">${res.rows.map(hitRow)}</ul>`);
+    setHTML(hits, html`<ul class="ptn-hits__list" aria-label="검색된 거래처">${res.rows.map(hitRow)}</ul>`);
     d.setHint(""); // 결과가 있을 때 시안은 힌트를 비운다(link-result)
     if (announce) say(linkCountText(res.rows.length));
   }
@@ -152,7 +152,7 @@ export function openLinkDialog({ partnerId, onLinked, onClose } = {}) {
     }
     if (res.error === STORAGE_FULL) {
       /* 저장 공간 — 창을 닫지 않고 본문 끝 빨간 상자(X-4 저장 실패와 같은 꼴 · 글은 잇기에 맞게 지었다). 결과 줄은 그대로라 다시 누르면 된다 */
-      setHTML(fail, html`<b class="dlg-box__t">계정을 잇지 못했습니다.</b><p class="dlg-box__b">브라우저 저장 공간이 부족합니다. 잠시 후 다시 시도해 주세요.</p>`);
+      setHTML(fail, html`<b class="dlg-box__t">계정을 연결하지 못했습니다.</b><p class="dlg-box__b">브라우저 저장 공간이 부족합니다. 잠시 후 다시 시도해 주세요.</p>`);
       requestAnimationFrame(() => { fail.hidden = false; fail.scrollIntoView({ block: "nearest" }); });
       return;
     }
@@ -160,8 +160,8 @@ export function openLinkDialog({ partnerId, onLinked, onClose } = {}) {
        누른 버튼이 다시 그려져 사라지므로 초점은 검색 칸으로. */
     hideFail();
     if (lastQuery != null) find(lastQuery, { announce: false });
-    d.setHint(LINK_REFUSED[res.error] || "이을 수 없는 계정입니다.", true);
-    say(LINK_REFUSED[res.error] || "이을 수 없는 계정입니다.");
+    d.setHint(LINK_REFUSED[res.error] || "연결할 수 없는 계정입니다.", true);
+    say(LINK_REFUSED[res.error] || "연결할 수 없는 계정입니다.");
     if (!t.isConnected) input.focus();
   });
   on(p, "keydown", "[data-action='pick'], [data-action='find']", (e) => { if (e.repeat && e.key === "Enter") e.preventDefault(); });
@@ -181,12 +181,12 @@ export function openUnlinkConfirm({ partnerId, account, last = false, onConfirm,
     width: WIDTH,
     panelClass: PARTNER_PANEL,
     eyebrow: partnerName(partnerId),
-    title: `계정 끊기 · ${account.label}`,
+    title: `계정 연결 해제 · ${account.label}`,
     bodyClass: "ptn-dbody",
     body: html`
-      <p class="ptn-dtext">이 계정을 이 제휴기업에서 끊습니다. 계정의 주문 · 단가 · 정산 기록은 그대로 남습니다.</p>
-      ${last ? html`<div class="dlg-note dlg-note--amber ptn-dlast">${icon("alert-circle", { size: 16 })}<b class="dlg-note__t">끊으면 이 제휴기업에 이어진 계정이 없어집니다.</b></div>` : ""}`,
-    actions: dlgActions({ ok: "계정 끊기", okClass: "hm-btn--danger" }),
+      <p class="ptn-dtext">이 계정과 이 제휴기업의 연결을 해제합니다. 계정의 주문 · 단가 · 정산 기록은 유지됩니다.</p>
+      ${last ? html`<div class="dlg-note dlg-note--amber ptn-dlast">${icon("alert-circle", { size: 16 })}<b class="dlg-note__t">연결을 해제하면 이 제휴기업에 연결된 계정이 없어집니다.</b></div>` : ""}`,
+    actions: dlgActions({ ok: "계정 연결 해제", okClass: "hm-btn--danger" }),
     onClose,
   });
   on(d.panel, "click", "[data-action='ok']", () => { d.close(); if (onConfirm) onConfirm(); });
@@ -268,7 +268,7 @@ function fieldKit(p) {
 }
 
 /** 저장 실패 상자(시안 savefail — X-4 showFail 과 같은 글 · 꼴). 다시 실패해도 읽히게 한 프레임 뒤에 다시 보인다. */
-function showSaveFail(p, box, okBtn, rest = "입력한 내용은 그대로 있습니다. 잠시 후 다시 저장해 주세요.") {
+function showSaveFail(p, box, okBtn, rest = "입력한 내용은 유지됩니다. 잠시 후 다시 저장해 주세요.") {
   box.hidden = true;
   setHTML(box, html`<b class="dlg-box__t">저장하지 못했습니다.</b><p class="dlg-box__b">${rest}</p>`);
   requestAnimationFrame(() => {
@@ -296,11 +296,11 @@ let formSeq = 0;
 const CON_LIMIT = { name: PARTNER_CONTRACT_NAME_MAX, memo: PARTNER_CONTRACT_MEMO_MAX };
 const conFoot = (err, visible, required) => {
   if (!err) return "";
-  if (visible.length >= 2 && visible.every((e) => e.kind === "required")) return `빨간 칸 ${visible.length}개를 채우면 저장할 수 있습니다.`; // 시안 con-err
+  if (visible.length >= 2 && visible.every((e) => e.kind === "required")) return `빨간 항목 ${visible.length}개를 입력하면 저장할 수 있습니다.`; // 시안 con-err
   if (err.kind === "required") return contractMissingText(required.map((e) => e.field)); // 시안 con-add-empty
-  if (err.kind === "order") return "끝나는 날을 수정하면 저장할 수 있습니다."; // 시안 con-err2('고치면' → 화면 글 규칙 ③)
-  if (err.kind === "tooLong") return `${CONTRACT_FIELD_WORD[err.field]}${err.field === "memo" ? "를" : "을"} ${err.max}자 안으로 줄이면 저장할 수 있습니다.`;
-  if (err.kind === "date") return "날짜를 다시 고르면 저장할 수 있습니다."; // 날짜 고르기로는 생기지 않는다(대비)
+  if (err.kind === "order") return "종료일을 수정하면 저장할 수 있습니다."; // 시안 con-err2('고치면' → 화면 글 규칙 ③)
+  if (err.kind === "tooLong") return `${CONTRACT_FIELD_WORD[err.field]}${err.field === "memo" ? "를" : "을"} ${err.max}자 이내로 줄이면 저장할 수 있습니다.`;
+  if (err.kind === "date") return "날짜를 다시 선택하면 저장할 수 있습니다."; // 날짜 고르기로는 생기지 않는다(대비)
   return "저장할 수 없습니다.";
 };
 
@@ -310,9 +310,9 @@ const dpBox = (id, label) => html`
     <button type="button" class="dd-trigger" id="${id}" aria-haspopup="dialog" aria-expanded="false"></button>
     <div class="dd-panel cal-panel" role="dialog" aria-label="${label} 선택">
       <div class="cal-head">
-        <button type="button" class="cal-nav cal-prev" aria-label="이전 달">‹</button>
+        <button type="button" class="cal-nav cal-prev" aria-label="이전 월">‹</button>
         <span class="cal-title"></span>
-        <button type="button" class="cal-nav cal-next" aria-label="다음 달">›</button>
+        <button type="button" class="cal-nav cal-next" aria-label="다음 월">›</button>
       </div>
       <div class="cal-grid"></div>
     </div>
@@ -338,7 +338,7 @@ export function openContractForm({ partnerId, contract = null, onSaved, onClose 
                  placeholder="예) 2026 임직원 경조화환 단체 공급(입찰)" />` }),
       })}
       ${dlgRow({ k: "시작일", req: true, htmlFor: ID.start, top: true, v: fieldBox({ k: "startsOn", control: dpBox(ID.start, "시작일") }) })}
-      ${dlgRow({ k: "끝나는 날", req: true, htmlFor: ID.end, top: true, v: fieldBox({ k: "endsOn", control: dpBox(ID.end, "끝나는 날") }) })}
+      ${dlgRow({ k: "종료일", req: true, htmlFor: ID.end, top: true, v: fieldBox({ k: "endsOn", control: dpBox(ID.end, "종료일") }) })}
       ${dlgRow({
         k: html`메모 <span class="dlg-opt">(선택)</span>`, htmlFor: ID.memo, top: true,
         v: fieldBox({ k: "memo", max: PARTNER_CONTRACT_MEMO_MAX, helpId: ID.mhelp,
@@ -346,7 +346,7 @@ export function openContractForm({ partnerId, contract = null, onSaved, onClose 
           control: html`<textarea class="ord-in ptn-memo-in" id="${ID.memo}" data-f="memo" rows="2" aria-describedby="${ID.mhelp}">${form.memo}</textarea>` }),
       })}
     </div>
-    <p class="ptn-dfoot">상태(시작 전 · 진행 중 · 곧 끝남 · 끝남)는 날짜로 저절로 정해집니다. 끝나는 날 ${CONTRACT_SOON_DAYS}일 전부터 ‘곧 끝남’으로 알립니다.</p>
+    <p class="ptn-dfoot">상태(시작 전 · 진행 중 · 종료 임박 · 종료)는 날짜에 따라 자동으로 정해집니다. 종료일 ${CONTRACT_SOON_DAYS}일 전부터 ‘종료 임박’으로 표시됩니다.</p>
     <div class="dlg-box dlg-box--err" role="alert" data-slot="fail" hidden></div>`;
 
   /* ESC 는 열린 날짜 고르기만 닫는다(openModal 의 capture 핸들러가 먼저 받아 창 전체가 닫혔다 — CLAUDE.md makeDayPicker 줄과 같은 약속) */
@@ -399,7 +399,7 @@ export function openContractForm({ partnerId, contract = null, onSaved, onClose 
       get: () => form[k],
       set: (v) => { form[k] = v; touched[k] = true; sync(); },
       ...range,
-      placeholder: "날짜 고르기",
+      placeholder: "날짜 선택",
       fixed: true, refocus: true, markEmpty: true, today,
       openAt: () => form[other] || "", // 비어 있으면 다른 쪽 날짜의 달에서 연다(끝나는 날을 고를 때 시작일 근처부터)
     }),
@@ -486,7 +486,7 @@ const noteFoot = (err) => {
   if (!err) return "";
   if (err.field === "name" && err.kind === "required") return "이름을 입력해 주세요."; // 시안 dif-add-empty
   if (err.field === "url" && err.kind !== "tooLong") return "주소를 수정하면 저장할 수 있습니다."; // 시안 dif-url-err('고치면' → 화면 글 규칙 ③)
-  if (err.kind === "tooLong") return `${NOTE_FIELD_WORD[err.field]}${err.field === "name" ? "을" : "를"} ${err.max}자 안으로 줄이면 저장할 수 있습니다.`;
+  if (err.kind === "tooLong") return `${NOTE_FIELD_WORD[err.field]}${err.field === "name" ? "을" : "를"} ${err.max}자 이내로 줄이면 저장할 수 있습니다.`;
   return "저장할 수 없습니다.";
 };
 
@@ -508,9 +508,9 @@ export function openNoteForm({ partnerId, note = null, onSaved, onClose } = {}) 
           <input class="ord-in" id="${ID.name}" data-f="name" type="text" value="${form.name}" autocomplete="off" placeholder="예) 전용 주문 사이트" />` }),
       })}
       ${dlgRow({
-        k: html`여는 주소 <span class="dlg-opt">(선택)</span>`, htmlFor: ID.url, top: true,
+        k: html`링크 주소 <span class="dlg-opt">(선택)</span>`, htmlFor: ID.url, top: true,
         v: fieldBox({ k: "url", max: PARTNER_NOTE_URL_MAX, helpId: ID.uhelp,
-          help: "https:// 로 시작하는 주소만 입력할 수 있습니다. 누르면 새 창으로 엽니다.", /* 시안 '넣습니다' → 화면 글 규칙(브리프 0절 4) */
+          help: "https:// 로 시작하는 주소만 입력할 수 있습니다. 누르면 새 창으로 열립니다.", /* 시안 '넣습니다' → 화면 글 규칙(브리프 0절 4) */
           control: html`<input class="ord-in ord-in--plain" id="${ID.url}" data-f="url" type="url" inputmode="url" value="${form.url}"
                                autocomplete="off" spellcheck="false" placeholder="https://" aria-describedby="${ID.uhelp}" />` }),
       })}
@@ -526,7 +526,7 @@ export function openNoteForm({ partnerId, note = null, onSaved, onClose } = {}) 
     width: WIDTH,
     panelClass: `${PARTNER_PANEL} ptn-form`,
     eyebrow: partnerName(partnerId),
-    title: isEdit ? "다른 점 수정" : "다른 점 추가",
+    title: isEdit ? "특이사항 수정" : "특이사항 추가",
     bodyClass: "ptn-dbody",
     body,
     hint: "",
@@ -584,7 +584,7 @@ export function openNoteForm({ partnerId, note = null, onSaved, onClose } = {}) 
     if (!res.ok) {
       if (res.error === STORAGE_FULL) { failed = true; showSaveFail(p, $("fail"), okBtn); return; }
       if (res.error === PARTNER_ERR.NOTE_NOT_FOUND || res.error === PARTNER_ERR.NOT_FOUND) {
-        failed = true; showSaveFail(p, $("fail"), okBtn, "그사이 이 줄이 삭제되었습니다. 창을 닫고 목록을 확인해 주세요."); return;
+        failed = true; showSaveFail(p, $("fail"), okBtn, "그사이 이 항목이 삭제되었습니다. 창을 닫고 목록을 확인해 주세요."); return;
       }
       Object.keys(touched).forEach((k) => { touched[k] = true; });
       sync();
@@ -609,7 +609,7 @@ export function openContractDeleteConfirm({ partnerId, contract, onConfirm, onCl
     title: "계약 삭제",
     width: WIDTH,
     body: html`
-      <p class="dlg-desc ptn-dtext">이 계약 기록을 삭제합니다. 되돌릴 수 없습니다. 끝난 계약은 삭제하지 않아도 ‘끝남’으로 남습니다.</p>
+      <p class="dlg-desc ptn-dtext">이 계약 기록을 삭제합니다. 복구할 수 없습니다. 종료된 계약은 삭제하지 않아도 ‘종료’로 표시됩니다.</p>
       <div class="ptn-dsum"><b class="ptn-dsum__n">${contract.name}</b><span class="ptn-dsum__v">${contract.period || `${contract.startsOn} ~ ${contract.endsOn}`}</span></div>`,
     okLabel: "계약 삭제",
     onConfirm,
@@ -621,10 +621,10 @@ export function openContractDeleteConfirm({ partnerId, contract, onConfirm, onCl
 export function openNoteDeleteConfirm({ partnerId, note, onConfirm, onClose } = {}) {
   const d = openDeleteConfirm({
     eyebrow: partnerName(partnerId),
-    title: "다른 점 삭제",
+    title: "특이사항 삭제",
     width: WIDTH,
-    body: html`<p class="dlg-desc ptn-dtext">‘${note.name}’ 줄을 삭제합니다. 되돌릴 수 없습니다.</p>`,
-    okLabel: "다른 점 삭제",
+    body: html`<p class="dlg-desc ptn-dtext">‘${note.name}’ 항목을 삭제합니다. 복구할 수 없습니다.</p>`,
+    okLabel: "특이사항 삭제",
     onConfirm,
     onClose,
   });

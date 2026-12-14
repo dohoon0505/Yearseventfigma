@@ -228,7 +228,7 @@ export function mount(root, { nav }) {
   ];
   function tableBody() {
     const rows = filtered();
-    if (rows.length === 0) return html`<div class="admin-empty">조건에 맞는 거래처 주문이 없습니다.</div>`;
+    if (rows.length === 0) return html`<div class="admin-empty">조건에 해당하는 거래처 주문이 없습니다.</div>`;
     /* 행 배경 = 상태 + 배송일(→ util/date.js). 현황 배지 한 칸만 보고
        '오늘 나갈 건'을 찾던 걸 표 전체가 덩어리로 알려 준다. */
     return tableGrid({ columns, rows, rowKey: (r) => r.id, rowClass: (r) => orderRowTone(r.status, r.deliverAt), compact: true });
@@ -304,7 +304,7 @@ export function mount(root, { nav }) {
     { k: "recipientPhone", label: "연락처", type: "tel", ph: "010-0000-0000" },
     { k: "ribbonPhrase", label: "리본문구", type: "text", full: true, ph: "예) 삼가 고인의 명복을 빕니다", req: true },
     { k: "ribbonSender", label: "보내는분", type: "text", full: true, ph: "예) ○○회사 임직원 일동", req: true },
-    { k: "request", label: "요청사항", type: "textarea", full: true, ph: "거래처가 남긴 요청사항" },
+    { k: "request", label: "요청사항", type: "textarea", full: true, ph: "거래처가 입력한 요청사항" },
   ];
   /* 적용 단가는 파생값이라 dirty 대상이 아니다 */
   const DIRTY_KEYS = ["ordererName", "product", "amount", ...DELIVER_FIELDS.map((d) => d.k), "receiver", "memo", "image"];
@@ -403,9 +403,9 @@ export function mount(root, { nav }) {
   function lockTitle(lock) {
     if (lock.withdrawn) return "탈퇴한 거래처의 주문이라 저장하지 못했습니다";
     if (lock.s.status === "NONE" && !lock.isOld) return `저장하지 못했습니다. ${lock.reason}`;
-    if (lock.s.status === "AWAITING_AGREEMENT") return `그사이 수정 마감(${fmtKoShortTime(lock.s.editLockAt)})이 지나 저장하지 못했습니다`;
-    if (lock.s.zeroEdited) return `그사이 ${monthNo(lock.ym)}월이 0원으로 닫혀 저장하지 못했습니다`;
-    return `그사이 ${monthNo(lock.ym)}월 정산의 동의가 끝나 저장하지 못했습니다`;
+    if (lock.s.status === "AWAITING_AGREEMENT") return `그사이 수정 마감(${fmtKoShortTime(lock.s.editLockAt)})이 경과하여 저장하지 못했습니다`;
+    if (lock.s.zeroEdited) return `그사이 ${monthNo(lock.ym)}월이 0원으로 종결되어 저장하지 못했습니다`;
+    return `그사이 ${monthNo(lock.ym)}월 정산의 동의가 완료되어 저장하지 못했습니다`;
   }
   /** 금액·상품 중 저장되지 않을 값('3단화환(고급형) 130,000원') — 바꾸지 않았으면 "". */
   function unsavedVals(stored) {
@@ -607,7 +607,7 @@ export function mount(root, { nav }) {
         <span class="ord-amtf__unit">원</span>
         ${amountSideSlot(AMTSIDE_ID, dNoteOf())}
         <span class="ord-amtf__why ord-amtf__why--open" id="${AMT_WHY}"
-          title="${m}월 명세서가 이미 발행된 주문입니다. 수정하면 거래처가 보는 명세서 금액이 바로 변경됩니다(${at}까지)">${m}월 명세서 발행됨 · 수정 마감 ${at}</span>`;
+          title="${m}월 명세서가 이미 발행된 주문입니다. 수정하면 거래처에 표시되는 명세서 금액이 바로 변경됩니다(${at}까지)">${m}월 명세서 발행됨 · 수정 마감 ${at}</span>`;
     }
     return html`
       <input class="ord-in ord-amtf__in" id="${AMT_ID}" data-f="amount" value="${wonNum(editing.amount)}" inputmode="numeric"
@@ -661,19 +661,19 @@ export function mount(root, { nav }) {
        `closedMove` 하나 · 둘이 겹치면 한 문장). 칸은 '옮기는 중' 호박색(is-moved), 글자도 호박(is-open) — 막힘(is-blocked)이 아니다. 같은 달
        안의 날짜·시각 변경은 closedMove 가 없어 아무 말도 하지 않는다. 글자는 좁으면 말줄임이라 title 과 저장 줄이 같은 사실을 다시 말한다. */
     const cm = !lock && imp ? imp.closedMove : null;
-    let text = "", tip = "귀속월은 배송일시의 달입니다", tone = "";
+    let text = "", tip = "귀속월은 배송일시의 월입니다", tone = "";
     if (cm) {
       text = closedMoveWarn(cm);
       tip = text;
       tone = "is-open";
     } else if (isSheet(s0) && billed && editing.status !== "취소") {
       if (!s0.editable) {
-        text = "같은 달 안에서만 · 다른 달로 이동 불가";
-        tip = `${s0.lockReason}. 같은 달 안의 날짜·시각 변경은 금액 영향이 없어 저장됩니다`;
+        text = "동일 월 안에서만 · 다른 월로 이동 불가";
+        tip = `${s0.lockReason}. 동일 월 안의 날짜·시각 변경은 금액에 영향이 없어 저장됩니다`;
         tone = "is-lock";
       } else {
-        text = "다른 달로 옮기면 두 달 정산이 함께 변경됨";
-        tip = `배송일을 다른 달로 옮기면 이 주문 금액이 ${monthNo(s0.period)}월 명세서에서 빠지고 새 달 정산에 포함됩니다. 두 달 모두 수정할 수 있어야 저장됩니다`;
+        text = "다른 월로 이동하면 변경 전·후 월 정산이 함께 변경됨";
+        tip = `배송일을 다른 월로 이동하면 이 주문 금액이 ${monthNo(s0.period)}월 명세서에서 제외되고 변경 후 월 정산에 포함됩니다. 변경 전·후 월 모두 수정할 수 있어야 저장됩니다`;
         tone = "is-open";
       }
     }
@@ -697,7 +697,7 @@ export function mount(root, { nav }) {
     const list = notifyPeople(editing);
     return list.length
       ? { text: peopleShort(list), title: peopleFull(list), empty: false }
-      : { text: "받을 사람 없음", title: "번호가 있고 켜진 수신자가 없어 배송완료 알림이 발송되지 않습니다", empty: true };
+      : { text: "수신자 없음", title: "번호가 있고 수신으로 설정된 수신자가 없어 배송완료 알림이 발송되지 않습니다", empty: true };
   }
   function orderInfoBody() {
     const name = clientName(editing);
@@ -706,7 +706,7 @@ export function mount(root, { nav }) {
     return html`
       <div class="ord-row">
         <span class="ord-k">거래처</span><span class="ord-val" title="${name}">${name}</span>
-        <span class="ord-k">귀속월</span><span class="ord-val ord-val--num" data-slot="period" title="귀속월은 배송일시의 달입니다">${periodText()}</span>
+        <span class="ord-k">귀속월</span><span class="ord-val ord-val--num" data-slot="period" title="귀속월은 배송일시의 월입니다">${periodText()}</span>
       </div>
       <div class="ord-row">
         <label class="ord-k" for="ord-orderer">주문 요청자</label>
@@ -762,7 +762,7 @@ export function mount(root, { nav }) {
   }
   /** 이 주문에 맞춘 칩 — '정산에 넣지 않음' 표지가 붙은 주문(2026-10-23 운영자 결정 D3)은 그 달 상태 대신 그 사실을 말한다(칩 옆 금액은
    *  그 달 금액 그대로 · 이 주문은 거기 들지 않았다). 그 달 칩을 그대로 두면 이 주문이 그 정산에 든 것처럼 읽힌다. */
-  const chipFor = (s) => (editing && editing.unbilled ? ["이 주문 넣지 않음", "gray", unbilledWhy(editing.unbilled)] : chipOf(s));
+  const chipFor = (s) => (editing && editing.unbilled ? ["이 주문 정산 미포함", "gray", unbilledWhy(editing.unbilled)] : chipOf(s));
   /** 칩 옆 금액 { text, changed } — 판정(imp)이 막히지 않았고 그 달 금액이 바뀌면 전 → 후. */
   function liveOf(imp) {
     const ch = imp && !imp.lock ? imp.months.filter((m) => m.delta !== 0) : [];
@@ -851,8 +851,8 @@ export function mount(root, { nav }) {
     if (!saved) return null;
     const l = orderImpactOf(saved, null, new Date()).lock;
     if (!l) return null;
-    if (l.withdrawn) return withdrawnOrderMsg("지울"); // 탈퇴한 거래처의 주문 — 달이 아니라 거래처 때문이다
-    return l.ym !== ymOf(saved.deliverAt) ? `${periodLabel(l.ym)} 정산이 잠겨 지울 수 없습니다. ${l.reason}` : l.reason;
+    if (l.withdrawn) return withdrawnOrderMsg("삭제할"); // 탈퇴한 거래처의 주문 — 달이 아니라 거래처 때문이다
+    return l.ym !== ymOf(saved.deliverAt) ? `${periodLabel(l.ym)} 정산이 잠겨 삭제할 수 없습니다. ${l.reason}` : l.reason;
   }
   function renderHd() {
     const p = panelOf(); if (!p) return;
@@ -893,7 +893,7 @@ export function mount(root, { nav }) {
     const feeLow = n ? orderFeeError(mergedNow(), findOrder(editing.id)) : null;
     let text, cls, tip = "", ask = false;
     if (feeLow) { text = feeLow.message; cls = "is-block"; }
-    else if (pre) { text = lockSentence(pre, pre.isOld ? "다른 달로 옮길" : "그 달로 옮길"); cls = "is-block"; tip = pre.reason; }
+    else if (pre) { text = lockSentence(pre, pre.isOld ? "다른 월로 이동할" : "해당 월로 이동할"); cls = "is-block"; tip = pre.reason; }
     /* '수정한 항목 N개' 는 오른쪽 칩이 말한다(시안 O-04 · order-screen setSaveLine) — 왼쪽 글에서는 그 앞마디를 던다. */
     else if (unsaved) { text = unsaved; cls = "is-block"; tip = unsavedTip; }
     else if (!n) { text = savedAt ? `저장됨 · ${savedAt}` : "변경 없음"; cls = savedAt ? "is-saved" : ""; }
@@ -980,7 +980,7 @@ export function mount(root, { nav }) {
     if (!editing) return;
     if (lock.isOld && stored) {
       const vals = unsavedVals(stored);
-      if (vals) { unsaved = `저장되지 않은 값 ${vals} · ${lock.short}`; unsavedTip = lock.reason; }
+      if (vals) { unsaved = `저장되지 않은 내용 ${vals} · ${lock.short}`; unsavedTip = lock.reason; }
       applyLock(lock.s, stored);
     } else syncDirty();
   }
@@ -1141,31 +1141,31 @@ export function mount(root, { nav }) {
   const F = (mark, text, tone) => ({ mark, text, tone });
   function reqFacts() {
     if (!cDraft || !cDraft.clientId) return [];
-    const OFF_TXT = "배송완료 알림은 받지 않습니다. 이 주문의 명단에서 껐습니다";
+    const OFF_TXT = "배송완료 알림은 수신하지 않습니다. 이 주문의 명단에서 수신 해제했습니다";
     const ct = cRequester();
     if (ct) {
       if (!phoneOk(ct.phone)) {
-        return [F("!", `${ct.name} 담당자는 연락처가 ${trim(ct.phone) ? "맞지 않습니다" : "없습니다"}. 담당자 관리에서 연락처를 먼저 등록하거나 직접 입력을 고르세요`, "warn")];
+        return [F("!", `${ct.name} 담당자는 연락처가 ${trim(ct.phone) ? "올바르지 않습니다" : "없습니다"}. 거래처 정보관리 메뉴의 담당자 관리에서 연락처를 먼저 등록하거나 직접 입력을 선택하세요`, "warn")];
       }
       const recv = ct.message === MSG_RECEIVE;
       return [
-        F("✓", recv ? "주문 접수·취소 안내를 받습니다" : "알림 수신 설정과 관계없이 주문 접수·취소 안내는 받습니다", "ok"),
-        !recv ? F("–", "배송완료 알림은 받지 않습니다. 담당자 설정에서 알림 수신을 꺼 두었습니다", "off")
+        F("✓", recv ? "주문 접수·취소 안내를 수신합니다" : "알림 수신 설정과 관계없이 주문 접수·취소 안내는 수신합니다", "ok"),
+        !recv ? F("–", "배송완료 알림은 수신하지 않습니다. 담당자 관리에서 알림 수신이 해제되어 있습니다", "off")
           : cDraft.notifyOff.includes(`ct:${ct.id}`) ? F("–", OFF_TXT, "off")
-          : F("✓", "배송완료 알림도 받습니다. 2단계 명단에 자동으로 포함됩니다", "ok"),
+          : F("✓", "배송완료 알림도 수신합니다. 2단계 명단에 자동으로 포함됩니다", "ok"),
       ];
     }
     if (!cReqManualOn()) return [];
     const nm = trim(cDraft.requesterName), ph = trim(cDraft.requesterPhone), ok = phoneOk(ph);
     if (nm && ok) {
-      return [F("✓", "주문 접수·취소 안내를 받습니다", "ok"),
+      return [F("✓", "주문 접수·취소 안내를 수신합니다", "ok"),
         cDraft.notifyOff.includes("requester") ? F("–", OFF_TXT, "off")
-          : F("✓", "배송완료 알림도 받습니다. 2단계 명단에 포함되고, 이 주문에서만 끌 수 있습니다", "ok")];
+          : F("✓", "배송완료 알림도 수신합니다. 2단계 명단에 포함되며, 이 주문에서만 수신 해제할 수 있습니다", "ok")];
     }
-    if (!nm && !ph) return [F("!", "요청자 이름과 연락처를 입력해 주세요. 연락처는 주문 접수·취소 안내를 받는 번호입니다", "info")];
-    if (ph && !ok) return [F("!", "번호 형식이 맞지 않습니다. 010-0000-0000 처럼 입력해 주세요", "warn")];
-    if (!ph) return [F("!", "요청자 연락처를 입력해야 다음 단계로 넘어갑니다. 주문 접수·취소 안내를 받는 번호입니다", "warn")];
-    return [F("!", "요청자 이름을 입력해야 다음 단계로 넘어갑니다", "warn")];
+    if (!nm && !ph) return [F("!", "요청자 이름과 연락처를 입력해 주세요. 연락처는 주문 접수·취소 안내를 수신하는 번호입니다", "info")];
+    if (ph && !ok) return [F("!", "번호 형식이 올바르지 않습니다. 010-0000-0000 처럼 입력해 주세요", "warn")];
+    if (!ph) return [F("!", "요청자 연락처를 입력해야 다음 단계로 진행할 수 있습니다. 주문 접수·취소 안내를 수신하는 번호입니다", "warn")];
+    return [F("!", "요청자 이름을 입력해야 다음 단계로 진행할 수 있습니다", "warn")];
   }
   const factsBody = (facts) => html`${facts.map((f) => html`<span class="ordnew-fact is-${f.tone}"><span class="ordnew-fact__dot" aria-hidden="true">${f.mark}</span><span>${f.text}</span></span>`)}`;
 
@@ -1234,7 +1234,7 @@ export function mount(root, { nav }) {
     createModal.rerenderStep("s2");
     createModal.rerenderRail(); createModal.syncFooter(); createModal.markTouched();
     focusCliPick(); // 위 슬롯 갈이로 누른 줄이 사라졌다 — 그 자리의 '다시 고르기' 로
-    if (had) toast("거래처를 변경해 요청자·주문상품·금액·알림 설정을 비웠습니다(배송지·받는분·리본문구는 그대로)");
+    if (had) toast("거래처를 변경해 요청자·주문상품·금액·알림 설정을 초기화했습니다(배송지·받는분·리본문구는 유지)");
   }
 
   /* 주문금액 오른쪽 글 · 아래 한 줄(2026-12-11 운영자 결정 W8 — 예전 '단가 기준' 줄을 걷었다). 글은 data/region-alert.js amountNoteOf 한 곳
@@ -1305,9 +1305,9 @@ export function mount(root, { nav }) {
        이 달 배송분은 …' 은 문장을 잇는 '—' 를 쓰지 않으려 바꿨다 · 시안의 줄임 '수정 마감 지남' 도 그때 뺐다). */
     if (l) {
       const word = closedMonthWord(l.s);
-      return { text: `${m}월은 ${word}이라 이 달 배송분은 등록할 수 없습니다`, tone: "block" };
+      return { text: `${m}월은 ${word}이라 해당 월 배송분은 등록할 수 없습니다`, tone: "block" };
     }
-    if (cIssuedOpen()) return { text: `${m}월 정산 · 명세서가 이미 발행된 달이라 배송완료하면 ${m}월 명세서 금액이 변경됩니다`, tone: "open" };
+    if (cIssuedOpen()) return { text: `${m}월 정산 · 명세서가 이미 발행된 월이라 배송완료하면 ${m}월 명세서 금액이 변경됩니다`, tone: "open" };
     return { text: `화원에 전달되는 내용 · ${m}월 정산`, tone: "" };
   }
   /** 정산 달 캡션 + 배송일시 칸 모양(빨강·자물쇠 / 빈 칸) — 배송일시를 고를 때마다. 칸은 다시 그리지 않는다. */
@@ -1333,7 +1333,7 @@ export function mount(root, { nav }) {
      명의(없으면 흐린 '발송 프로필을 고르세요'), 오른쪽 '선택/변경' 은 CSS 가 data-act 로 그린다(트리거 글자는 makeDropdown 이 통째로 쓴다).
      고르면 이 칸과 레일 명단만 고친다(2단계를 다시 그리면 트리거에 있던 초점이 사라진다). 프로필이 없는 거래처는 목록에 그 사실 한 줄. */
   const PF_NONE = "__none";
-  const pfLabel = (v) => { const pf = cProfiles().find((p) => p.id === v); return pf ? profileText(pf) : "발송 프로필을 고르세요"; };
+  const pfLabel = (v) => { const pf = cProfiles().find((p) => p.id === v); return pf ? profileText(pf) : "발송 프로필을 선택하세요"; };
   const syncPfDd = () => {
     const tr = createModal && qs(createModal.panel, "#cnew-pf");
     if (!tr) return;
@@ -1376,7 +1376,7 @@ export function mount(root, { nav }) {
           <button type="button" class="ordnew-ntl__add" data-action="cnt-add" ${full ? "disabled" : ""}
             ${full ? html`aria-describedby="cnt-full"` : ""}>+ 수신자 추가 (${n}/${NT_MAX})</button>
         </div>
-        <p class="ordnew-ntl__full" id="cnt-full" ${full ? "" : "hidden"}>추가 수신자는 최대 ${NT_MAX}명까지 넣을 수 있습니다.</p>
+        <p class="ordnew-ntl__full" id="cnt-full" ${full ? "" : "hidden"}>추가 수신자는 최대 ${NT_MAX}명까지 등록할 수 있습니다.</p>
       </div>`;
   };
   function syncRailNotify() {
@@ -1425,24 +1425,24 @@ export function mount(root, { nav }) {
     if (add && w.extras.length < NT_MAX) w.extras.push(newExtra());
     const cl = cClient();
     const fixedSub = (r) => {
-      if (r.st === "LOCK") return { text: "발송 프로필을 고르면 포함됩니다. 그 전에는 켤 수 없습니다", tone: "" };
+      if (r.st === "LOCK") return { text: "발송 프로필을 선택하면 포함됩니다. 선택 전에는 수신으로 설정할 수 없습니다", tone: "" };
       if (r.st === "NONUM") {
         const text = r.key === "recipient"
-          ? (r.on ? "번호 없음 · 발송 안 함(발주정보에 받는분 연락처를 입력하면 보냅니다)" : "번호 없음 · 꺼 둠")
-          : r.key === "sender" ? "프로필에 번호가 없습니다 · 발송 안 함" : "번호 없음 · 발송 안 함";
+          ? (r.on ? "번호 없음 · 미발송(발주정보에 받는분 연락처를 입력하면 발송합니다)" : "번호 없음 · 수신 해제")
+          : r.key === "sender" ? "프로필에 번호가 없습니다 · 미발송" : "번호 없음 · 미발송";
         return { text, tone: "amber" };
       }
-      if (r.st === "BAD") return { text: `${trim(r.phone)} · 번호 형식 오류 · 발송 안 함`, tone: "red" };
-      if (r.st === "OFF") return { text: `${trim(r.phone)} · 이 주문에서 끔`, tone: "" };
-      if (r.st === "DUP") return { text: `${trim(r.phone)} · ${dupWord(r)}라 한 번만 보냅니다`, tone: "" };
+      if (r.st === "BAD") return { text: `${trim(r.phone)} · 번호 형식 오류 · 미발송`, tone: "red" };
+      if (r.st === "OFF") return { text: `${trim(r.phone)} · 이 주문에서 수신 해제`, tone: "" };
+      if (r.st === "DUP") return { text: `${trim(r.phone)} · ${dupWord(r)}라 1회만 발송합니다`, tone: "" };
       return { text: `${trim(r.phone)} · ${r.src}`, tone: "" };
     };
     const exMsg = (r) => ({
-      EMPTY: { text: "빈 줄이라 완료하면 저장하지 않습니다", tone: "" },
-      NONUM: { text: "번호를 입력하지 않았습니다 · 발송 안 함(줄은 남습니다)", tone: "amber" },
+      EMPTY: { text: "빈 항목이라 완료해도 저장하지 않습니다", tone: "" },
+      NONUM: { text: "번호를 입력하지 않았습니다 · 미발송(항목은 유지됩니다)", tone: "amber" },
       BAD: { text: BAD_PHONE_TEXT, tone: "red" }, // 포털 4단계 추가 수신자 줄과 같은 글(data/notify-roster.js 한 곳 · 고침 A4)
-      OFF: { text: "이 주문에서 끔(꺼진 채로 저장됩니다)", tone: "" },
-      DUP: { text: r.dupOf ? `${dupWord(r)}라 한 번만 보냅니다` : "", tone: "" },
+      OFF: { text: "이 주문에서 수신 해제(해제 상태로 저장됩니다)", tone: "" },
+      DUP: { text: r.dupOf ? `${dupWord(r)}라 1회만 발송합니다` : "", tone: "" },
     }[r.st] || { text: "", tone: "" });
     const fixedRow = (r) => {
       const sub = fixedSub(r);
@@ -1456,7 +1456,7 @@ export function mount(root, { nav }) {
             <span class="ntl-row__sub is-${sub.tone || "plain"}" id="${sid}" data-ntsub>${sub.text}</span>
           </span>
           <span class="ntl-row__sw">
-            <span class="ntl-row__st" aria-hidden="true" data-ntst>${lk ? "잠김" : r.on ? "켜짐" : "꺼짐"}</span>
+            <span class="ntl-row__st" aria-hidden="true" data-ntst>${lk ? "잠김" : r.on ? "수신" : "수신 해제"}</span>
             <button type="button" class="toggle" role="switch" data-ntfix="${r.key}"
               aria-checked="${r.on && !lk ? "true" : "false"}" aria-label="${r.kind} ${r.name} 배송완료 알림"
               aria-describedby="${sid}" ${lk ? "disabled" : ""}><span class="toggle__knob"></span></button>
@@ -1476,11 +1476,11 @@ export function mount(root, { nav }) {
               inputmode="numeric" placeholder="010-0000-0000" aria-label="추가 수신자 ${i + 1} 연락처"
               aria-invalid="${r.st === "BAD" ? "true" : "false"}" aria-describedby="${mid}" />
             <span class="ntl-row__sw">
-              <span class="ntl-row__st" aria-hidden="true" data-ntst>${x.on ? "켜짐" : "꺼짐"}</span>
+              <span class="ntl-row__st" aria-hidden="true" data-ntst>${x.on ? "수신" : "수신 해제"}</span>
               <button type="button" class="toggle" role="switch" data-ntxon="${x.id}" aria-checked="${x.on ? "true" : "false"}"
                 aria-label="${who} 배송완료 알림"><span class="toggle__knob"></span></button>
             </span>
-            <button type="button" class="ntl-del" data-ntxdel="${x.id}" aria-label="${who} 줄 지우기" title="이 줄 지우기">${icon("trash2", { size: 15 })}</button>
+            <button type="button" class="ntl-del" data-ntxdel="${x.id}" aria-label="${who} 항목 삭제" title="이 항목 삭제">${icon("trash2", { size: 15 })}</button>
           </div>
           <p class="ntl-ex__msg is-${m.tone || "plain"}" id="${mid}" data-ntmsg ${m.text ? "" : "hidden"}>${m.text}</p>
         </div>`;
@@ -1494,21 +1494,21 @@ export function mount(root, { nav }) {
       panelClass: "modal-panel--ntlist",
       bodyClass: "dlg-body--sections",
       body: html`
-        <p class="dlg-desc ntl-lead">배송이 끝나면 배송 사진과 함께 완료 알림을 보냅니다. 번호가 없는 줄도 지우지 않고 남기되 보내지 않고, 같은 번호는 한 번만 보냅니다.</p>
+        <p class="dlg-desc ntl-lead">배송이 완료되면 배송 사진과 함께 완료 알림을 발송합니다. 번호가 없는 항목도 삭제하지 않고 유지하되 발송하지 않으며, 동일 번호에는 1회만 발송합니다.</p>
         <section class="ntl-sec">
-          <div class="dlg-rule"><b class="dlg-rule__t">이 주문에 포함된 사람</b><span class="dlg-rule__cap">켜고 끄기만 합니다. 번호는 원래 자리에서 수정합니다</span></div>
+          <div class="dlg-rule"><b class="dlg-rule__t">이 주문에 포함된 수신자</b><span class="dlg-rule__cap">수신 여부만 설정합니다. 번호는 발주정보 · 발송 프로필 · 담당자 관리에서 수정합니다</span></div>
           <div class="ntl-fixed">${R0.rows.filter((r) => !r.extra).map(fixedRow)}</div>
         </section>
         <section class="ntl-sec">
           <div class="dlg-rule"><b class="dlg-rule__t">추가 수신자</b><span class="dlg-rule__cap ntl-num" data-slot="ntcap">${n0}/${NT_MAX}</span></div>
-          <p class="ntl-none" data-slot="ntnone" ${n0 ? "hidden" : ""}>아직 없습니다. 배송 사진을 함께 받을 분을 최대 ${NT_MAX}명까지 넣을 수 있습니다.</p>
+          <p class="ntl-none" data-slot="ntnone" ${n0 ? "hidden" : ""}>등록된 추가 수신자가 없습니다. 배송 사진을 함께 수신할 분을 최대 ${NT_MAX}명까지 등록할 수 있습니다.</p>
           <div class="ntl-exs" data-slot="ntexs">${R0.rows.filter((r) => r.extra).map(exRow)}</div>
           <div class="ntl-addrow">
             <button type="button" class="ntl-add" data-action="ntl-add" ${n0 >= NT_MAX ? html`disabled aria-describedby="ntl-full"` : ""}>+ 수신자 추가 (${n0}/${NT_MAX})</button>
-            <span class="ntl-full" id="ntl-full" ${n0 >= NT_MAX ? "" : "hidden"}>추가 수신자는 최대 ${NT_MAX}명까지 넣을 수 있습니다.</span>
+            <span class="ntl-full" id="ntl-full" ${n0 >= NT_MAX ? "" : "hidden"}>추가 수신자는 최대 ${NT_MAX}명까지 등록할 수 있습니다.</span>
           </div>
         </section>`,
-      hint: R0.count ? `${R0.count}명에게 발송 · 같은 번호는 한 번만 셉니다` : ZERO_NOTIFY,
+      hint: R0.count ? `${R0.count}명에게 발송 · 동일 번호는 1회만 집계합니다` : ZERO_NOTIFY,
       hintBlock: !R0.count,
       actions: dlgActions({ cancel: "취소", ok: "완료", okClass: "hm-btn--ink" }),
     });
@@ -1522,7 +1522,7 @@ export function mount(root, { nav }) {
       hintNow = k;
       d.setHint(text, block);
     };
-    setHintIf(R0.count ? `${R0.count}명에게 발송 · 같은 번호는 한 번만 셉니다` : ZERO_NOTIFY, !R0.count);
+    setHintIf(R0.count ? `${R0.count}명에게 발송 · 동일 번호는 1회만 집계합니다` : ZERO_NOTIFY, !R0.count);
 
     /** 글자·aria 만 고친다 — 줄은 다시 그리지 않는다. */
     function syncDlg() {
@@ -1534,7 +1534,7 @@ export function mount(root, { nav }) {
         const se = qs(el, "[data-ntsub]");
         if (se) { se.textContent = sub.text; se.className = `ntl-row__sub is-${sub.tone || "plain"}`; }
         const lk = !!r.locked;
-        const st = qs(el, "[data-ntst]"); if (st) st.textContent = lk ? "잠김" : r.on ? "켜짐" : "꺼짐";
+        const st = qs(el, "[data-ntst]"); if (st) st.textContent = lk ? "잠김" : r.on ? "수신" : "수신 해제";
         const tg = qs(el, "[data-ntfix]"); if (tg) tg.setAttribute("aria-checked", r.on && !lk ? "true" : "false");
         const nm = qs(el, ".ntl-row__nm"); if (nm) nm.classList.toggle("is-dim", r.st === "OFF" || lk);
       });
@@ -1552,9 +1552,9 @@ export function mount(root, { nav }) {
           ph.classList.toggle("is-amber", r.st === "NONUM");
           ph.setAttribute("aria-invalid", r.st === "BAD" ? "true" : "false");
         }
-        const st = qs(el, "[data-ntst]"); if (st) st.textContent = x.on ? "켜짐" : "꺼짐";
+        const st = qs(el, "[data-ntst]"); if (st) st.textContent = x.on ? "수신" : "수신 해제";
         const tg = qs(el, "[data-ntxon]"); if (tg) { tg.setAttribute("aria-checked", x.on ? "true" : "false"); tg.setAttribute("aria-label", `${who} 배송완료 알림`); }
-        const del = qs(el, "[data-ntxdel]"); if (del) del.setAttribute("aria-label", `${who} 줄 지우기`);
+        const del = qs(el, "[data-ntxdel]"); if (del) del.setAttribute("aria-label", `${who} 항목 삭제`);
       });
       const n = w.extras.length, full = n >= NT_MAX;
       const cap = qs(p, "[data-slot='ntcap']"); if (cap) cap.textContent = `${n}/${NT_MAX}`;
@@ -1566,7 +1566,7 @@ export function mount(root, { nav }) {
         if (full) ab.setAttribute("aria-describedby", "ntl-full"); else ab.removeAttribute("aria-describedby");
       }
       const fl = qs(p, "#ntl-full"); if (fl) fl.hidden = !full;
-      setHintIf(R.count ? `${R.count}명에게 발송 · 같은 번호는 한 번만 셉니다` : ZERO_NOTIFY, !R.count);
+      setHintIf(R.count ? `${R.count}명에게 발송 · 동일 번호는 1회만 집계합니다` : ZERO_NOTIFY, !R.count);
     }
     /** 추가 수신자 목록만 다시 그린다(추가 · 지우기). */
     function renderExtras() {
@@ -1688,7 +1688,7 @@ export function mount(root, { nav }) {
        목록은 두 칸 격자다(시안 — 1280x720 에 1단계를 담으려고). 담당자 수가 짝수면 '직접 입력' 이 한 줄을 다 쓴다. */
     const reqBody = () => {
       const cl = cClient();
-      if (!cl) return html`<p class="ordnew-req__lead">거래처를 먼저 선택하면 그 거래처의 담당자 목록이 나옵니다.</p>`;
+      if (!cl) return html`<p class="ordnew-req__lead">거래처를 먼저 선택하면 그 거래처의 담당자 목록이 표시됩니다.</p>`;
       const cts = cContacts();
       const man = cReqManualOn();
       const facts = reqFacts();
@@ -1700,7 +1700,7 @@ export function mount(root, { nav }) {
                 role="radio" aria-checked="${sel ? "true" : "false"}" data-creq-pick="${ct.id}">
                 <span class="ordnew-req__nm">${ct.name || "이름 없음"}</span>
                 <span class="ordnew-req__sub">${[ct.role, ct.isBilling ? "정산 담당" : "",
-                  ct.message === MSG_RECEIVE ? "" : "알림 수신 꺼짐"].filter(Boolean).join(" · ")}</span>
+                  ct.message === MSG_RECEIVE ? "" : "알림 수신 해제"].filter(Boolean).join(" · ")}</span>
                 <span class="ordnew-req__ph">${has ? ct.phone : "연락처 없음"}</span>
               </button>`; })}
             <button type="button" class="ordnew-req__row ordnew-req__row--man ${man ? "is-sel" : ""} ${cts.length % 2 === 0 ? "is-wide" : ""}"
@@ -1716,7 +1716,7 @@ export function mount(root, { nav }) {
             placeholder="주문을 요청한 분" aria-required="true" aria-describedby="creq-sum" ${man ? "" : "disabled"} />
           <label class="ordnew-reqin__k" for="creq-phone">연락처</label>
           <input class="ord-in ord-in--num ordnew-reqin__in" id="creq-phone" data-creq="requesterPhone" value="${cDraft.requesterPhone}"
-            inputmode="numeric" placeholder="주문 접수·취소 안내를 받을 번호" aria-required="true"
+            inputmode="numeric" placeholder="주문 접수·취소 안내를 수신할 번호" aria-required="true"
             aria-describedby="creq-sum" ${man ? "" : "disabled"} />
         </div>
         <div class="ordnew-req__sum" id="creq-sum" data-slot="creqsum" aria-live="polite" ${facts.length ? "" : "hidden"}>${factsBody(facts)}</div>`;
@@ -1770,7 +1770,7 @@ export function mount(root, { nav }) {
           <b class="ordnew-clirow__nm" id="ccli-picked-nm">${displayName(c, sharedBizKeys(clients()))}</b>
           <span class="ordnew-clirow__sub" id="ccli-picked-sub">${[c.bizNumber, `${c.channel || "일반"} 채널`, `명세서 매월 ${invoiceDayOf(c)}일`].filter(Boolean).join(" · ")}</span>
           <button type="button" class="ordnew-clirow__btn" data-action="ccli-reopen"
-            aria-describedby="ccli-picked-nm ccli-picked-sub">다시 고르기</button>
+            aria-describedby="ccli-picked-nm ccli-picked-sub">다시 선택</button>
         </div>`;
     };
 
@@ -1860,7 +1860,7 @@ export function mount(root, { nav }) {
               <div class="dd-panel" role="listbox" aria-label="발송 프로필"></div>
             </div>
             <label class="ord-k" for="cnew-req">요청사항</label>
-            <textarea class="ord-in ordnew-reqtxt" id="cnew-req" data-f="request" rows="1" placeholder="거래처가 남긴 요청사항">${cDraft.request}</textarea>
+            <textarea class="ord-in ordnew-reqtxt" id="cnew-req" data-f="request" rows="1" placeholder="거래처가 입력한 요청사항">${cDraft.request}</textarea>
           </div>
         </section>`;
     };
@@ -1885,9 +1885,9 @@ export function mount(root, { nav }) {
           ${c ? html`<span class="ordnew-rcli__meta">${railMetaBody(c)}</span>` : ""}
         </div>
         ${note ? html`<div class="ordnew-rterm"><span class="ordnew-rterm__k">거래 조건</span><p class="ordnew-rterm__v">${c.clientNote}</p></div>` : ""}
-        ${c && c.excludeSurcharge ? html`<div class="ordnew-rterm ordnew-rterm--fee"><span class="ordnew-rterm__k">지역 추가 배송비</span><p class="ordnew-rterm__v">주문 금액에 더하지 않음</p></div>` : ""}
+        ${c && c.excludeSurcharge ? html`<div class="ordnew-rterm ordnew-rterm--fee"><span class="ordnew-rterm__k">지역 추가 배송비</span><p class="ordnew-rterm__v">주문 금액 미합산</p></div>` : ""}
         ${i === 1 && c ? notifyBlock() : ""}
-        <p class="ordnew-rnote">거래처를 변경하면 요청자·주문상품·금액·알림 설정을 비웁니다. 배송지·받는분·리본문구는 그대로 둡니다.</p>`;
+        <p class="ordnew-rnote">거래처를 변경하면 요청자·주문상품·금액·알림 설정을 초기화합니다. 배송지·받는분·리본문구는 유지합니다.</p>`;
     };
 
     /* 1단계 필수 — 거래처 · 주문 요청자(목록에서 고른 담당자면 그 연락처 · 직접 입력이면 이름과 연락처 — M03). */
@@ -1907,10 +1907,10 @@ export function mount(root, { nav }) {
       const m = missing1();
       const ct = cRequester();
       if (ct && !phoneOk(ct.phone)) {
-        return { text: `필수 1건: 요청자 연락처 · ${ct.name} 담당자는 연락처가 ${trim(ct.phone) ? "맞지 않습니다" : "없습니다"}`, tone: "block" };
+        return { text: `필수 1건: 요청자 연락처 · ${ct.name} 담당자는 연락처가 ${trim(ct.phone) ? "올바르지 않습니다" : "없습니다"}`, tone: "block" };
       }
       const ph = trim(cDraft.requesterPhone);
-      if (!ct && cReqManualOn() && ph && !phoneOk(ph)) return { text: `필수 ${m.length}건: ${m.join(" · ")} · 번호 형식이 맞지 않습니다`, tone: "block" };
+      if (!ct && cReqManualOn() && ph && !phoneOk(ph)) return { text: `필수 ${m.length}건: ${m.join(" · ")} · 번호 형식이 올바르지 않습니다`, tone: "block" };
       if (m.length) return { text: `필수 ${m.length}건: ${m.join(" · ")}`, tone: "dirty" };
       return { text: `요청자 ${trim(cDraft.requesterName)} · ${ph} · 담당 ${cDraft.manager || "미지정"}`, tone: "" };
     };
@@ -1926,7 +1926,7 @@ export function mount(root, { nav }) {
       if (!trim(cDraft.recipientName)) out.push("받는분");
       if (!trim(cDraft.ribbonPhrase)) out.push("리본문구");
       if (!cProfile()) out.push("발송 프로필");
-      if (!rosterOf().count) out.push("알림 받을 번호");
+      if (!rosterOf().count) out.push("알림 수신 번호");
       return out;
     };
     /* 2단계 푸터 글(시안 O-01) — 한 자리를 셋이 나눠 쓴다: 잠긴 달(굵은 첫 줄 '9월 정산이 잠겨 …' + 정본 이유 — 시안 순서대로 필수보다
@@ -1940,10 +1940,10 @@ export function mount(root, { nav }) {
         return { head: `${monthNo(l.ym)}월 정산이 잠겨 이 배송일로는 등록할 수 없습니다`, text: why, tone: "block" };
       }
       const m = missing2();
-      if (m.length === 1 && m[0] === "알림 받을 번호") return { text: ZERO_NOTIFY, tone: "block" };
+      if (m.length === 1 && m[0] === "알림 수신 번호") return { text: ZERO_NOTIFY, tone: "block" };
       if (m.length) return { text: `필수 ${m.length}건: ${m.join(" · ")}`, tone: "dirty" };
       const io = cIssuedOpen();
-      return { text: `${won(Number(cDraft.amount) || 0)} · 알림 ${rosterOf().count}명 · 담당 ${cDraft.manager || "미지정"}${io ? ` · 배송완료하면 ${monthNo(io.ym || ymOf(cDraft.deliverAt))}월 명세서에 더해집니다` : ""}`, tone: "saved" };
+      return { text: `${won(Number(cDraft.amount) || 0)} · 알림 ${rosterOf().count}명 · 담당 ${cDraft.manager || "미지정"}${io ? ` · 배송완료하면 ${monthNo(io.ym || ymOf(cDraft.deliverAt))}월 명세서에 합산됩니다` : ""}`, tone: "saved" };
     };
 
     createModal = openOrderCreate({
@@ -2185,7 +2185,7 @@ export function mount(root, { nav }) {
    *  셸이 이 값으로 등록 버튼을 잠근다(order-create.js `block`) — 푸터 글은 status2 가 시안 모양으로 쓴다(같은 판정 cLock). */
   function createBlock() {
     const l = cDraft ? cLock() : null;
-    return l ? lockSentence(l, "그 달로 넣을") : "";
+    return l ? lockSentence(l, "해당 월에 포함할") : "";
   }
   /* 등록 — 막힘(createBlock)은 누르는 순간 한 번 더 본다. 명세서가 나간 달(고칠 수 있음)로 드는 늦은 등록이면 저장 전 금액 변경
      확인 창을 지난다(명세 3.4 '마감 전 수정' 8 '들어오면' · 사유 → b2bUpsert ctx.note). 채번은 쓰는 순간에만(확인 창에서 취소하면
@@ -2198,25 +2198,25 @@ export function mount(root, { nav }) {
     if (blk) { toast(blk, "warn"); createModal && createModal.syncFooter(); return; }
     const probe = { ...cDraft, id: "", orderNo: "", amount: Number(cDraft.amount) || 0 };
     const imp = settlementImpactOf(null, probe, new Date());
-    if (imp.lock) { toast(lockSentence(imp.lock, "그 달로 넣을"), "warn"); return; }
+    if (imp.lock) { toast(lockSentence(imp.lock, "해당 월에 포함할"), "warn"); return; }
     if (!imp.confirm.length) { doCreate(""); return; }
     let lockSeen = false;
     const cl = cClient();
     openSettleConfirm({
       eyebrow: `${cl ? displayName(cl, sharedBizKeys(clients())) : ""} · 등록 전 확인`,
-      title: "명세서 금액이 변경됩니다. 등록할까요?",
+      title: "명세서 금액이 변경됩니다. 등록하시겠습니까?",
       months: monthRows(imp),
       what: whatOf(imp, null, probe),
       notes: [confirmNote(imp, "등록하는")],
       okLabel: "등록하고 명세서에 반영",
-      hint: "등록하면 바로 반영됩니다. 되돌리려면 주문을 지우거나 수정해 저장합니다",
+      hint: "등록하면 바로 반영됩니다. 복원하려면 주문을 삭제하거나 수정해 저장합니다",
       recheck: () => {
         if (!cDraft) return null;
         const l = intakeBlockOf(cDraft.clientId, cDraft.deliverAt, new Date());
         if (!l) return null;
         lockSeen = true;
         const e = lockErr(l, null, { what: "등록" });
-        return { ...e, hint: "창을 닫으면 등록 창 아래에 막힌 이유가 남습니다" };
+        return { ...e, hint: "창을 닫으면 등록 창 하단에 불가 사유가 표시됩니다" };
       },
       onConfirm: (note) => (cDraft ? doCreate(note) : true),
       onLockedClose: () => { if (lockSeen && createModal) createModal.syncFooter(); },
@@ -2284,7 +2284,7 @@ export function mount(root, { nav }) {
     /* 화면을 통째로 다시 그리지 않는다 — 등록 창이 닫히며 초점을 돌려준 '신규 주문 등록' 이 갈려 초점이 body 로 빠졌다(2026-10-19). */
     refreshFilters();
 
-    toast(`${rec.orderNo} 등록 · 보이도록 목록 필터를 초기화했습니다`, "ok");
+    toast(`${rec.orderNo} 등록 · 표시되도록 목록 필터를 초기화했습니다`, "ok");
   }
 
   function destroyDds() { dds.forEach((d) => d.destroy()); dds.length = 0; prodDd = null; }
@@ -2333,7 +2333,7 @@ export function mount(root, { nav }) {
   /* 잠긴 달 때문에 막힌 삭제·취소가 하는 말(토스트). 이유는 settlementImpactOf 의 lock.reason — 명세 6.4 정본(lockReason) 또는
      발행이 지난 거래 없는 달의 이유(issuedEmptyReason · 사용자 답 3)다. 어느 달 때문인지를 앞에 붙인다. */
   const lockMsg = (hit, what) => (hit.withdrawn ? withdrawnOrderMsg(what) : hit.moved
-    ? `배송일시를 ${periodLabel(hit.ym)}${hit.isOld ? "에서" : "로"} 옮길 수 없습니다. ${hit.reason}`
+    ? `배송일시를 ${periodLabel(hit.ym)}${hit.isOld ? "에서" : "로"} 이동할 수 없습니다. ${hit.reason}`
     : `${periodLabel(hit.ym)} 정산이 잠겨 ${what} 수 없습니다. ${hit.reason}`);
 
   /* ── 정산 결과 한 줄 · 확인 창 조각 (2차 시안 S-06 ⑦) ─────────────────────────────── */
@@ -2342,7 +2342,7 @@ export function mount(root, { nav }) {
    *  금액은 쓴 뒤 다시 읽는다(settlementOf — 화면이 더하기를 하지 않는다). 조사는 '원으로'(시안 '원로' 는 오자). */
   function settleAfter(imp) {
     const ch = imp ? imp.months.filter((m) => m.delta !== 0) : [];
-    if (!ch.length) return "정산 금액은 그대로입니다";
+    if (!ch.length) return "정산 금액은 변경되지 않습니다";
     const now = new Date();
     const rows = ch.map((m) => {
       const c = clients().find((x) => x.id === m.clientId);
@@ -2363,18 +2363,18 @@ export function mount(root, { nav }) {
   function whatOf(imp, stored, next) {
     const a = Number(stored ? stored.amount : 0) || 0;
     const b = Number(next ? next.amount : 0) || 0;
-    if (!stored) return `새 주문 ${won(b)}이 ${imp.months[0] ? monthWord(imp.months[0]) : "그 달 정산"}에 포함됩니다 · ${dash(next.product)}`;
+    if (!stored) return `신규 주문 ${won(b)}이 ${imp.months[0] ? monthWord(imp.months[0]) : "해당 월 정산"}에 포함됩니다 · ${dash(next.product)}`;
     /* 배송완료 처리(2026-10-23 운영자 결정 D3) — 배송 전 주문은 어느 달에도 금액이 없어(D2) 배송완료가 되는 순간 그 달에 든다. */
     if (imp.cause === "complete") {
       const m = imp.months.find((x) => x.delta !== 0) || imp.months[0];
       const fix = a === b ? "" : `주문금액 ${won(a)} → ${won(b)} · `;
-      return `배송완료 처리 · ${fix}${won(b)}이 ${m ? monthWord(m) : "그 달 정산"}에 포함됩니다`;
+      return `배송완료 처리 · ${fix}${won(b)}이 ${m ? monthWord(m) : "해당 월 정산"}에 포함됩니다`;
     }
     if (imp.cause === "move") {
       const o = imp.months.find((m) => m.isOld), n = imp.months.find((m) => !m.isOld);
-      const ol = o ? monthWord(o) : "옛 달 정산", nl = n ? monthWord(n) : "새 달 정산";
-      const tail = a === b ? `주문금액 ${won(a)}이 ${ol}에서 빠지고 ${nl}에 포함됩니다`
-        : `주문금액 ${won(a)}이 ${ol}에서 빠지고 ${won(b)}이 ${nl}에 포함됩니다`;
+      const ol = o ? monthWord(o) : "변경 전 월 정산", nl = n ? monthWord(n) : "변경 후 월 정산";
+      const tail = a === b ? `주문금액 ${won(a)}이 ${ol}에서 제외되고 ${nl}에 포함됩니다`
+        : `주문금액 ${won(a)}이 ${ol}에서 제외되고 ${won(b)}이 ${nl}에 포함됩니다`;
       return `배송일시 ${koDT(stored.deliverAt)} → ${koDT(next.deliverAt)} · ${tail}`;
     }
     /* 다시 채운 금액(시안 O-11) — 상품을 바꾸면 적용 단가 + 금액에 더하는 추가 배송비, 배송지를 바꿔 추가 배송비가 달라지면 같은 식이다.
@@ -2383,11 +2383,11 @@ export function mount(root, { nav }) {
     const auto = next.product ? priceFor(next.clientId, next.product) + fee : 0;
     if (imp.cause === "product") {
       return b === auto
-        ? `주문상품 ${dash(stored.product)} → ${dash(next.product)} · ${fee ? "적용 단가 + 추가 배송비" : "적용 단가"}로 다시 채워짐(${won(a)} → ${won(b)})`
+        ? `주문상품 ${dash(stored.product)} → ${dash(next.product)} · ${fee ? "적용 단가 + 추가 배송비" : "적용 단가"}로 다시 계산됨(${won(a)} → ${won(b)})`
         : `주문상품 ${dash(stored.product)} → ${dash(next.product)} · 주문금액 ${won(a)} → ${won(b)} · 직접 수정`;
     }
     if (String(stored.address || "").trim() !== String(next.address || "").trim() && b === auto) {
-      return `주문금액 ${won(a)} → ${won(b)} · 배송지 변경으로 다시 채워짐`;
+      return `주문금액 ${won(a)} → ${won(b)} · 배송지 변경으로 다시 계산됨`;
     }
     return `주문금액 ${won(a)} → ${won(b)} · 직접 수정`;
   }
@@ -2398,20 +2398,20 @@ export function mount(root, { nav }) {
     const s = iss[0].s;
     const at = fmtKoShortTime(s.editLockAt);
     return {
-      title: `${verb} 순간 거래처가 보는 ${iss.map((m) => `${monthNo(m.ym)}월`).join("·")} 명세서가 변경됩니다`,
-      body: s.noRecipient ? `수정 마감 ${at} 뒤에는 금액을 변경할 수 없습니다.`
-        : `수정 마감 ${at}에 마감 하루 전 안내가 최종 금액으로 발송됩니다. 그 뒤에는 금액을 변경할 수 없습니다.`,
+      title: `${verb} 순간 거래처에 표시되는 ${iss.map((m) => `${monthNo(m.ym)}월`).join("·")} 명세서가 변경됩니다`,
+      body: s.noRecipient ? `수정 마감 ${at} 이후에는 금액을 변경할 수 없습니다.`
+        : `수정 마감 ${at}에 마감 하루 전 안내가 최종 금액으로 발송됩니다. 이후에는 금액을 변경할 수 없습니다.`,
     };
   }
   /** 확인 창 안 빨간 안내(서버 409 대역) — 제목 + [고정된 금액 · 적은 값이 어디 남는지, 정본 이유]. */
   function lockErr(lock, stored, { what = "저장" } = {}) {
     const vals = lock.isOld ? unsavedVals(stored) : "";
     const fixed = !lock.withdrawn && isSheet(lock.s) ? `${monthNo(lock.ym)}월 명세서 금액은 ${won(lock.s.amount)}으로 고정되었습니다.` : "";
-    const keep = vals ? ` 입력한 값 ${vals}은 창을 닫으면 저장 줄에 남습니다.` : "";
+    const keep = vals ? ` 입력한 내용 ${vals}은 창을 닫으면 창 하단 안내에 표시됩니다.` : "";
     return {
       title: what === "저장" ? lockTitle(lock) : lockTitle(lock).replace("저장하지", `${what}하지`),
       body: [`${fixed}${keep}`.trim(), lock.reason].filter(Boolean),
-      hint: vals ? "창을 닫으면 주문금액 칸이 잠깁니다" : "창을 닫으면 막힌 이유가 저장 줄에 남습니다",
+      hint: vals ? "창을 닫으면 주문금액 항목이 잠깁니다" : "창을 닫으면 불가 사유가 창 하단 안내에 표시됩니다",
     };
   }
 
@@ -2423,7 +2423,7 @@ export function mount(root, { nav }) {
     const list = notifyPeople(o);
     return [
       histEntry("delivered", "배송완료로 변경"),
-      histEntry("delivered", list.length ? `배송완료 알림 · ${list.length}명` : "배송완료 알림 · 받을 사람 없음"),
+      histEntry("delivered", list.length ? `배송완료 알림 · ${list.length}명` : "배송완료 알림 · 수신자 없음"),
     ];
   };
 
@@ -2459,12 +2459,12 @@ export function mount(root, { nav }) {
     let lockSeen = null;
     openSettleConfirm({
       eyebrow: `${editing.orderNo} · ${clientName(stored)} · 저장 전 확인`,
-      title: "명세서 금액이 변경됩니다. 저장할까요?",
+      title: "명세서 금액이 변경됩니다. 저장하시겠습니까?",
       months: monthRows(imp),
       what: whatOf(imp, stored, mergedNow()),
       notes: [confirmNote(imp)],
       okLabel: "저장하고 명세서에 반영",
-      hint: "저장하면 바로 반영됩니다. 되돌리려면 다시 수정해 저장합니다",
+      hint: "저장하면 바로 반영됩니다. 복원하려면 다시 수정해 저장합니다",
       recheck: () => {
         if (!editing) return null;
         const st = findOrder(editing.id) || stored;
@@ -2490,7 +2490,7 @@ export function mount(root, { nav }) {
     const m = monthNo(u.ym);
     return {
       title: `그사이 ${m}월 정산이 잠겨 ${what}하지 못했습니다`,
-      body: [`다시 누르면 배송완료로 처리하되 이 주문 금액은 ${m}월 정산에 넣지 않습니다.`, u.reason],
+      body: [`다시 누르면 배송완료로 처리하되 이 주문 금액은 ${m}월 정산에 포함하지 않습니다.`, u.reason],
       hint: "창을 닫고 다시 누르세요",
     };
   }
@@ -2557,7 +2557,7 @@ export function mount(root, { nav }) {
        (금액·상품·배송일시를 고치고 사진·인수자까지 넣어 한 번에 저장). 예전엔 이 갈래만 꼬리가 없어 확인 창을 지나 저장해도
        바뀐 명세서 금액을 말하지 않았다. */
     const tail = mark ? unbilledWhy(mark)
-      : `${settleAfter(imp)}${note && imp && imp.confirm.length ? ". 사유를 변경 기록에 남겼습니다" : ""}`;
+      : `${settleAfter(imp)}${note && imp && imp.confirm.length ? ". 변경 사유를 기록했습니다" : ""}`;
     /* 배송완료 토스트는 알림을 '발송된다' 고 단정하지 않는다(시안 O-04 — 발송을 요청한 것이고 결과는 따로 정해진다 · B2C 와 같은 글). */
     toast(autoDone
       ? [deliveredToast(merged.notified), tail].filter(Boolean).join(" ")
@@ -2593,7 +2593,7 @@ export function mount(root, { nav }) {
     const cur = flow.indexOf(editing.status);
     const to = flow.indexOf(next);
     if (to < 0 || to === cur) return;
-    if (to < cur) { toast("상태는 되돌릴 수 없습니다. 잘못 눌렀다면 주문취소를 사용하세요", "warn"); return; }
+    if (to < cur) { toast("이전 상태로 변경할 수 없습니다. 잘못 선택한 경우 주문취소를 사용하세요", "warn"); return; }
     if (next === "배송완료" && !canComplete()) { toast("현장사진과 인수자를 먼저 입력하세요", "warn"); return; }
     /* 배송완료의 근거(사진·인수자)는 **상태와 함께 저장**한다. canComplete() 는 작성 중인 값(editing)을 보는데
        b2bSetStatus 는 저장된 레코드에만 상태를 쓴다 — 저장 안 한 사진·인수자로 스테퍼를 누르면 '배송완료 · 사진
@@ -2612,7 +2612,7 @@ export function mount(root, { nav }) {
        고친 배송일로 판정한다(mergedNow — 주문접수 + 사진 + 인수자면 저장이 곧 배송완료다). 같은 달 안의 날짜·시각 변경은 정산 달이 같아
        그대로 받는다. */
     if (ymOf(editing.deliverAt) !== ymOf(st.deliverAt)) {
-      toast("배송일시를 다른 달로 변경한 내용을 먼저 저장하세요. 배송완료는 저장된 배송일의 달로 정산합니다", "warn");
+      toast("배송일시를 다른 월로 변경한 내용을 먼저 저장하세요. 배송완료는 저장된 배송일의 월로 정산합니다", "warn");
       return;
     }
     /* 배송완료는 그 달 정산에 금액이 든다(2026-10-23 운영자 결정 D2 — 배송 전 주문은 어느 달에도 금액이 없다). 그래서 저장 버튼과
@@ -2661,7 +2661,7 @@ export function mount(root, { nav }) {
     const head = !done ? `${next}로 변경했습니다` : deliveredToast(rec.notified);
     /* 정산 꼬리 — 저장 버튼과 같은 규칙(settleAfter). 표지를 달았으면 그 까닭과 할 일(운영 담당이 바로빌에서 처리 — D3). */
     const tail = !done ? "" : mark ? unbilledWhy(mark)
-      : `${settleAfter(imp)}${note && imp && imp.confirm.length ? ". 사유를 변경 기록에 남겼습니다" : ""}`;
+      : `${settleAfter(imp)}${note && imp && imp.confirm.length ? ". 변경 사유를 기록했습니다" : ""}`;
     toast(tail ? (done ? `${head} ${tail}` : `${head}. ${tail}`) : head, mark ? "warn" : undefined);
     focusAfterStep(panelOf()); // 새 '지금' 단계는 disabled 라 초점을 못 받는다 — 다음 단계로(order-screen)
     /* 확인 창을 지나 쓴 경우 창이 닫히며 연 버튼(다시 그려져 떨어졌다)으로 초점을 돌려주지 못해 body 로 빠진다 — 창이 닫힌 뒤 한 번 더. */
@@ -2674,12 +2674,12 @@ export function mount(root, { nav }) {
     let pending = imp;
     openSettleConfirm({
       eyebrow: `${editing.orderNo} · ${clientName(st)} · 배송완료 전 확인`,
-      title: "명세서 금액이 변경됩니다. 배송완료로 처리할까요?",
+      title: "명세서 금액이 변경됩니다. 배송완료로 처리하시겠습니까?",
       months: monthRows(imp),
       what: whatOf(imp, st, completedOf(st)),
       notes: [confirmNote(imp, "배송완료로 처리하는")],
       okLabel: "배송완료 처리하고 명세서에 반영",
-      hint: "처리하면 바로 반영됩니다. 상태는 되돌릴 수 없습니다",
+      hint: "처리하면 바로 반영됩니다. 이전 상태로 변경할 수 없습니다",
       recheck: () => {
         if (!editing) return null;
         const st2 = findOrder(editing.id) || st;
@@ -2742,7 +2742,7 @@ export function mount(root, { nav }) {
       const saved = findOrder(editing.id) || baseline || editing;
       const imp = orderImpactOf(saved, null, new Date());
       /* 메뉴를 연 사이 잠겼다 — 메뉴를 다시 그려 잠긴 항목 + 이유를 보이고 초점을 그 항목에 둔다(다시 그리면 누른 항목이 사라진다). */
-      if (imp.lock) { renderHd(); qs(panel, "[data-action='delete-locked']")?.focus(); toast(lockMsg(imp.lock, "지울"), "warn"); return; }
+      if (imp.lock) { renderHd(); qs(panel, "[data-action='delete-locked']")?.focus(); toast(lockMsg(imp.lock, "삭제할"), "warn"); return; }
       menu.close(); // 확인 창이 닫히면 초점이 ··· 로 돌아온다
       const name = editing.orderNo;
       const doRemove = (imp2) => {
@@ -2771,17 +2771,17 @@ export function mount(root, { nav }) {
               ${sdlgMonths({
                 months: monthRows(imp),
                 what: cancelled
-                  ? `이 주문의 취소 수수료 ${won(fee)}이 ${lbl}에서 빠집니다. 거래처가 보는 명세서가 바로 변경됩니다`
-                  : `이 주문 금액 ${won(saved.amount)}이 ${lbl}에서 빠집니다. 거래처가 보는 명세서가 바로 변경됩니다`,
+                  ? `이 주문의 취소 수수료 ${won(fee)}이 ${lbl}에서 제외됩니다. 거래처에 표시되는 명세서가 바로 변경됩니다`
+                  : `이 주문 금액 ${won(saved.amount)}이 ${lbl}에서 제외됩니다. 거래처에 표시되는 명세서가 바로 변경됩니다`,
               })}
               ${/* 기본 삭제 문장(util/dialog openDeleteConfirm)과 같은 뜻 — 화면에서 빠질 뿐 기록은 보관 기간 동안 남긴다(약관 v0.3 T20 · 2026-11-11) */ ""}
               ${sdlgNote({
-                title: "목록과 정산에서 빠지며 되돌릴 수 없습니다",
-                body: cancelled ? "기록은 보관 기간 동안 남겨 둡니다."
-                  : "기록은 보관 기간 동안 남겨 둡니다. 목록에 남겨야 한다면 삭제 대신 주문취소를 사용하세요.",
+                title: "목록과 정산에서 제외되며 복구할 수 없습니다",
+                body: cancelled ? "기록은 보관 기간 동안 유지됩니다."
+                  : "기록은 보관 기간 동안 유지됩니다. 목록에 유지해야 한다면 삭제 대신 주문취소를 사용하세요.",
               })}
             </div>`,
-          checkLabel: "명세서에서 빠지는 것과 되돌릴 수 없음을 확인했습니다",
+          checkLabel: "명세서에서 제외되는 것과 복구할 수 없음을 확인했습니다",
           hintOn: `삭제하면 ${imp.confirm.map((m) => `${monthNo(m.ym)}월`).join("·")} 명세서가 바로 다시 계산됩니다`,
           /* 지우는 순간 한 번 더 판정한다(서버 409 대역) — 막히면 창 안에 빨간 안내를 띄우고 버튼을 잠근다(저장 409 와 같은 모양). */
           guard: (d) => {
@@ -2796,7 +2796,7 @@ export function mount(root, { nav }) {
             const ck = qs(p, "[data-action='ack']"); if (ck) ck.disabled = true;
             const cancelBtn = qs(p, ".dlg-ft [data-action='close']");
             if (cancelBtn) { cancelBtn.textContent = "닫기"; cancelBtn.focus(); }
-            d.setHint("이 주문은 지울 수 없습니다. 창을 닫으면 메뉴에 이유가 남습니다", true);
+            d.setHint("이 주문은 삭제할 수 없습니다. 창을 닫으면 메뉴에 사유가 표시됩니다", true);
             /* 힌트가 말한 대로 — 창 뒤의 ··· 메뉴를 열어 둔다(잠긴 '주문서 삭제' + 이유 · 440 창 경로와 같은 결과).
                예전엔 메뉴가 닫힌 채라 창을 닫으면 이유가 어디에도 없었다(2026-10-16 검토 실측). */
             menuOpen = true; renderHd();
@@ -2814,10 +2814,10 @@ export function mount(root, { nav }) {
       const fee = Number(saved.cancelFee) || 0;
       const note = saved.status !== "취소"
         ? html`이 주문은 <b>${orderPeriodLabel(saved.deliverAt)} 정산</b>의 청구 근거입니다.
-            삭제하면 그 달 청구 금액에서 <b>${won(saved.amount)}</b>이 빠집니다.`
+            삭제하면 해당 월 청구 금액에서 <b>${won(saved.amount)}</b>이 제외됩니다.`
         : fee > 0
           ? html`이 주문의 취소 수수료는 <b>${orderPeriodLabel(saved.canceledAt)} 정산</b>의 청구 근거입니다.
-              삭제하면 그 달 청구 금액에서 <b>${won(fee)}</b>이 빠집니다.`
+              삭제하면 해당 월 청구 금액에서 <b>${won(fee)}</b>이 제외됩니다.`
           : null;
       let impB = imp;
       openDeleteConfirm({
@@ -2830,7 +2830,7 @@ export function mount(root, { nav }) {
           if (!again.lock) { impB = again; return true; }
           /* 창이 닫히며 ··· 로 돌아간 초점은 머리를 다시 그리면 사라진다(body) — 잠긴 항목에 둬 이유를 읽게 한다(위 메뉴 경로와 같다). */
           d.close(); menuOpen = true; renderHd(); qs(panel, "[data-action='delete-locked']")?.focus();
-          toast(lockMsg(again.lock, "지울"), "warn");
+          toast(lockMsg(again.lock, "삭제할"), "warn");
           return false;
         },
         onConfirm: () => doRemove(impB),
@@ -2926,7 +2926,7 @@ export function mount(root, { nav }) {
        창을 닫아(closeAllModals) 고친 내용이 사라진다(포털 회사정보 수정의 '정산 담당 › 변경' 과 같은 규칙). */
     on(panel, "click", "[data-action='go-settle']", () => {
       if (!editing) return;
-      if (dirtyCount()) { toast("저장하지 않은 수정이 있습니다. 저장한 뒤 정산회계로 이동하세요", "warn"); return; }
+      if (dirtyCount()) { toast("저장하지 않은 수정이 있습니다. 저장 후 거래처 정산회계로 이동하세요", "warn"); return; }
       const ym = s0 ? s0.period : ymOf(editing.deliverAt); // 저장된 달로 보낸다(줄의 라벨과 같은 달)
       if (!ym || !editing.clientId) return;
       setFocusClient("admin-settlement", editing.clientId);

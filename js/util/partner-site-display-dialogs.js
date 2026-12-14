@@ -49,7 +49,7 @@ export function openSectionForm({ pid, section = null, onOk, onDelete, onClose }
     values: { title: section ? section.title : "", tag: section ? section.tag : "" },
     fields: [
       { key: "title", label: "섹션 제목", placeholder: "예) 격식을 갖춘 기본 근조화환" },
-      { key: "tag", label: "표지 글", placeholder: "예) 임원·이사" },
+      { key: "tag", label: "표지 문구", placeholder: "예) 임원·이사" },
     ],
     okLabel: "확인",
     onOk,
@@ -66,15 +66,15 @@ const recordHelp = (name) => `주문에는 관리자 사이트 상품 이름(${n
 export function openItemForm({ pid, item, catalogName = "", onOk, onDelete, onClose } = {}) {
   return openSiteRowForm({
     pid, kind: "item",
-    title: "진열 칸 수정",
+    title: "진열 상품 수정",
     values: { label: item ? item.label : "", substitute: item ? item.substitute : "" },
     fields: [
-      { key: "label", label: "사이트에 보일 이름", help: recordHelp(catalogName) },
-      { key: "substitute", label: "대체상품 글", placeholder: "예) 근조바구니" },
+      { key: "label", label: "사이트 표시 이름", help: recordHelp(catalogName) },
+      { key: "substitute", label: "대체상품 문구", placeholder: "예) 근조바구니" },
     ],
     okLabel: "확인",
     onOk,
-    deleteLabel: "진열에서 빼기",
+    deleteLabel: "진열 제외",
     onDelete,
     onClose,
   });
@@ -86,38 +86,38 @@ export function openItemForm({ pid, item, catalogName = "", onOk, onDelete, onCl
    목록은 공용 dlgList + dlgPick + bindPick(다시 그리지 않고 is-sel · aria-checked 만) · 이미 있는 상품은 data-pickrow 없는 흐린 줄
    (화살표 · 누름이 건너뛴다). 고른 상품이 바뀌면 이름 칸이 비었거나 직전 카탈로그 이름 그대로일 때만 새 카탈로그 이름을 넣는다
    (사람이 입력한 이름을 덮지 않는다). 주 버튼 '이 상품 싣기' — 고르지 않았거나 이름이 비면 잠기고 푸터가 이유를 말한다. */
-const PICK_NONE = "실을 상품을 골라 주세요."; // 지은 글(푸터 막힘 이유 — 시안 푸터 힌트 자리는 비어 있다)
+const PICK_NONE = "추가할 상품을 선택해 주세요."; // 지은 글(푸터 막힘 이유 — 시안 푸터 힌트 자리는 비어 있다)
 export function openPickProduct({ pid, sectionTitle = "", list = [], onOk, onClose } = {}) {
   let picked = null;
   let lastAuto = "";
   const byKey = new Map(list.map((p) => [p.productKey, p]));
-  const sub = (p) => (p.price == null ? "적용 단가 없음(이어진 계정 없음)" : `적용 단가 ${won(p.price)} · ${accountWord(p.accountLabel)}`);
+  const sub = (p) => (p.price == null ? "적용 단가 없음(연결된 계정 없음)" : `적용 단가 ${won(p.price)} · ${accountWord(p.accountLabel)}`);
   const cats = [...new Set(list.map((p) => p.category))];
   const rows = cats.map((c) => html`
     <div class="pst-pick__cat" aria-hidden="true">${c}</div>
     ${list.filter((p) => p.category === c).map((p) => (p.taken
       ? html`<div class="dlg-pick pst-pick__taken" role="radio" aria-checked="false" aria-disabled="true">
           <span class="dlg-tick" aria-hidden="true"></span>
-          <span class="dlg-pick__main"><b class="dlg-pick__name">${p.name}</b><span class="dlg-pick__sub">이 섹션에 이미 있는 상품입니다</span></span>
+          <span class="dlg-pick__main"><b class="dlg-pick__name">${p.name}</b><span class="dlg-pick__sub">이 섹션에 이미 진열된 상품입니다</span></span>
         </div>`
       : dlgPick({ v: p.productKey, name: p.name, sub: sub(p) })))}`);
   const top = html`
-    <p class="ptn-dtext pst-pick__intro">관리자 사이트 상품 목록 ${list.length}종에서 고릅니다. 가격은 이어진 계정의 적용 단가이고 여기서는 수정하지 않습니다.</p>
+    <p class="ptn-dtext pst-pick__intro">관리자 사이트 상품 목록 ${list.length}종에서 선택합니다. 가격은 연결된 계정의 적용 단가이며, 거래처 상품단가 메뉴에서 수정할 수 있습니다.</p>
     ${dlgRule({ t: "상품", cap: sectionTitle ? `‘${sectionTitle}’ 섹션` : "" })}
     ${dlgList({ rows, label: "관리자 사이트 상품", h: 240 })}`;
   const after = html`
     <div class="pst-note pst-note--info">${icon("info", { size: 16 })}<div>
-      <b>찾는 상품이 목록에 없나요?</b>
+      <b>추가할 상품이 목록에 없는 경우</b>
       <span>관리자 사이트 상품 목록에 없는 상품은 상품 관리에서 먼저 등록해야 진열할 수 있습니다.</span>
     </div></div>`;
   const api = openSiteRowForm({
     pid, kind: "item",
-    title: "상품 싣기",
+    title: "상품 추가",
     values: { label: "" },
-    fields: [{ key: "label", label: "사이트에 보일 이름", help: "상품을 고르면 관리자 사이트 상품 이름이 들어갑니다." }],
+    fields: [{ key: "label", label: "사이트 표시 이름", help: "상품을 선택하면 관리자 사이트 상품 이름이 자동 입력됩니다." }],
     top,
     after,
-    okLabel: "이 상품 싣기",
+    okLabel: "이 상품 추가",
     validate: () => (picked ? null : { key: "productKey", text: PICK_NONE, lead: true }),
     onOk: (v) => (onOk ? onOk({ productKey: picked, label: v.label }) : true),
     onClose,
@@ -150,7 +150,7 @@ export function openFaqForm({ pid, faq = null, onOk, onClose } = {}) {
     fields: [
       { key: "q", label: "질문" },
       { key: "a", label: "답", type: "textarea" },
-      { key: "home", label: "홈에 보이기", type: "check" },
+      { key: "home", label: "홈 노출", type: "check" },
     ],
     okLabel: "확인",
     onOk,
@@ -164,7 +164,7 @@ export function openPhraseForm({ pid, phrase = null, groupName = "", onOk, onClo
     pid, kind: "phrase",
     title: phrase ? "문구 수정" : "문구 추가",
     values: { text: phrase ? phrase.text : "" },
-    fields: [{ key: "text", label: "문구", help: groupName ? `${groupName} 분류의 안내 목록에 들어갑니다.` : "" }],
+    fields: [{ key: "text", label: "문구", help: groupName ? `${groupName} 분류의 안내 목록에 포함됩니다.` : "" }],
     okLabel: "확인",
     onOk,
     onClose,

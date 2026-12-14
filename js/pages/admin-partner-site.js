@@ -70,7 +70,7 @@ const SECTIONS = {
 };
 /** 머리 줄 상태 아이콘(시안 bar-* — 세모 느낌표는 icons.js alert-triangle) */
 const BAR_ICON = { savedOpen: "check", savedClosed: "info", dirty: "alert-triangle", failed: "alert-triangle" };
-const ROADS_TEXT = "이 사이트의 신청은 신청인이 고른 회사에 이어진 거래처 계정의 주문으로 접수되고, 그 계정의 달마다 정산에 포함됩니다.";
+const ROADS_TEXT = "이 사이트의 신청은 신청인이 선택한 회사에 연결된 거래처 계정의 주문으로 접수되고, 그 계정의 매월 정산에 포함됩니다.";
 
 export function mountPartnerSite(el, { pid, nav, toast } = {}) {
   if (!el) return null;
@@ -105,13 +105,13 @@ export function mountPartnerSite(el, { pid, nav, toast } = {}) {
     <span class="pst-bar__state" aria-live="polite" data-sf-slot="state"></span>
     <span class="pst-bar__acts">
       <span class="pst-bar__edit" data-sf-slot="edit" hidden></span>
-      <button type="button" class="btn btn-ghost pst-bar__btn" data-sf="revert" aria-disabled="true">마지막으로 저장한 값으로 되돌리기</button>
+      <button type="button" class="btn btn-ghost pst-bar__btn" data-sf="revert" aria-disabled="true">마지막으로 저장한 내용으로 복원</button>
       <button type="button" class="btn btn-primary pst-bar__btn" data-sf="save" aria-disabled="true">저장</button>
     </span>`;
   const tocHtml = () => html`<ul class="pst-toc__list">${SITE_SECTIONS.map((s) => html`
     <li><button type="button" class="pst-toc__a" data-sf="toc" data-key="${s.key}" aria-current="${s.key === cur ? "true" : "false"}">
       <span class="pst-toc__n" aria-hidden="true">${s.num}</span><span class="pst-toc__l">${s.label}</span>
-      <span class="pst-dot" role="img" aria-label="필수 항목 남음" data-dot="${s.key}" hidden></span>
+      <span class="pst-dot" role="img" aria-label="필수 항목 미입력" data-dot="${s.key}" hidden></span>
     </button></li>`)}</ul>`;
   function roadsHtml() {
     const accs = siteOrderAccounts(pid);

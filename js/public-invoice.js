@@ -60,7 +60,7 @@ function renderInvalid() {
         <div class="pubinv__card pubinv__card--error">
           <div class="pubinv__icon pubinv__icon--error">${icon("alert-circle", { size: 30 })}</div>
           <h1 class="pubinv__title">유효하지 않은 링크입니다</h1>
-          <p class="pubinv__sub">명세서 링크가 만료되었거나 올바르지 않습니다.<br />발급처에서 받은 링크를 다시 확인해 주세요.</p>
+          <p class="pubinv__sub">명세서 링크가 만료되었거나 올바르지 않습니다.<br />발급처에서 수신한 링크를 다시 확인해 주세요.</p>
         </div>
       </div>
     `

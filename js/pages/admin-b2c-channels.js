@@ -42,11 +42,11 @@ export function mount(root) {
   /* ── 조각 ─────────────────────────────────────────────── */
   const countText = () => {
     const { total, enabled } = b2cChannelSummary();
-    return total ? `주문경로 ${total}개 · 사용 ${enabled} · 사용 안 함 ${total - enabled}` : "";
+    return total ? `주문경로 ${total}개 · 사용 ${enabled} · 미사용 ${total - enabled}` : "";
   };
-  const useText = (on_) => (on_ ? "사용" : "사용 안 함");
+  const useText = (on_) => (on_ ? "사용" : "미사용");
   const ordersText = (n) => (n ? `${n}건` : "없음");
-  const grabText = (name) => `‘${name}’ 주문경로를 옮기는 중입니다. ↑ ↓ 로 옮기고 Enter 로 놓습니다. Esc 로 취소합니다.`;
+  const grabText = (name) => `‘${name}’ 주문경로를 이동하는 중입니다. ↑ ↓ 로 이동하고 Enter 로 놓습니다. Esc 로 취소합니다.`;
 
   const NONE_ON = "사용 중인 주문경로가 없습니다. B2C 주문을 등록하려면 주문경로를 1개 이상 ‘사용’으로 변경해 주세요.";
   /* 띠는 보이는 안내일 뿐 live 칸이 아니다 — 숨긴 칸에 새로 넣은 role=status 는 읽히지 않는 경우가 있고, 옮기기 띠는 say() 와 같은 말을
@@ -67,7 +67,7 @@ export function mount(root) {
   /** 순서 칸 — 손잡이(버튼) · 순번 · 위 · 아래. 끝 줄의 위/아래는 aria-disabled(초점은 남는다 · disabled 를 쓰지 않는다). */
   const orderCell = (r, i, n) => html`<div class="b2cch-ord">
     <button type="button" class="b2cch-grip" data-action="grab" data-id="${r.id}" aria-pressed="false"
-      aria-label="${r.name} 순서 옮기기" title="눌러서 집고 ↑ ↓ 로 옮깁니다">${icon("grip-vertical", { size: 18 })}</button>
+      aria-label="${r.name} 순서 이동" title="눌러서 집고 ↑ ↓ 로 이동합니다">${icon("grip-vertical", { size: 18 })}</button>
     <span class="b2cch-no" aria-hidden="true">${i + 1}</span>
     <button type="button" class="b2cch-mv" data-action="up" data-id="${r.id}" aria-label="${r.name} 위로 이동"
       aria-disabled="${i === 0 ? "true" : "false"}">${icon("chevron-up", { size: 16 })}</button>
@@ -102,7 +102,7 @@ export function mount(root) {
       /* 두 fr 칸에는 바닥 폭이 있다 — 0 이면 1024 창에서 7~8px 로 눌려 이름이 한 글자씩 세로로 섰다. 그보다 좁으면 표가 가로로 굴러간다(CSS .b2cch-scroll) */
       { label: "주문경로", width: "minmax(var(--b2cch-min-name, 96px), var(--b2cch-w-name, 1.1fr))", render: (r) => html`<span class="b2cch-name">${r.name}</span>` },
       { label: "설명", width: "minmax(var(--b2cch-min-desc, 110px), var(--b2cch-w-desc, 1.3fr))", render: (r) => html`<span class="b2cch-desc-t">${r.description || "-"}</span>` },
-      { label: "이어진 매출 채널", width: "var(--b2cch-w-sc, 210px)", render: salesCell },
+      { label: "연결된 매출 채널", width: "var(--b2cch-w-sc, 210px)", render: salesCell },
       { label: "사용", width: "var(--b2cch-w-use, 150px)", render: useCell },
       { label: "접수 주문", width: "var(--b2cch-w-cnt, 100px)", render: (r) => html`<span class="b2cch-cnt">${ordersText(counts[r.id] || 0)}</span>` },
       {
@@ -115,7 +115,7 @@ export function mount(root) {
     ];
     return html`<div class="b2cch-table" role="group" aria-label="주문경로 목록">
       <div class="b2cch-scroll">${tableGrid({ columns, rows, rowKey: (r) => r.id, rowClass: (r) => (r.enabled ? "" : "b2cchrow--off") })}</div>
-      <p class="b2cch-foot">${icon("info", { size: 16 })}<span>이 순서가 B2C 주문 등록 창의 주문경로 카드 순서입니다. 위 · 아래 버튼으로 변경하거나 손잡이를 누르고 ↑ ↓ 로 옮깁니다.</span></p>
+      <p class="b2cch-foot">${icon("info", { size: 16 })}<span>이 순서가 B2C 주문 등록 창의 주문경로 카드 순서입니다. 위 · 아래 버튼으로 변경하거나 손잡이를 누르고 ↑ ↓ 로 이동합니다.</span></p>
     </div>`;
   }
 
@@ -131,7 +131,7 @@ export function mount(root) {
               <button type="button" class="btn btn-secondary" data-action="new">${icon("plus", { size: 14 })} 주문경로 추가</button>
             </div>`,
           })}
-          <p class="b2cch-lead">B2C 주문을 등록할 때 선택하는 주문경로를 관리합니다. 거래처 정보의 유입 경로 · 매출 채널과는 다른 값입니다.</p>
+          <p class="b2cch-lead">B2C 주문을 등록할 때 선택하는 주문경로를 관리합니다. 거래처 정보의 유입 경로 · 매출 채널과는 별도의 항목입니다.</p>
           <div class="b2cch-bands" data-slot="bands"></div>
           <div data-slot="list">${listBody()}</div>
           <p class="sr-only" role="status" aria-live="polite" data-slot="live"></p>
@@ -238,7 +238,7 @@ export function mount(root) {
     else placeRows(b2cChannelList().map((c) => c.id), id);
     renumber();
     const c = b2cChannelById(id);
-    if (c) say(`‘${c.name}’ 주문경로를 ${posText(id)}로 옮겼습니다.`);
+    if (c) say(`‘${c.name}’ 주문경로를 ${posText(id)}로 이동했습니다.`);
   }
   /** DOM 줄을 `ids` 순서로 맞춘다 — `keepId` 줄은 떼지 않고 나머지 줄을 그 앞뒤로 붙인다(그 줄 안 초점이 body 로 빠지지 않게). */
   function placeRows(ids, keepId) {
@@ -279,7 +279,7 @@ export function mount(root) {
     const { id, orig } = grab;
     const ids = domOrder();
     endGrab();
-    if (ids.join() === orig.join()) { say("순서가 그대로입니다."); return; }
+    if (ids.join() === orig.join()) { say("순서가 변경되지 않았습니다."); return; }
     const res = b2cChannelReorder(ids);
     if (!res.ok) {
       restoreOrder(orig, id, true);
@@ -288,7 +288,7 @@ export function mount(root) {
       return;
     }
     const c = b2cChannelById(id);
-    if (c) say(`‘${c.name}’ 주문경로를 ${posText(id)}로 옮겨 저장했습니다.`);
+    if (c) say(`‘${c.name}’ 주문경로를 ${posText(id)}로 이동해 저장했습니다.`);
   }
   /** 취소 — 집기 전 순서로 DOM 을 되돌린다(저장하지 않았으니 자료는 그대로다). */
   function cancelGrab({ refocus = true } = {}) {
@@ -296,7 +296,7 @@ export function mount(root) {
     const { id, orig } = grab;
     endGrab();
     restoreOrder(orig, id, refocus);
-    if (refocus) say("순서 옮기기를 취소했습니다.");
+    if (refocus) say("순서 이동을 취소했습니다.");
   }
   /** 집은 줄 **하나만** 원래 자리로 돌린다 — 옮기기 모드는 집은 줄만 움직이므로(이웃 줄의 서로 순서는 그대로) 이것으로 원래 순서가 된다.
    *  순서가 그대로면 DOM 을 건드리지 않는다. ⚠️ 다른 줄을 떼었다 붙이면 그 줄에 있던 초점이 body 로 빠진다(예전엔 모든 줄을 다시 붙였다).
@@ -351,7 +351,7 @@ export function mount(root) {
         if (!cur || !cur.enabled) return;
         if (setUse(cur, false)) {
           const { total, enabled } = b2cChannelSummary();
-          say(`‘${cur.name}’ 주문경로를 사용 안 함으로 변경했습니다.${total && !enabled ? ` ${NONE_ON}` : ""}`);
+          say(`‘${cur.name}’ 주문경로를 미사용으로 변경했습니다.${total && !enabled ? ` ${NONE_ON}` : ""}`);
         }
       },
     });

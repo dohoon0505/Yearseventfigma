@@ -125,9 +125,9 @@ export function mount(root, { nav }) {
       ALL_PRODUCTS.some((p) => effOf(p, savedOf(c.id)[productKey(p)]) > 0)
     ).length;
     const dirty = cs.filter((c) => isDirty(c.id)).length;
-    return html`거래처 <strong>${cs.length}</strong>곳 중 <strong>${n}</strong>곳에 맞춤 단가 ·
+    return html`거래처 <strong>${cs.length}</strong>개사 중 <strong>${n}</strong>개사에 맞춤 단가 ·
       상품 <strong>${ALL_PRODUCTS.length}</strong>종
-      ${dirty ? html`<em class="prc-cov__dirty">· 미저장 ${dirty}곳</em>` : ""}`;
+      ${dirty ? html`<em class="prc-cov__dirty">· 미저장 ${dirty}개사</em>` : ""}`;
   };
 
   /* ── 좌측 거래처 pane ──────────────────────────────────── */
@@ -172,7 +172,7 @@ export function mount(root, { nav }) {
     custom
       ? html`<span class="pill pill--blue">맞춤</span>`
       : v > 0 && v === base
-      ? html`<span class="prc-same">정가와 같음</span>`
+      ? html`<span class="prc-same">정가와 동일</span>`
       : html`<span class="prc-dash">–</span>`;
 
   /* ── 분류 아코디언 ─────────────────────────────────────── */
@@ -208,7 +208,7 @@ export function mount(root, { nav }) {
     return html`
       <div class="prc-pend__hd">
         <b class="prc-pend__t">저장 전 변경 ${keys.length}건</b>
-        <span class="prc-pend__cap">${nameOf(cid)} · 저장하면 포털 상품 안내와 주문서 적용 단가가 함께 변경됩니다</span>
+        <span class="prc-pend__cap">${nameOf(cid)} · 저장하면 포털 상품 규격 안내와 주문서의 적용 단가가 함께 변경됩니다</span>
       </div>
       <ul class="prc-pend__list">
         ${keys.map((k) => {
@@ -222,7 +222,7 @@ export function mount(root, { nav }) {
         })}
       </ul>
       <div class="prc-pend__ft">
-        <button type="button" class="btn btn-ghost" data-action="revert">되돌리기</button>
+        <button type="button" class="btn btn-ghost" data-action="revert">복원</button>
         <button type="button" class="prc-save" data-action="save">${icon("save", { size: 15 })} ${keys.length}건 저장</button>
       </div>`;
   };
@@ -254,7 +254,7 @@ export function mount(root, { nav }) {
             </section>
           </div>
           <p class="prc-foot">${icon("info", { size: 13, cls: "tint-blue" })}
-            비워 두면 카탈로그 정가가 적용됩니다. 저장은 지금 보고 있는 거래처에만 반영됩니다.</p>
+            입력하지 않으면 카탈로그 정가가 적용됩니다. 저장은 현재 선택한 거래처에만 반영됩니다.</p>
           ${/* 하단 고정 — 표가 20행이라 패널이 문서 끝에 있으면 저장 버튼이 화면 밖에 남는다 */ ""}
           <div class="prc-pend ${isDirty(state.clientId) ? "is-on" : ""}" data-slot="pend">${pendBody()}</div>
         </div>
@@ -264,7 +264,7 @@ export function mount(root, { nav }) {
   const isPending = () => (clientOf(state.clientId) || {}).status === "승인대기";
   const waitBody = () => html`
     ${icon("info", { size: 14, cls: "prc-wait__ic" })}
-    <span class="prc-wait__msg"><b>가입 승인 대기</b> · 단가를 맞춰 저장한 뒤 승인하면 가입이 끝납니다.</span>
+    <span class="prc-wait__msg"><b>가입 승인 대기</b> · 단가를 조정해 저장한 후 승인하면 가입이 완료됩니다.</span>
     <button type="button" class="prc-wait__btn" data-action="to-approve">승인하러 가기 ${icon("arrow-right", { size: 11 })}</button>`;
   const capBody = () => {
     const n = customCount(state.clientId);
@@ -347,13 +347,13 @@ export function mount(root, { nav }) {
       syncCounts();
       syncPend();
       const n = changedKeys(state.clientId).length;
-      toast(`${nameOf(state.clientId)} 맞춤 단가 ${n}건을 정가로 되돌렸습니다. 저장해야 반영됩니다.`, "warn");
+      toast(`${nameOf(state.clientId)} 맞춤 단가 ${n}건을 정가로 복원했습니다. 저장해야 반영됩니다.`, "warn");
     } else if (a === "revert") {
       delete state.drafts[state.clientId];
       put("acc", accBody());
       syncCounts();
       syncPend();
-      toast("저장 전 변경을 되돌렸습니다");
+      toast("저장 전 변경을 취소했습니다");
     } else if (a === "save") {
       const n = changedKeys(state.clientId).length;
       store.setClientPrices(state.clientId, state.drafts[state.clientId] || {});

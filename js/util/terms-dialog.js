@@ -260,8 +260,8 @@ function openGate({ need, renew, onAgree, onClose }) {
   const hintOf = () => {
     const l = left();
     if (!l.length) return HINT_ON;
-    if (l.length === 1 && l[0] === "summary") return "요약 확인이 남았습니다";
-    return `${l.map((k) => NAMES[k]).join(" · ")} 동의가 남았습니다`;
+    if (l.length === 1 && l[0] === "summary") return "요약 확인이 완료되지 않았습니다";
+    return `${l.map((k) => NAMES[k]).join(" · ")} 동의가 완료되지 않았습니다`;
   };
   /* 설명 — 처음 동의면 둘째 문장부터. 예전에 동의했는데 판이 올라 다시 받으면 첫 문장이 그 사실을 말한다('개정되었습니다' — D6).
      방향 낱말('아래')은 쓰지 않는다 — 960 창에서는 글이 이 설명의 왼쪽이고 좁은 창에서는 위다(2026-11-28 D25 · 예전 '아래 이용약관에'). */

@@ -106,7 +106,7 @@ export function openContactsModal(o) {
   const listBody = () => {
     const list = rows();
     if (!list.length) {
-      return html`<p class="ctc-empty">등록된 담당자가 없습니다. 아래에서 추가하세요.
+      return html`<p class="ctc-empty">등록된 담당자가 없습니다. 아래 '담당자 추가' 버튼으로 등록하세요.
         <b>첫 담당자가 정산·회계 담당이 됩니다.</b></p>`;
     }
     return tableGrid({
@@ -126,8 +126,8 @@ export function openContactsModal(o) {
       <div class="ctc-list" data-slot="list">${listBody()}</div>
       <div class="ctc-foot">
         <button type="button" class="ctc-add" data-action="add">${icon("user-plus", { size: 15 })} 담당자 추가</button>
-        <span class="ctc-note">거래처 포털의 '담당자 저장공간'과 <b>같은 명단</b>이라
-          여기서 수정하면 거래처 화면에도 그대로 보입니다. 알림톡 수신이 켜진 담당자는
+        <span class="ctc-note">거래처 포털 프로필 저장공간의 '담당자 저장공간'과 <b>동일한 명단</b>이므로
+          여기서 수정하면 거래처 화면에도 동일하게 표시됩니다. 알림톡 수신으로 설정된 담당자는
           모든 주문의 배송완료 알림 대상이 됩니다.</span>
       </div>`,
     hint: HINT_OK,
@@ -225,30 +225,30 @@ export function openContactsModal(o) {
    *  `was`(들어올 때의 값)가 맞는 값일 때만 '원래 값으로 돌아갑니다' 라고 말한다(위 머리 주석 — 옛 줄). */
   const badText = (k, v, id, was) => {
     const back = fieldOk(k, was);
-    if (k === "name") return `이름은 비울 수 없습니다. ${back ? "칸을 떠나면 원래 값으로 돌아갑니다" : "이름을 입력해야 저장됩니다"}`;
+    if (k === "name") return `이름은 필수 입력 항목입니다. ${back ? "입력란을 벗어나면 기존 값으로 복원됩니다" : "이름을 입력해야 저장됩니다"}`;
     const bill = !!(recOf(id) || {}).isBilling;
-    const tail = back ? "칸을 떠나면 원래 값으로 돌아갑니다" : "맞는 번호를 입력해야 저장됩니다";
+    const tail = back ? "입력란을 벗어나면 기존 값으로 복원됩니다" : "올바른 번호를 입력해야 저장됩니다";
     if (!String(v).trim()) {
       return bill
-        ? `정산 알림이 갈 곳이 없어지므로 정산 담당 연락처는 비울 수 없습니다. ${tail}`
-        : `연락처는 비울 수 없습니다. ${tail}`;
+        ? `정산 알림을 수신할 연락처가 없어지므로 정산 담당 연락처는 필수 입력 항목입니다. ${tail}`
+        : `연락처는 필수 입력 항목입니다. ${tail}`;
     }
     /* 칸이 자르지 않으므로(fmtContactPhone) 숫자가 많은 번호도 남는다 — 그때는 '끝까지' 가 아니라 '많다' 고 말한다. 숫자 밖의 글자
        ('+82' 등)가 섞인 값은 칸이 정형하지 않고 그대로 두므로 그 사실을 먼저 말한다. */
-    const lead = contactPhoneOdd(v) ? "에 다른 글자가 섞였습니다" : contactPhoneLong(v) ? " 숫자가 너무 많습니다" : "를 끝까지 입력하세요";
+    const lead = contactPhoneOdd(v) ? "에 허용되지 않는 문자가 포함되었습니다" : contactPhoneLong(v) ? " 숫자가 너무 많습니다" : "를 모두 입력하세요";
     return `${bill ? "정산 담당 " : ""}연락처${lead}(${contactPhoneNeed(v)}). ${tail}`;
   };
   /** 칸을 떠날 때 되돌린 뒤의 말 — 그때 사실이어야 한다(되돌린 값을 괄호로 함께 말한다). */
   const backText = (k, v, id, was) => {
     const name = (recOf(id) || {}).name;
     if (fieldOk(k, was)) {
-      if (k === "name") return `이름은 비울 수 없어 원래 값(${String(was).trim()})으로 되돌렸습니다`;
-      const why = !String(v).trim() ? "는 비울 수 없어" : contactPhoneOdd(v) ? "에 다른 글자가 섞여"
-        : contactPhoneLong(v) ? " 숫자가 너무 많아" : "를 끝까지 입력하지 않아";
-      return `${who(name)} 연락처${why} 원래 값(${was})으로 되돌렸습니다`;
+      if (k === "name") return `이름은 필수 입력 항목이므로 기존 값(${String(was).trim()})으로 복원했습니다`;
+      const why = !String(v).trim() ? "는 필수 입력 항목이므로" : contactPhoneOdd(v) ? "에 허용되지 않는 문자가 포함되어"
+        : contactPhoneLong(v) ? " 숫자가 너무 많아" : "를 모두 입력하지 않아";
+      return `${who(name)} 연락처${why} 기존 값(${was})으로 복원했습니다`;
     }
-    if (k === "name") return "이름이 비어 있어 저장하지 않았습니다. 이름을 입력해야 저장됩니다";
-    return `${who(name)} 연락처는 저장하지 않았습니다. 맞는 번호(${contactPhoneNeed(v)})를 입력해야 저장됩니다`;
+    if (k === "name") return "이름이 입력되지 않아 저장하지 않았습니다. 이름을 입력해야 저장됩니다";
+    return `${who(name)} 연락처는 저장하지 않았습니다. 올바른 번호(${contactPhoneNeed(v)})를 입력해야 저장됩니다`;
   };
   /* 푸터 힌트를 칸의 설명으로 잇는다 — 화면낭독기가 칸에서 이유를 읽는다(힌트 자리 자체는 live 가 아니다). */
   const hintEl = qs(m.panel, "[data-slot='dlghint']");
@@ -360,8 +360,8 @@ export function openContactsModal(o) {
     const cand = recOf(t.dataset.mcBill);
     if (cand && !contactPhoneOk(cand.phone)) {
       toast(String(cand.phone || "").trim()
-        ? `${who(cand.name)}의 연락처가 맞지 않아(${contactPhoneNeed(cand.phone)}) 정산담당으로 지정할 수 없습니다. 연락처 칸을 먼저 수정하세요`
-        : `${who(cand.name)}의 연락처가 없어 정산담당으로 지정할 수 없습니다. 연락처 칸을 먼저 채우세요`, "warn");
+        ? `${who(cand.name)}의 연락처가 올바르지 않아(${contactPhoneNeed(cand.phone)}) 정산담당으로 지정할 수 없습니다. 연락처 항목을 먼저 수정하세요`
+        : `${who(cand.name)}의 연락처가 없어 정산담당으로 지정할 수 없습니다. 연락처를 먼저 입력하세요`, "warn");
       return;
     }
     const idx = rowIndexOf(t.dataset.mcBill); // 다시 그리기 전 순번 — 그 줄의 칸은 정산담당 표지가 된다(focusCol)

@@ -77,9 +77,9 @@ const pastOverdue = (s, at) => at.getTime() >= s.overdueAt.getTime();
 /** 발급 안내 문장 — '보냈다/나간다' 는 공통 판정(알림 수신자) 그대로. late = 발급 순간 기한 초과(T6 + T8). */
 function issueNotice(rc, late, done) {
   if (!rc.ok) return late
-    ? `알림 수신자가 없어 계산서 발급 안내와 입금 기한 지남 안내는 ${done ? "보내지 못했습니다" : "발송되지 않습니다"}`
-    : `알림 수신자가 없어 계산서 발급 안내는 ${done ? "보내지 못했습니다" : "발송되지 않습니다"}`;
-  if (done) return late ? `계산서 발급 안내와 입금 기한 지남 안내를 ${rc.who}에게 함께 보냈습니다` : `계산서 발급 안내를 ${rc.who}에게 보냈습니다`;
+    ? `알림 수신자가 없어 계산서 발급 안내와 입금 기한 지남 안내는 ${done ? "발송하지 못했습니다" : "발송되지 않습니다"}`
+    : `알림 수신자가 없어 계산서 발급 안내는 ${done ? "발송하지 못했습니다" : "발송되지 않습니다"}`;
+  if (done) return late ? `계산서 발급 안내와 입금 기한 지남 안내를 ${rc.who}에게 함께 발송했습니다` : `계산서 발급 안내를 ${rc.who}에게 발송했습니다`;
   return late ? `계산서 발급 안내와 입금 기한 지남 안내가 ${rc.who}에게 함께 발송됩니다` : `계산서 발급 안내가 ${rc.who}에게 발송됩니다`;
 }
 /** 1~10 그룹의 지연발급 경계 — 발급월 11일 00:00(이 시각부터 발급하면 '발급월 10일을 넘긴' 발급이다 · 명세 3.4 ⚠ · N02 ⓐ).
@@ -144,8 +144,8 @@ export function openIssueDialog({ client, ym, onDone, toast, onClose } = {}) {
 
   const kv = [
     { k: "동의", v: s0.agreedAt ? `${fmtKoShortTime(s0.agreedAt)} · ${s0.mode === "auto" ? "자동" : "수동"}` : "-" },
-    { k: "작성일자", v: s0.docDate ? (late ? `${fmtKoShort(s0.docDate)} · 발급일과 같아야 함` : fmtKoShort(s0.docDate)) : "-" },
-    { k: "받는 사람", v: !rc.ct ? "없음 · 알림을 보낼 수 없습니다" : rc.ok ? `${rc.ct.name} · ${rc.ct.role || "정산·회계"}` : `${rc.ct.name} · 연락처 없음`, warn: !rc.ok },
+    { k: "작성일자", v: s0.docDate ? (late ? `${fmtKoShort(s0.docDate)} · 발급일과 일치해야 함` : fmtKoShort(s0.docDate)) : "-" },
+    { k: "수신자", v: !rc.ct ? "없음 · 알림을 발송할 수 없습니다" : rc.ok ? `${rc.ct.name} · ${rc.ct.role || "정산·회계"}` : `${rc.ct.name} · 연락처 없음`, warn: !rc.ok },
     { k: "발급일 그룹", v: `매월 ${day}일` },
   ];
   const noId = `sdlg-no-${id}`;
@@ -160,7 +160,7 @@ export function openIssueDialog({ client, ym, onDone, toast, onClose } = {}) {
       <div data-slot="alert" hidden></div>
       <section>${dlgRule({ t: "발급 근거", cap: "계산서(면세)" })}${kvGrid(kv)}</section>
       <section>
-        ${dlgRule({ t: "처리 방식", cap: "둘 중 하나를 고릅니다" })}
+        ${dlgRule({ t: "처리 방식", cap: "둘 중 하나를 선택합니다" })}
         <div class="dlg-grid2 sdlg-modes" role="radiogroup" aria-label="처리 방식">
           ${dlgPick({ v: "retry", name: "다시 시도", sub: "바로빌에 다시 요청합니다", sel: true })}
           ${dlgPick({ v: "manual", name: "직접 입력", sub: "콘솔에서 발급한 계산서를 기록" })}
@@ -168,7 +168,7 @@ export function openIssueDialog({ client, ym, onDone, toast, onClose } = {}) {
       </section>
       <div class="dlg-busy" role="status" data-slot="busy" hidden>
         ${icon("loader", { size: 18, cls: "icon--spin" })}
-        <span><b>바로빌에 발급을 요청하고 있습니다</b><span>보통 몇 초 안에 끝납니다. 끝날 때까지 창을 닫을 수 없습니다</span></span>
+        <span><b>바로빌에 발급을 요청하고 있습니다</b><span>보통 몇 초 안에 완료됩니다. 완료될 때까지 창을 닫을 수 없습니다</span></span>
       </div>
       <section data-slot="manual" hidden>
         ${dlgRule({ t: "직접 입력", cap: "바로빌 콘솔에서 발급한 계산서" })}
@@ -228,11 +228,11 @@ export function openIssueDialog({ client, ym, onDone, toast, onClose } = {}) {
       /* 처리자가 기록된 발급(다시 시도·직접 입력)이면 누가 했는지 말한다(시안 j — 자동 발급 파생은 by 가 없다) */
       const who = s.einvoice.mode !== "auto" ? actorLabel(s.einvoice.by) : "";
       return {
-        title: "이미 발급된 달입니다",
-        body: [`${fmtKoShortTime(s.einvoice.at)}에 ${who ? `${who} 님이 발급 처리했습니다` : "발급 처리됐습니다"} · 승인번호 ${s.einvoice.no}${modeSuffix(s.einvoice)}.${st.mode === "manual" ? " 입력한 값은 그대로 두었습니다." : ""}`],
+        title: "이미 발급된 월입니다",
+        body: [`${fmtKoShortTime(s.einvoice.at)}에 ${who ? `${who} 님이 발급 처리했습니다` : "발급 처리됐습니다"} · 승인번호 ${s.einvoice.no}${modeSuffix(s.einvoice)}.${st.mode === "manual" ? " 입력한 내용은 유지했습니다." : ""}`],
       };
     }
-    return { title: "지금은 계산서를 발급 처리할 수 없는 달입니다", body: ["표에서 이 달의 상태를 다시 확인하세요."] };
+    return { title: "현재 계산서를 발급 처리할 수 없는 월입니다", body: ["표에서 해당 월의 상태를 다시 확인해 주세요."] };
   }
 
   /** 지금 입력으로 판정 — 저장 가능 여부 · 막는 이유 · 칸별 오류. 렌더는 sync 가 한다. */
@@ -247,9 +247,9 @@ export function openIssueDialog({ client, ym, onDone, toast, onClose } = {}) {
        회신 밖이다(store `EINVOICE_NO_RE`). */
     const oddChar = /[^0-9A-Za-z]/.test(no);
     const noErr = st.noServerBad || (!!no && !fmtOk && (st.noTouched || no.length >= 24 || oddChar));
-    const noWhy = oddChar ? "승인번호에는 영문과 숫자만 들어갑니다(구분용 하이픈·공백은 넣어도 됩니다)"
-      : no.length !== 24 ? `승인번호는 하이픈을 빼고 24자리입니다 · 지금 ${no.length}자리`
-      : "승인번호는 하이픈을 빼고 24자리입니다";
+    const noWhy = oddChar ? "승인번호에는 영문과 숫자만 입력할 수 있습니다(구분용 하이픈·공백은 입력해도 됩니다)"
+      : no.length !== 24 ? `승인번호는 하이픈을 제외하고 24자리입니다 · 현재 ${no.length}자리`
+      : "승인번호는 하이픈을 제외하고 24자리입니다";
     const dt = parseDateTime(st.date, st.time);
     const dtTyped = !!st.date.trim() && !!st.time.trim();
     const future = !!dt && dt.getTime() > now.getTime();
@@ -284,13 +284,13 @@ export function openIssueDialog({ client, ym, onDone, toast, onClose } = {}) {
     else if (st.mode === "retry" && st.step === "fail") {
       alert = errBox({
         title: "다시 시도했지만 발급되지 않았습니다",
-        body: [st.failDetail, "상태는 '동의완료 · 발급 전'에 그대로 남습니다. 원인을 해결한 뒤 다시 시도하거나, 바로빌 콘솔에서 발급하고 직접 입력으로 기록하세요."],
+        body: [st.failDetail, "상태는 '동의완료 · 발급 전'으로 유지됩니다. 원인을 해결한 후 다시 시도하거나, 바로빌 콘솔에서 발급하고 직접 입력으로 기록해 주세요."],
       });
     } else if (done && st.okRec) {
       /* 발급 순간 기한 초과였으면(정산기한 다음 날 10:00 뒤 발급) 그렇다고 말하고 두 안내가 함께 갔다고 말한다(st.late — 쓴 뒤 settlementOf 로 다시 읽은 값) */
       alert = okBox(
         st.late ? "발급되었습니다 · 기한 초과" : "발급되었습니다",
-        `승인번호 ${st.okRec.no} · ${fmtKoShortTime(parseAt(st.okRec.at))}${st.late ? ` · 정산기한(${fmtKoShort(s0.dueAt)})이 지나 발급 순간 기한 초과가 되었습니다.` : " ·"} ${issueNotice(rc, st.late, true)}`,
+        `승인번호 ${st.okRec.no} · ${fmtKoShortTime(parseAt(st.okRec.at))}${st.late ? ` · 정산기한(${fmtKoShort(s0.dueAt)})이 경과하여 발급 순간 기한 초과가 되었습니다.` : " ·"} ${issueNotice(rc, st.late, true)}`,
       );
     }
     fill(p, "alert", alert);
@@ -300,7 +300,7 @@ export function openIssueDialog({ client, ym, onDone, toast, onClose } = {}) {
     const notes = [];
     const mv = manual ? manualView(now) : null;
     if (manual) {
-      if (mv.mismatch) notes.push(noteBox("amber", `동의일(${fmtKoShort(s0.agreedAt)})과 발급일(${fmtKoShort(mv.dt)})이 다릅니다`, "이 거래처는 작성일과 발급일이 같은 날이어야 합니다. 수기 발급은 동의 당일에 처리하는 것이 원칙입니다."));
+      if (mv.mismatch) notes.push(noteBox("amber", `동의일(${fmtKoShort(s0.agreedAt)})과 발급일(${fmtKoShort(mv.dt)})이 일치하지 않습니다`, "이 거래처는 작성일과 발급일이 동일해야 합니다. 수기 발급은 동의 당일에 처리하는 것이 원칙입니다."));
     }
     /* 1~10 그룹이 발급월 10일을 넘겨 발급되면 지연발급(명세 3.4 ⚠ · 세무사 답 대기) — 다시 시도는 지금, 직접 입력은 적은 시각 기준 */
     const issueAt = manual ? (mv.dt && !mv.future ? mv.dt : now) : now;
@@ -311,12 +311,12 @@ export function openIssueDialog({ client, ym, onDone, toast, onClose } = {}) {
       /* 지금 발급(기록)하면 정산기한 다음 날 10:00 이 지난 뒤다 — 발급 순간 기한 초과이고 T6 과 T8 이 함께 간다(명세 3.4 · Q36 잠정).
          직접 입력은 적은 발급 시각이 그 전이어도 **저장하는 순간**이 기준이다(settlementOf overdueFrom — recordedAt · 검토 4). */
       const due = pastOverdue(s0, now);
-      const dueLine = due ? `정산기한(${fmtKoShort(s0.dueAt)})이 지나 ${manual ? "저장하는" : "발급"} 순간 기한 초과가 됩니다. ` : "";
+      const dueLine = due ? `정산기한(${fmtKoShort(s0.dueAt)})이 경과하여 ${manual ? "저장하는" : "발급"} 순간 기한 초과가 됩니다. ` : "";
       if (manual) notes.push(noteBox(due ? "amber" : "", due ? "저장하면 발급완료 · 기한 초과가 됩니다" : "저장하면 발급완료가 됩니다", `${dueLine}${issueNotice(rc, due, false)}.`));
       else if (st.step === "idle") {
         notes.push(due
-          ? noteBox("amber", "같은 내용으로 바로빌에 발급을 다시 요청합니다", `성공하면 발급완료가 됩니다. ${dueLine}${issueNotice(rc, true, false)}.`)
-          : noteBox("", "같은 내용으로 바로빌에 발급을 다시 요청합니다", rc.ok ? `성공하면 발급완료가 되고 계산서 발급 안내가 ${rc.who}에게 발송됩니다.` : "성공하면 발급완료가 됩니다. 알림 수신자가 없어 발급 안내는 발송되지 않습니다."));
+          ? noteBox("amber", "동일한 내용으로 바로빌에 발급을 다시 요청합니다", `성공하면 발급완료가 됩니다. ${dueLine}${issueNotice(rc, true, false)}.`)
+          : noteBox("", "동일한 내용으로 바로빌에 발급을 다시 요청합니다", rc.ok ? `성공하면 발급완료가 되고 계산서 발급 안내가 ${rc.who}에게 발송됩니다.` : "성공하면 발급완료가 됩니다. 알림 수신자가 없어 발급 안내는 발송되지 않습니다."));
       }
     }
     fill(p, "notes", notes.length ? notes : "");
@@ -326,12 +326,12 @@ export function openIssueDialog({ client, ym, onDone, toast, onClose } = {}) {
       inNo.classList.toggle("is-bad", mv.noErr);
       inNo.setAttribute("aria-invalid", mv.noErr ? "true" : "false");
       const nh = qs(p, "[data-slot='nohint']");
-      nh.textContent = mv.noErr ? mv.noWhy : "예) 202610054100000112345678 (24자리) · 하이픈은 넣어도 됩니다";
+      nh.textContent = mv.noErr ? mv.noWhy : "예) 202610054100000112345678 (24자리) · 하이픈은 입력해도 됩니다";
       nh.classList.toggle("is-bad", mv.noErr);
       [inDate, inTime].forEach((x) => { x.classList.toggle("is-bad", mv.timeErr); x.setAttribute("aria-invalid", mv.timeErr ? "true" : "false"); });
       const th = qs(p, "[data-slot='timehint']");
       th.textContent = mv.timeErr
-        ? `발급 시각은 지금보다 뒤일 수 없습니다. 지금은 ${fmtKoShortTime(now)}입니다`
+        ? `발급 시각은 지금 이후일 수 없습니다. 지금은 ${fmtKoShortTime(now)}입니다`
         : mv.dtTyped && !mv.dt ? "날짜 2026-10-05 · 시각 14:40 (24시간)처럼 입력해 주세요" : "날짜 2026-10-05 · 시각 14:40 (24시간)";
       th.classList.toggle("is-bad", mv.timeErr || (mv.dtTyped && !mv.dt));
     }
@@ -347,7 +347,7 @@ export function openIssueDialog({ client, ym, onDone, toast, onClose } = {}) {
       setHTML(okBtn, html`발급완료로 저장`);
       if (st.err) { okBtn.disabled = true; d.setHint("다시 저장할 필요가 없습니다", true); }
       else if (mv.block) { okBtn.disabled = true; d.setHint(mv.block, true); }
-      else { okBtn.disabled = false; d.setHint(mv.mismatch ? "날짜가 달라도 저장됩니다. 세무 확인 뒤 저장하세요" : "저장하면 되돌릴 수 없습니다", false); }
+      else { okBtn.disabled = false; d.setHint(mv.mismatch ? "날짜가 일치하지 않아도 저장됩니다. 세무 확인 후 저장해 주세요" : "저장하면 취소할 수 없습니다", false); }
     } else if (busy) {
       setHTML(okBtn, html`${icon("loader", { size: 15, cls: "icon--spin" })}요청 중`);
       okBtn.disabled = true;
@@ -358,7 +358,7 @@ export function openIssueDialog({ client, ym, onDone, toast, onClose } = {}) {
       setHTML(okBtn, html`다시 시도`);
       okBtn.disabled = !!st.err;
       if (st.err) d.setHint("다시 요청할 필요가 없습니다", true);
-      else if (st.step === "fail") d.setHint("상태는 동의완료 · 발급 전에 그대로 남습니다", true);
+      else if (st.step === "fail") d.setHint("상태는 동의완료 · 발급 전으로 유지됩니다", true);
       else d.setHint("누르면 바로 요청합니다", false);
     }
   }
@@ -439,7 +439,7 @@ export function openIssueDialog({ client, ym, onDone, toast, onClose } = {}) {
     onDone && onDone({ type: "issue", rec: r });
     /* 기록하는 지금이 정산기한 다음 날 10:00 뒤면 발급 순간 기한 초과 — 두 안내가 함께 갔다고 말한다(쓴 뒤 다시 읽은 상태로) */
     const overdueNow = settlementOf(client, ym, new Date()).status === "OVERDUE";
-    toast && toast(`발급완료로 저장했습니다${overdueNow ? ". 정산기한이 지나 기한 초과가 되었습니다" : ""}. ${issueNotice(rc, overdueNow, true)}`);
+    toast && toast(`발급완료로 저장했습니다${overdueNow ? ". 정산기한이 경과하여 기한 초과가 되었습니다" : ""}. ${issueNotice(rc, overdueNow, true)}`);
     d.close();
   }
 
@@ -502,33 +502,33 @@ export function openPaymentDialog({ client, ym, onDone, toast, onClose } = {}) {
   const kv = [
     { k: "금액", v: `${won(s0.amount)} · 전액` },
     { k: "정산기한", v: fmtKoShort(s0.dueAt) },
-    { k: "기한", v: od ? `기한 초과 · ${days}일 지남` : `${fmtKoShortTime(from)} 전까지 기한 안`, warn: od },
+    { k: "기한", v: od ? `기한 초과 · ${days}일 경과` : `${fmtKoShortTime(from)} 전까지 기한 안`, warn: od },
     /* 방식 낱말 셋 — 자동 발급 · 다시 시도 · 직접 입력(예전엔 다시 시도로 낸 계산서도 '자동 발급' 이라고 했다) */
     { k: "계산서", v: ev ? `작성 ${fmtKoShort(s0.docDate)} · ${EINVOICE_MODE_WORD[ev.mode] || EINVOICE_MODE_WORD.auto}` : "-" },
   ];
   const notes = [
     od
       ? noteBox("red", `${fmtKoShortTime(from)}부터 기한 초과입니다`, `${lateIssued ? `${OVERDUE_LATE_WORD[late]}입니다. ` : ""}${rc.ok
-        ? `입금 기한 지남 안내가 ${lateIssued ? "계산서 발급 안내와 함께 " : ""}이미 발송되었습니다. 확인하면 입금완료로 닫힙니다.`
-        : "알림 수신자가 없어 입금 기한 지남 안내는 보내지 못했습니다. 확인하면 입금완료로 닫힙니다."}`)
-      : noteBox("", `${fmtKoShortTime(from)} 전에 확인하면`, "이 달은 기한 초과와 입금 기한 지남 안내 대상에서 빠집니다."),
-    noteBox("", "부분 입금은 받지 않습니다", "전액이 들어온 경우에만 확인합니다. 금액이 다르면 거래처에 먼저 연락하세요."),
+        ? `입금 기한 지남 안내가 ${lateIssued ? "계산서 발급 안내와 함께 " : ""}이미 발송되었습니다. 확인하면 입금완료로 처리됩니다.`
+        : "알림 수신자가 없어 입금 기한 지남 안내는 발송하지 못했습니다. 확인하면 입금완료로 처리됩니다."}`)
+      : noteBox("", `${fmtKoShortTime(from)} 전에 확인하면`, "해당 월은 기한 초과와 입금 기한 지남 안내 대상에서 제외됩니다."),
+    noteBox("", "부분 입금은 인정하지 않습니다", "전액이 입금된 경우에만 확인합니다. 금액이 일치하지 않으면 거래처에 먼저 연락해 주세요."),
   ];
   const HINT_OFF = "확인에 체크해야 입금 확인할 수 있습니다";
 
   const d = openDialog({
     eyebrow: headOf(client, ym),
-    title: "전액 입금을 확인할까요?",
+    title: "전액 입금을 확인하시겠습니까?",
     width: 560,
     panelClass: "modal-panel--sdlg",
     bodyClass: "dlg-body--sections",
     body: html`
       <div data-slot="alert" hidden></div>
-      <section>${dlgRule({ t: "확인할 금액", cap: "부분 입금은 받지 않습니다" })}${kvGrid(kv)}</section>
+      <section>${dlgRule({ t: "확인할 금액", cap: "부분 입금은 인정하지 않습니다" })}${kvGrid(kv)}</section>
       <div class="sdlg-notes">${notes}</div>
       <button type="button" class="dlg-check" data-action="ack" aria-pressed="false">
         <span class="dlg-check__box" aria-hidden="true"></span>
-        <span>통장에 ${won(s0.amount)} 전액이 들어온 것을 확인했습니다</span>
+        <span>통장에 ${won(s0.amount)} 전액이 입금된 것을 확인했습니다</span>
       </button>`,
     hint: HINT_OFF,
     hintBlock: true,
@@ -550,7 +550,7 @@ export function openPaymentDialog({ client, ym, onDone, toast, onClose } = {}) {
     cancelBtn.textContent = st.err ? "닫기" : "취소";
     if (st.err) { okBtn.disabled = true; d.setHint("다시 확인할 필요가 없습니다", true); }
     else if (!st.ack) { okBtn.disabled = true; d.setHint(HINT_OFF, true); }
-    else { okBtn.disabled = false; d.setHint("확인하면 입금완료로 닫힙니다", false); }
+    else { okBtn.disabled = false; d.setHint("확인하면 입금완료로 처리됩니다", false); }
   }
 
   on(p, "click", "[data-action='ack']", () => { if (st.err) return; st.ack = !st.ack; sync(); });
@@ -563,8 +563,8 @@ export function openPaymentDialog({ client, ym, onDone, toast, onClose } = {}) {
       const s = settlementOf(client, ym, new Date());
       const who = actorLabel(s.paidBy);
       st.err = s.status === "PAID" && s.paidAt
-        ? { title: "이미 입금 확인된 달입니다", body: [`${fmtKoShortTime(s.paidAt)}에 ${who ? `${who} 님이 확인했습니다` : "확인됐습니다"}. 표의 이 줄도 입금완료로 변경했습니다.`] }
-        : { title: "지금은 입금을 확인할 수 없는 달입니다", body: ["표에서 이 달의 상태를 다시 확인하세요."] };
+        ? { title: "이미 입금 확인된 월입니다", body: [`${fmtKoShortTime(s.paidAt)}에 ${who ? `${who} 님이 확인했습니다` : "확인됐습니다"}. 표의 이 행도 입금완료로 변경했습니다.`] }
+        : { title: "현재 입금을 확인할 수 없는 월입니다", body: ["표에서 해당 월의 상태를 다시 확인해 주세요."] };
       sync();
       onDone && onDone({ type: "pay" });
       cancelBtn.focus();

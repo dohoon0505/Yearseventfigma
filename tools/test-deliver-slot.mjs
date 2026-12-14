@@ -108,7 +108,7 @@ ok("state empty", [deliverAtState(""), deliverAtState(null), deliverAtState(unde
 ok("DELIVER_DATE_ONLY", [DELIVER_DATE_ONLY.test("2026-12-05"), DELIVER_DATE_ONLY.test("2026-12-05T14:30")], [true, false]);
 ok("필수 DELIVER_AT_OK — 날짜만은 아님", [DELIVER_AT_OK.test("2026-12-05"), DELIVER_AT_OK.test("2026-12-05T14:30"), DELIVER_AT_OK.test("")], [false, true, false]);
 ok("DELIVER_DATE_OK — 날짜만도 달 판정", [DELIVER_DATE_OK.test("2026-12-05"), DELIVER_DATE_OK.test("2026-12-05T14:30"), DELIVER_DATE_OK.test(""), DELIVER_DATE_OK.test("2026-12-05T")], [true, true, false, false]);
-ok("낱말", [NO_TIME_WORD, NEED_TIME_TEXT], ["시각 미입력", "시와 분을 고르면 완료할 수 있습니다."]);
+ok("낱말", [NO_TIME_WORD, NEED_TIME_TEXT], ["시각 미입력", "시와 분을 선택하면 완료할 수 있습니다."]);
 
 console.log(`\n통과 ${pass} · 실패 ${fail}`);
 if (fail) process.exit(1);

@@ -63,12 +63,12 @@ function kpiBoxes(r) {
       <p style="margin:6px 0 0;font-size:11px;line-height:1.4">${sub}</p>
     </div>`;
   const vs = (delta, suffix) =>
-    delta == null ? `<span style="color:${C.faint}">전월 데이터 없음</span>` : `지난달보다 ${deltaSpan(delta, suffix)}`;
+    delta == null ? `<span style="color:${C.faint}">전월 데이터 없음</span>` : `전월보다 ${deltaSpan(delta, suffix)}`;
   return `
     <div style="display:flex;gap:12px;margin-bottom:28px">
       ${box("총 이용금액", won(r.total), vs(r.deltaTotal, "원"))}
       ${box("주문 건수", `${r.orders}건`, vs(r.deltaOrders, "건"))}
-      ${box("이용 거래처", `${r.activeClients}곳`, `<span style="color:${C.muted}">전체 ${r.clientCount}곳 중</span>`)}
+      ${box("이용 거래처", `${r.activeClients}개사`, `<span style="color:${C.muted}">전체 ${r.clientCount}개사 중</span>`)}
       ${box("정산 완료율", `${r.settle.paidRate}%`, `<span style="color:${C.muted}">미입금 ${won(r.settle.unpaidAmount)}</span>`)}
     </div>`;
 }

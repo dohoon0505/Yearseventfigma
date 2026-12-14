@@ -57,7 +57,7 @@ export function moveRow(ctx, btn, delta, word) {
   }
   const f = siteFind(ctx.draft(), id);
   const info = siteRowInfo(ctx.draft(), id);
-  if (f && info) ctx.say(`‘${info.name}’ ${eulOf(word)} ${res.to + 1}번째로 옮겼습니다.`);
+  if (f && info) ctx.say(`‘${info.name}’ ${eulOf(word)} ${res.to + 1}번째로 이동했습니다.`);
   ctx.changed();
   return true;
 }
@@ -106,10 +106,10 @@ function fieldMsg(ctx, key, touched) {
 
 /* ══ ① 기본 정보 ══════════════════════════════════════════ */
 const BASIC_FIELDS = [
-  { key: "name", label: "사이트 이름", req: true, help: "사이트에서 보이는 곳 · 홈 맨 위 · 브라우저 제목" },
-  { key: "phone", label: "고객센터 번호", req: true, help: "사이트에서 보이는 곳 · 전화 버튼 · 홈 맨 아래" },
-  { key: "desc", label: "사이트 설명 한 줄", req: false, help: "사이트에서 보이는 곳 · 홈 이름 아래" },
-  { key: "hours", label: "배송 가능 시간 안내", req: false, help: "사이트에서 보이는 곳 · 홈 · 신청하기 화면" },
+  { key: "name", label: "사이트 이름", req: true, help: "사이트 표시 위치 · 홈 맨 위 · 브라우저 제목" },
+  { key: "phone", label: "고객센터 번호", req: true, help: "사이트 표시 위치 · 전화 버튼 · 홈 맨 아래" },
+  { key: "desc", label: "사이트 설명 한 줄", req: false, help: "사이트 표시 위치 · 홈 이름 아래" },
+  { key: "hours", label: "배송 가능 시간 안내", req: false, help: "사이트 표시 위치 · 홈 · 신청하기 화면" },
 ];
 const basicId = (ctx, key) => `pst-${ctx.pid}-b-${key}`;
 const shareImg = (ctx) => {
@@ -133,15 +133,15 @@ export const SECTION_BASIC = Object.freeze({
         }))}
       </div>
       <div class="pst-note pst-note--info">${icon("info", { size: 16 })}<div>
-        <b>배송 가능 시간은 안내 글만 여기서 수정합니다.</b>
-        <span>사이트의 배송일시 고르기는 관리자 사이트의 접수 · 배송 영업시간 규칙을 따릅니다. 안내 글이 실제 시간 칸과 다르지 않게 입력해 주세요.</span>
+        <b>배송 가능 시간은 안내 문구만 이 화면에서 수정할 수 있습니다.</b>
+        <span>사이트의 배송일시 선택은 관리자 사이트의 접수 · 배송 영업시간 규칙을 따릅니다. 안내 문구가 실제 선택할 수 있는 시간과 일치하도록 입력해 주세요.</span>
       </div></div>
       <div class="pst-share">
-        <span class="pst-share__k" id="pst-${ctx.pid}-share-k">공유할 때 보이는 제목 · 설명 · 그림</span>
+        <span class="pst-share__k" id="pst-${ctx.pid}-share-k">공유할 때 표시되는 제목 · 설명 · 그림</span>
         <div class="pst-share__row">
           <div class="pst-share__img" data-sb-slot="shareimg">${shareImg(ctx)}</div>
           <div class="pst-share__card" aria-labelledby="pst-${ctx.pid}-share-k" role="group">
-            <span class="pst-share__cap">메신저로 주소를 보낼 때 보이는 미리보기</span>
+            <span class="pst-share__cap">메신저로 주소를 공유할 때 표시되는 미리보기</span>
             <b class="pst-share__name" data-sb-slot="sname">${d.basic.name || ""}</b>
             <span class="pst-share__desc" data-sb-slot="sdesc">${d.basic.desc || ""}</span>
             ${addr ? html`<span class="pst-share__addr">${addr}</span>` : ""}
@@ -200,15 +200,15 @@ function accountCell(ctx, co) {
   const st = ctx.states()[co.id] || { state: "none", level: "missing", text: "" };
   const msgId = `pst-${ctx.pid}-co-${co.id}-msg`;
   if (st.state === "ok") {
-    return html`<span class="pst-acc__top"><span class="pst-acc__k">주문을 받을 계정</span><b class="pst-acc__v">${st.account.label}</b><span class="pill pill--success">${st.account.status}</span></span>`;
+    return html`<span class="pst-acc__top"><span class="pst-acc__k">주문 접수 계정</span><b class="pst-acc__v">${st.account.label}</b><span class="pill pill--success">${st.account.status}</span></span>`;
   }
   if (st.state === "none" || st.state === "gone") {
     const opts = ctx.accounts();
     return html`
       <span class="pst-acc__top">
-        <select class="select pst-acc__sel is-error" data-sb-acc="${co.id}" aria-label="${co.name} 주문을 받을 거래처 계정" aria-invalid="true" aria-describedby="${msgId}"
+        <select class="select pst-acc__sel is-error" data-sb-acc="${co.id}" aria-label="${co.name} 주문 접수 거래처 계정" aria-invalid="true" aria-describedby="${msgId}"
           ${opts.length ? "" : "disabled"}>
-          <option value="">계정을 고르세요</option>
+          <option value="">계정을 선택하세요</option>
           ${opts.map((a) => html`<option value="${a.id}">${a.label}</option>`)}
         </select>
       </span>
@@ -252,7 +252,7 @@ const inactiveBox = (ctx) => {
 export const SECTION_PEOPLE = Object.freeze({
   key: "people",
   previewTab: "who",
-  head: () => ({ caption: "신청인이 처음 들어올 때 고르는 회사와 부서" }),
+  head: () => ({ caption: "신청인이 처음 접속할 때 선택하는 회사와 부서" }),
   render(ctx) {
     const d = ctx.draft();
     const nc = d.companies.length;
@@ -261,8 +261,8 @@ export const SECTION_PEOPLE = Object.freeze({
     return html`
       <div class="pst-grp" role="group" aria-labelledby="pst-${pid}-co-t">
         <div class="pst-grp__hd">
-          <h4 class="pst-grp__t" id="pst-${pid}-co-t">회사 ${nc}곳</h4>
-          <span class="pst-grp__cap">회사마다 주문을 받을 거래처 계정을 고릅니다. 공통 구역의 딸린 계정에서만 고를 수 있습니다.</span>
+          <h4 class="pst-grp__t" id="pst-${pid}-co-t">회사 ${nc}개</h4>
+          <span class="pst-grp__cap">회사마다 주문 접수 거래처 계정을 선택합니다. 공통 구역에 연결된 계정만 선택할 수 있습니다.</span>
           <button type="button" class="btn btn-ghost pst-add" data-sa="co-add">${icon("plus", { size: 16 })}회사 추가</button>
         </div>
         ${ctx.accounts().length ? "" : html`<p class="pst-plain">${siteAccountsNote(pid)}</p>`}
@@ -274,7 +274,7 @@ export const SECTION_PEOPLE = Object.freeze({
       <div class="pst-grp" role="group" aria-labelledby="pst-${pid}-dp-t">
         <div class="pst-grp__hd">
           <h4 class="pst-grp__t" id="pst-${pid}-dp-t">부서 ${nd}개</h4>
-          <span class="pst-grp__cap">회사와 상관없이 한 벌입니다</span>
+          <span class="pst-grp__cap">모든 회사에 공통으로 적용됩니다</span>
           <button type="button" class="btn btn-ghost pst-add" data-sa="dp-add">${icon("plus", { size: 16 })}부서 추가</button>
         </div>
         ${nd
@@ -447,7 +447,7 @@ export const SECTION_PEOPLE = Object.freeze({
 });
 
 /* ══ ⑦ 공개 상태 ══════════════════════════════════════════ */
-const STATUS_TOAST_CLOSED = "닫음으로 변경했습니다. 저장하면 사이트가 닫힙니다."; // 지은 글 — 확인만으로 닫힌 줄 알지 않게(브리프 2.3)
+const STATUS_TOAST_CLOSED = "비공개로 변경했습니다. 저장하면 사이트가 비공개로 전환됩니다."; // 지은 글 — 확인만으로 닫힌 줄 알지 않게(브리프 2.3)
 const stId = (ctx, k) => `pst-${ctx.pid}-st-${k}`;
 function statusBoxHtml(ctx) {
   const local = ctx.local("status");
@@ -466,8 +466,8 @@ function reqListHtml(ctx) {
     return html`<li class="pst-reqrow ${m ? "is-miss" : ""}">
       <span class="pst-reqrow__ic" aria-hidden="true">${icon(m ? "x" : "check", { size: 16 })}</span>
       <span class="pst-reqrow__l">${r.label}</span>
-      <span class="pill ${m ? "pill--danger" : "pill--success"}">${m ? "비어 있음" : "채움"}</span>
-      ${m ? html`<button type="button" class="ptn-go" data-sa="fill" data-key="${r.key}" aria-label="${r.label} 채우러 가기">채우러 가기${icon("arrow-right", { size: 13 })}</button>` : ""}
+      <span class="pill ${m ? "pill--danger" : "pill--success"}">${m ? "미입력" : "입력 완료"}</span>
+      ${m ? html`<button type="button" class="ptn-go" data-sa="fill" data-key="${r.key}" aria-label="${r.label} 입력하러 이동">입력하러 이동${icon("arrow-right", { size: 13 })}</button>` : ""}
     </li>`;
   })}`;
 }
@@ -484,7 +484,7 @@ function paintStatus(secEl, status) {
 export const SECTION_STATUS = Object.freeze({
   key: "status",
   previewTab: "closed",
-  head: () => ({ caption: "공개 / 닫음" }),
+  head: () => ({ caption: "공개 / 비공개" }),
   render(ctx) {
     const d = ctx.draft();
     const sb = statusBoxHtml(ctx);
@@ -492,15 +492,15 @@ export const SECTION_STATUS = Object.freeze({
     return html`
       <div class="seg-pill pst-seg" role="radiogroup" aria-label="공개 상태">
         <button type="button" class="seg-pill__btn ${open ? "is-on" : ""}" role="radio" aria-checked="${open ? "true" : "false"}" data-sa-st="OPEN">공개</button>
-        <button type="button" class="seg-pill__btn ${open ? "" : "is-on"}" role="radio" aria-checked="${open ? "false" : "true"}" data-sa-st="CLOSED">닫음</button>
+        <button type="button" class="seg-pill__btn ${open ? "" : "is-on"}" role="radio" aria-checked="${open ? "false" : "true"}" data-sa-st="CLOSED">비공개</button>
       </div>
       <div class="pst-live" role="status" id="${stId(ctx, "box")}" data-sb-slot="stbox" data-k="${sb.key}">${sb.h}</div>
       ${fieldHtml({
-        id: stId(ctx, "cl"), key: "closedMessage", label: "닫음 안내 글", req: true, help: "사이트에서 보이는 곳 · 닫힌 사이트 화면",
+        id: stId(ctx, "cl"), key: "closedMessage", label: "비공개 안내 문구", req: true, help: "사이트 표시 위치 · 비공개 사이트 화면",
         control: html`<textarea class="textarea pst-ta" id="${stId(ctx, "cl")}" data-sb="closedMessage" rows="2" aria-describedby="${stId(ctx, "cl")}-help">${d.closedMessage || ""}</textarea>`,
       })}
       <div class="pst-reqbox" role="group" aria-labelledby="${stId(ctx, "req-t")}">
-        <b class="pst-reqbox__t" id="${stId(ctx, "req-t")}">공개하려면 필요한 값</b>
+        <b class="pst-reqbox__t" id="${stId(ctx, "req-t")}">공개하려면 필요한 항목</b>
         <ul class="pst-reqlist" data-sb-slot="req" data-k="${reqKey(ctx)}">${reqListHtml(ctx)}</ul>
       </div>`;
   },

@@ -37,10 +37,10 @@ export const RULE_TYPES = Object.freeze(["blocked", "allowlist", "surcharge"]);
 export const TYPE_WORD = Object.freeze({ blocked: "배송 불가", allowlist: "상품 제한 규칙", surcharge: "추가 배송비" });
 /** 단계 묶음 머리의 설명(시안 X03-base 글 그대로). */
 export const STAGE_DESC = Object.freeze({
-  1: "걸리면 바로 막고 아래 규칙은 보지 않습니다.",
-  2: "3번보다 먼저 봅니다. 2번과 3번은 하나만 적용됩니다.",
-  3: "장소를 정한 규칙에 걸리지 않은 주소에만 적용됩니다.",
-  4: "2번 · 3번과 함께 붙을 수 있습니다. 주문 금액에 더합니다.",
+  1: "해당하면 바로 주문을 제한하고 아래 규칙은 확인하지 않습니다.",
+  2: "3번보다 우선 적용됩니다. 2번과 3번 중 하나만 적용됩니다.",
+  3: "장소를 정한 규칙에 해당하지 않는 주소에만 적용됩니다.",
+  4: "2번 · 3번과 함께 적용될 수 있습니다. 주문 금액에 합산합니다.",
 });
 /** 글자 수 한도(데모값 — 명세 '개발 확인'): 안내 문구 60자(시안 n/60) · 지역 표시명 20자 · 칩 한 값 20자. 칩 개수는 두지 않는다. */
 export const NOTICE_MAX = 60;
@@ -205,7 +205,7 @@ export function normalizeRuleDraft(d = {}) {
 
 /* 오류 글(시안 · design-X03-forms 3.3 · 6절에서 고친 글). text = 칸 아래 줄 · footer = 푸터 한 줄(막는 이유 하나). */
 const PAIR_FOOTER = "시도 별칭과 시군구를 각각 1개 이상 입력해 주세요.";
-const FEE_FOOTER = "금액을 수정하면 저장 전 확인으로 넘어갈 수 있습니다.";
+const FEE_FOOTER = "금액을 수정하면 저장 전 확인으로 진행할 수 있습니다.";
 const FIELD_WORD = { sidoKw: "시도 별칭은", regionKw: "시군구는", placeKw: "장소는", allow: "허용상품은" };
 const err = (field, kind, text, footer = text, more = {}) => ({ field, code: REGION_RULE_ERR.INVALID, kind, text, footer, ...more });
 
@@ -233,26 +233,26 @@ export function regionRuleCheck(draft = {}, { exceptId = null } = {}) {
     : { ok: true, n: null, why: "" };
   const matches = rule.type === "allowlist" ? rule.allow.map(allowMatch) : [];
 
-  if (!rule.type) errors.push(err("type", "required", "규칙 종류를 먼저 골라 주세요."));
+  if (!rule.type) errors.push(err("type", "required", "규칙 종류를 먼저 선택해 주세요."));
   if (rule.type) {
-    if (!rule.sidoKw.length) errors.push(err("sidoKw", "required", "시도 별칭을 1개 이상 입력해 주세요. 비우면 전국 주소에 걸립니다.", PAIR_FOOTER));
-    if (!rule.regionKw.length) errors.push(err("regionKw", "required", "시군구를 1개 이상 입력해 주세요. 비우면 이 시·도의 모든 주소에 걸립니다.", PAIR_FOOTER));
+    if (!rule.sidoKw.length) errors.push(err("sidoKw", "required", "시도 별칭을 1개 이상 입력해 주세요. 입력하지 않으면 전국 주소에 적용됩니다.", PAIR_FOOTER));
+    if (!rule.regionKw.length) errors.push(err("regionKw", "required", "시군구를 1개 이상 입력해 주세요. 입력하지 않으면 이 시·도의 모든 주소에 적용됩니다.", PAIR_FOOTER));
     ["sidoKw", "regionKw", "placeKw", "allow"].forEach((f) => {
       const long = rule[f].filter((w) => charLen(w) > KEYWORD_MAX);
-      if (long.length) errors.push(err(f, "tooLong", `${FIELD_WORD[f]} 한 값에 ${KEYWORD_MAX}자까지 입력할 수 있습니다.`, undefined, { words: long, max: KEYWORD_MAX }));
+      if (long.length) errors.push(err(f, "tooLong", `${FIELD_WORD[f]} 1개당 ${KEYWORD_MAX}자까지 입력할 수 있습니다.`, undefined, { words: long, max: KEYWORD_MAX }));
     });
-    if (!rule.sido) errors.push(err("sido", "required", "시·도를 골라 주세요."));
-    else if (!SIDO_LIST.includes(rule.sido)) errors.push(err("sido", "invalid", "시·도를 골라 주세요."));
+    if (!rule.sido) errors.push(err("sido", "required", "시·도를 선택해 주세요."));
+    else if (!SIDO_LIST.includes(rule.sido)) errors.push(err("sido", "invalid", "시·도를 선택해 주세요."));
     if (rule.type === "allowlist") {
       if (!rule.allow.length) errors.push(err("allow", "required", "허용상품을 1개 이상 입력해 주세요."));
       const none = matches.filter((m) => m.none).map((m) => m.word);
-      if (none.length) errors.push(err("allow", "noMatch", "이 글자가 들어간 상품이 없습니다. 상품 이름을 확인해 주세요.", "맞는 상품이 없는 허용상품을 수정해 주세요.", { words: none }));
+      if (none.length) errors.push(err("allow", "noMatch", "이 글자가 포함된 상품이 없습니다. 상품 이름을 확인해 주세요.", "일치하는 상품이 없는 허용상품을 수정해 주세요.", { words: none }));
     }
     if (rule.type === "surcharge") {
       if (!feeRes.ok) {
         const text = feeRes.why === "empty" ? "금액을 입력해 주세요."
           : feeRes.why === "over" ? "금액은 1,000만원을 넘을 수 없습니다."
-            : "금액은 숫자로만 입력해 주세요(예: 10,000). 0원과 0으로 시작하는 수는 받지 않습니다.";
+            : "금액은 숫자로만 입력해 주세요(예: 10,000). 0원과 0으로 시작하는 수는 입력할 수 없습니다.";
         errors.push(err("fee", feeRes.why === "empty" ? "required" : feeRes.why === "over" ? "tooBig" : "invalid", text,
           feeRes.why === "empty" ? text : FEE_FOOTER, { why: feeRes.why }));
       }
@@ -260,7 +260,7 @@ export function regionRuleCheck(draft = {}, { exceptId = null } = {}) {
       else if (charLen(rule.region) > REGION_NAME_MAX) errors.push(err("region", "tooLong", `지역 표시명은 ${REGION_NAME_MAX}자까지 입력할 수 있습니다.`, undefined, { max: REGION_NAME_MAX }));
     }
     if (rule.type === "blocked" || rule.type === "allowlist") {
-      if (!rule.notice) errors.push(err("notice", "required", "안내 문구를 입력해 주세요. 거래처에게 그대로 보이는 문장입니다."));
+      if (!rule.notice) errors.push(err("notice", "required", "안내 문구를 입력해 주세요. 입력한 문구가 거래처 화면에 표시됩니다."));
       else if (charLen(rule.notice) > NOTICE_MAX) errors.push(err("notice", "tooLong", `안내 문구는 ${NOTICE_MAX}자까지 입력할 수 있습니다.`, undefined, { max: NOTICE_MAX }));
     }
   }
@@ -315,7 +315,7 @@ export function regionRuleConfirm(id, draft) {
     const from = cur && cur.type === "surcharge" ? cur.fee : null;
     const delta = from == null ? null : rule.fee - from;
     const dir = delta == null ? "new" : delta > 0 ? "up" : delta < 0 ? "down" : "same";
-    const pill = dir === "up" ? `+${wonText(delta)} 오름` : dir === "down" ? `−${wonText(-delta)} 내림` : null;
+    const pill = dir === "up" ? `+${wonText(delta)} 인상` : dir === "down" ? `−${wonText(-delta)} 인하` : null;
     feeChange = { from, to: rule.fee, delta, dir, pill };
   }
   const before = store.regionRules();
@@ -323,7 +323,7 @@ export function regionRuleConfirm(id, draft) {
   return {
     /* 머리는 다른 창(삭제 확인 · 경고 · 줄 이름)과 같은 ruleLabel 로 부른다 — 예전 '{종류} · {시·도} {지역 표시명}' 은
        지역 표시명에 시·도를 넣으면 '강원 강원 고성' 처럼 겹쳤다 */
-    isNew: !cur, head: `${cur ? "변경 내용" : "새 규칙"} · ${ruleLabel(rule)}`, typeWord, where,
+    isNew: !cur, head: `${cur ? "변경 내용" : "신규 규칙"} · ${ruleLabel(rule)}`, typeWord, where,
     feeChange, sentence: chk.sentence,
     excluded: rule.type === "surcharge" ? surchargeExcluded() : null,
     warnings: chk.warnings.boxes, impact: impactOf(before, after, evaluateRules),
@@ -361,10 +361,10 @@ export function workingRules({ draft = null, exceptId = null, removeId = null, t
   return list;
 }
 const SHADOW_TEXT = Object.freeze({
-  [SHADOW_REASON.PLACE]: "장소를 정한 규칙이 먼저라 적용되지 않음",
-  [SHADOW_REASON.EARLIER]: "같은 단계에서 먼저 등록한 규칙이 적용되어 적용되지 않음",
-  [SHADOW_REASON.BLOCKED]: "배송 불가 규칙이 먼저 막아 적용되지 않음",
-  [SHADOW_REASON.OFF]: "사용 안 함이라 지금은 적용되지 않음",
+  [SHADOW_REASON.PLACE]: "장소를 정한 규칙이 우선하여 적용되지 않음",
+  [SHADOW_REASON.EARLIER]: "동일 단계에서 먼저 등록한 규칙이 우선하여 적용되지 않음",
+  [SHADOW_REASON.BLOCKED]: "배송 불가 규칙이 우선하여 적용되지 않음",
+  [SHADOW_REASON.OFF]: "미사용 상태라 현재 적용되지 않음",
 });
 /**
  * 주소 한 줄의 판정(시안 pv-* 6종) — 지금 저장된 규칙으로, 또는 저장 전 작업본으로(opts 는 workingRules 와 같다).

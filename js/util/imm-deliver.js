@@ -22,14 +22,14 @@ const CLOSE = () => `${p2(BIZ.closeH)}:${p2(BIZ.closeM)}`;
 const NEXT = () => `${p2(IMM_NEXT.h)}:${p2(IMM_NEXT.m)}`;
 
 /** 꼬리표 — 누른 버튼의 이름을 따른다('즉시배송으로 채움' / '익일 빠른배송으로 채움'). */
-export const immTagText = (phase) => `${immLabel(phase)}으로 채움`;
+export const immTagText = (phase) => `${immLabel(phase)} 적용`;
 
 /** 도착 목표 한 줄 — 숫자는 BIZ · IMM_HOURS · IMM_NEXT 와 채운 시각에서 만든다(손으로 적지 않는다).
  *  영업 중은 포털 글과 글자까지 같고, 영업 전 · 마감 뒤는 시안 O-3 글이다(포털 글은 그대로 둔다). */
 export function immNoteText({ phase, time }) {
   if (phase === "beforeOpen") return `영업 시작(${OPEN()}) 전에 접수한 주문은 오늘 ${NEXT()}경 도착을 목표로 합니다.`;
-  if (phase === "afterClose") return `오늘 영업시간(${OPEN()}~${CLOSE()})이 끝나 내일 ${NEXT()}경 도착을 목표로 합니다.`;
-  return `영업시간에 접수한 주문은 오늘 ${time}경 도착을 목표로 합니다(접수 뒤 약 ${IMM_HOURS}시간 · 늦어도 ${CLOSE()}).`;
+  if (phase === "afterClose") return `오늘 영업시간(${OPEN()}~${CLOSE()})이 종료되어 익일 ${NEXT()}경 도착을 목표로 합니다.`;
+  return `영업시간에 접수한 주문은 오늘 ${time}경 도착을 목표로 합니다(접수 후 약 ${IMM_HOURS}시간 · 늦어도 ${CLOSE()}).`;
 }
 
 /** 시각 미입력 경고 — 요청사항에 그 날짜의 '배송 희망: …' 줄(문자 자동작성이 남긴 단서)이 있으면 따옴표로 그 줄을 보인다.
@@ -38,8 +38,8 @@ export function noTimeText(request, date) {
   const line = String(request || "").split(/\r?\n/).map((s) => s.trim())
     .find((s) => s.startsWith(`배송 희망: ${date}`));
   return line
-    ? `배송 시각이 비어 있습니다. 요청사항의 ‘${line}’ 줄을 보고 시각을 골라 주세요.`
-    : "배송 시각이 비어 있습니다. 시각을 골라 주세요.";
+    ? `배송 시각이 입력되지 않았습니다. 요청사항의 ‘${line}’ 항목을 확인하고 시각을 선택해 주세요.`
+    : "배송 시각이 입력되지 않았습니다. 시각을 선택해 주세요.";
 }
 
 /** 버튼 마크업 — 트리거 오른쪽. 이름은 지금 시각으로 판정한다. */

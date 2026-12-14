@@ -28,7 +28,7 @@ import { html, on, qs, qsa } from "../dom.js";
 import { icon } from "../icons.js";
 
 /** 칩 하나 Html. */
-export const chipHtml = (v) => html`<span class="chipin__chip" data-v="${v}"><span class="chipin__t">${v}</span><button type="button" class="chipin__x" aria-label="${v} 빼기" data-chip-x>${icon("x", { size: 12 })}</button></span>`;
+export const chipHtml = (v) => html`<span class="chipin__chip" data-v="${v}"><span class="chipin__t">${v}</span><button type="button" class="chipin__x" aria-label="${v} 제외" data-chip-x>${icon("x", { size: 12 })}</button></span>`;
 
 /**
  * 칩 입력 칸 Html.
@@ -81,7 +81,7 @@ export function bindChipInputs(root, { onChange, onBlur } = {}) {
   function removeChip(box, chip) {
     const v = chip.dataset.v;
     chip.remove();
-    say(box, `‘${v}’ 뺌`);
+    say(box, `‘${v}’ 제외`);
   }
   /** 입력 칸의 글을 확정(남은 글 전부) — 바뀌었으면 true. */
   function commitText(box) {

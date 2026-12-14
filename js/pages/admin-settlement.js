@@ -109,7 +109,7 @@ function ago(ms) {
 /* KPI 전월 대비 증감 배지 (▲ 증가=레드워시 · ▼ 감소=블루워시 · 중립=그레이) */
 function deltaBadge(delta, suffix = "원") {
   if (delta == null) return html`<span class="kpi__delta flat">전월 데이터 없음</span>`;
-  if (delta === 0) return html`<span class="kpi__delta flat">지난달과 동일</span>`;
+  if (delta === 0) return html`<span class="kpi__delta flat">전월과 동일</span>`;
   const up = delta > 0;
   return html`<span class="kpi__delta ${up ? "up" : "down"}">${up ? "▲" : "▼"} ${Math.abs(delta).toLocaleString("ko-KR")}${suffix}</span>`;
 }
@@ -119,7 +119,7 @@ function deltaBadge(delta, suffix = "원") {
    ⚠️ 1280 에서는 '기한 · 비고' 칸이 말줄임된다 — 그 칸의 title(dtip || tip)은 **보이는 낱말부터** 다시 말한다. */
 const NONE = { kind: "none" };
 /* 자동 동의되지 않은 달(약관 동의 전) 줄의 설명(⑫ — 펼침 처리 카드 · 마우스 올림이 같은 말을 한다) */
-const HOLD_WHY = "마감이 지났지만 거래처가 직접 동의할 수 있습니다. 오래 동의하지 않으면 운영팀이 연락합니다. 수정 마감이 지나 금액은 변경할 수 없습니다.";
+const HOLD_WHY = "마감되었지만 거래처가 직접 동의할 수 있습니다. 장기간 동의하지 않으면 운영팀이 연락합니다. 수정 마감이 경과하여 금액은 변경할 수 없습니다.";
 /* ── 정산 안내(T3 명세서 발급 안내 · T4 마감 하루 전 안내)를 '보냈다 / 못 보냈다 / 닿지 않았다' 고 말하는 판정 ──
    진행 기록 · '기한 · 비고' 마우스 올림 · 펼침 '고칠 수 있음' 줄이 **같은 판정**을 쓴다(settlementOf().notice · 2026-10-19).
    · 0원 주문만 있는 달은 내역서가 없어(NONE — 2026-10-22 결정 B) 진행 기록 자체가 없다. 고쳐서 0원이 된 달은 발급 때 금액이 있어 T3 이
@@ -127,27 +127,27 @@ const HOLD_WHY = "마감이 지났지만 거래처가 직접 동의할 수 있�
    · 마감 하루 전 안내가 닿지 않은 달(발송 실패 기록)도 마감에 평소대로 자동 동의된다 — 닿지 않은 사실만 글자로 남긴다(2026-10-23 운영자
      결정 D1 — 예전 마감 당일 다시 보내기·고지 미도달 보류는 걷어 냈다).
    이유는 글자로 적는다(사용자 결정 — '알림 수신자 없음' 줄과 같은 자리 · 같은 말투). */
-const NOT_SENT = "알림 수신자 없음 · 안내를 보내지 못했습니다";
+const NOT_SENT = "알림 수신자 없음 · 안내를 발송하지 못했습니다";
 const reachOf = (ct) => !!ct && !!String(ct.phone || "").trim();
 function t3Text(s, ct) {
   return reachOf(ct) ? `발급 안내 → ${ct.name} · ${won(s.issuedAmount)}` : NOT_SENT;
 }
 function t4Text(s, ct) {
   const t4 = s.notice && s.notice.t4;
-  if (t4 && t4.why === "UNDELIVERED") return "마감 하루 전 안내가 닿지 않았습니다";
+  if (t4 && t4.why === "UNDELIVERED") return "마감 하루 전 안내가 도달하지 않았습니다";
   return reachOf(ct) ? `마감 하루 전 안내 → ${ct.name} · 최종 ${won(s.amount)}` : NOT_SENT;
 }
 /** '기한 · 비고' 마우스 올림에 붙이는 안내 사정(수정 마감 뒤 · 동의 전 달). 닿았으면(또는 수신자 없음 — 칩이 말한다) "". */
 function noticeTip(s, now) {
   const t4 = s.notice && s.notice.t4;
   if (!t4 || now.getTime() < t4.at.getTime() || t4.why !== "UNDELIVERED") return "";
-  return "마감 하루 전 안내가 닿지 않았습니다";
+  return "마감 하루 전 안내가 도달하지 않았습니다";
 }
 function agreeStage(client, s, now) {
   if (s.status === "SCHEDULED") {
     return {
       kind: "live", label: "발급예정", tone: "gray", meta: `${fmtMdHm(s.issueAt)} 발행 · 주문 자유롭게 수정`,
-      tip: `${fmtKoShortTime(s.issueAt)}에 명세서가 발행됩니다. 발행 전이라 이 달 주문을 자유롭게 수정합니다`,
+      tip: `${fmtKoShortTime(s.issueAt)}에 명세서가 발행됩니다. 발행 전이라 해당 월 주문을 자유롭게 수정합니다`,
     };
   }
   if (s.status === "AWAITING_AGREEMENT") {
@@ -158,10 +158,10 @@ function agreeStage(client, s, now) {
        (2차 시안의 '동의 보류' 통일은 받지 않았다). 칸에는 시안대로 '{이유} · 마감 뒤 직접 동의 가능' 을 늘 보인다(⑫). */
     if (s.autoAgreeHold) {
       const word = HOLD_LABEL[s.autoAgreeHold];
-      const meta = `${word.split(" · ")[0]} · 마감 뒤 직접 동의 가능`;
+      const meta = `${word.split(" · ")[0]} · 마감 후 직접 동의 가능`;
       return {
         kind: "live", label: "동의대기", tone: "amber", meta, amb: true,
-        tip: `${word} · 마감 뒤 직접 동의 가능(마감 ${dl} 지남). 오래 동의하지 않으면 운영팀이 연락합니다. 수정 마감이 지나 금액은 변경할 수 없습니다`,
+        tip: `${word} · 마감 후 직접 동의 가능(마감 ${dl} 경과). 장기간 동의하지 않으면 운영팀이 연락합니다. 수정 마감이 경과하여 금액은 변경할 수 없습니다`,
       };
     }
     /* 약관 동의 전 거래처의 마감 전 달 — 마감이 와도 자동 동의되지 않는다는 것을 미리 말한다. 고칠 수 있으면 수정 마감을,
@@ -170,7 +170,7 @@ function agreeStage(client, s, now) {
       return {
         kind: "live", label: "동의대기", tone: "orange", amb: true,
         meta: s.editable ? `약관 동의 전 · 수정 마감 ${fmtMdHm(s.editLockAt)}` : `${HOLD_LABEL.TERMS_NOT_AGREED} · 마감 ${fmtMdHm(s.deadline)}`,
-        tip: `${HOLD_LABEL.TERMS_NOT_AGREED}(마감 ${dl}) · 약관에 동의하기 전에는 마감에 자동 동의되지 않습니다. ${s.editable ? `수정 가능 · 수정 마감 ${lk}` : `수정 마감 ${lk} 지남 · 금액 고정`}`,
+        tip: `${HOLD_LABEL.TERMS_NOT_AGREED}(마감 ${dl}) · 약관에 동의하기 전에는 마감에 자동 동의되지 않습니다. ${s.editable ? `수정 가능 · 수정 마감 ${lk}` : `수정 마감 ${lk} 경과 · 금액 고정`}`,
       };
     }
     /* 고칠 수 있음(동의 전 · 수정 마감 전) — 빨강은 수정 마감 24시간 전부터 */
@@ -186,14 +186,14 @@ function agreeStage(client, s, now) {
     /* 수정 마감 지남(금액 고정) — 빨강은 동의 마감 24시간 전부터 */
     const left = s.deadline.getTime() - now.getTime();
     /* 13:00:00 정각은 아직 열려 있다(agreementState 와 같다) — 지난 것은 그 뒤부터 */
-    if (left < 0) return { kind: "live", label: "동의대기", tone: "orange", meta: `마감 ${fmtMdHm(s.deadline)} 지남`, hot: true, tip: `마감 ${dl}` };
+    if (left < 0) return { kind: "live", label: "동의대기", tone: "orange", meta: `마감 ${fmtMdHm(s.deadline)} 경과`, hot: true, tip: `마감 ${dl}` };
     const soon = left <= DAY;
     /* 마감 하루 전 안내가 닿지 않은 달도 마감에 자동 동의된다(2026-10-23 결정 D1) — 닿지 않은 사실만 덧붙인다 */
     const nt = noticeTip(s, now);
     return {
       kind: "live", label: "동의대기", tone: "orange", hot: soon,
-      meta: soon ? `수정 마감 지남 · 동의 마감까지 ${span(left)}` : `수정 마감 지남 · 동의 마감 ${fmtMdHm(s.deadline)}`,
-      tip: `수정 마감 지남 · 금액 고정(수정 마감 ${lk}) · ${nt ? `${nt}. ` : ""}마감 ${dl}에 자동 동의됩니다`,
+      meta: soon ? `수정 마감 경과 · 동의 마감까지 ${span(left)}` : `수정 마감 경과 · 동의 마감 ${fmtMdHm(s.deadline)}`,
+      tip: `수정 마감 경과 · 금액 고정(수정 마감 ${lk}) · ${nt ? `${nt}. ` : ""}마감 ${dl}에 자동 동의됩니다`,
     };
   }
   if (s.mode) {
@@ -208,7 +208,7 @@ function invStage(s, now) {
     /* 정상이면 아주 짧게 지나간다. 30분을 넘겨 머물면 발급이 실패한 달(T15 로 알린다 — 표에 '실패' 표시는 두지 않는다 M59). */
     return d < 30 * MIN
       ? { kind: "live", label: "발급 중", tone: "gray", meta: `동의 후 ${ago(d)}` }
-      : { kind: "live", label: "발급 전", tone: "amber", meta: `동의 후 ${ago(d)}`, hot: true, tip: `${fmtKoShortTime(s.agreedAt)} ${modeWord(s.mode)} 동의 · 계산서가 발급되지 않았습니다` };
+      : { kind: "live", label: "발급 전", tone: "amber", meta: `동의 후 ${ago(d)}`, hot: true, tip: `${fmtKoShortTime(s.agreedAt)} ${modeWord(s.mode)} 동의 · 계산서가 미발급 상태입니다` };
   }
   if (s.einvoice) {
     const by = s.einvoice.mode !== "auto" ? actorLabel(s.einvoice.by) : "";
@@ -230,7 +230,7 @@ function payStage(s, now) {
     const late = overdueLateOf(s);
     const days = Math.max(1, Math.floor((now.getTime() - from.getTime()) / DAY));
     return {
-      kind: "live", label: "기한 초과", tone: "red", meta: `${days}일 지남`, hot: true,
+      kind: "live", label: "기한 초과", tone: "red", meta: `${days}일 경과`, hot: true,
       tip: `정산기한 ${fmtKoShort(s.dueAt)} · ${fmtKoShortTime(from)}부터 기한 초과${late ? ` · ${OVERDUE_LATE_WORD[late]}` : ""}`,
     };
   }
@@ -245,17 +245,17 @@ function stagesOf(client, s, now) {
   /* 거래가 없거나 0원 주문만 있는 달(NONE — 내역서를 내지 않는다) */
   if (s.status === "NONE") return { merged: { none: true, text: "거래 없음 · 명세서 없음" }, cur: null };
   if (zeroClosed(s)) {
-    const meta = "수정 후 0원 · 계산서 없이 닫힘";
-    const z = { kind: "done", label: "0원 · 계산서 없음", tone: "gray", meta, tip: "동의 · 계산서 · 입금 없이 입금완료 처리된 달입니다. 실제 입금은 없습니다", dtip: `${meta} · 실제 입금은 없습니다` };
+    const meta = "수정 후 0원 · 계산서 미발급 종결";
+    const z = { kind: "done", label: "0원 · 계산서 없음", tone: "gray", meta, tip: "동의 · 계산서 · 입금 없이 입금완료 처리된 월입니다. 실제 입금은 없습니다", dtip: `${meta} · 실제 입금은 없습니다` };
     return { merged: z, cur: z };
   }
   /* 발행 뒤 고쳐서 0원 — 마감까지 동의대기(동의는 받지 않는다), 마감에 계산서 없이 닫힌다(명세 3.4 '마감 전 수정' 9).
      세 칸은 한 칸으로만 그린다(시안 데이터는 계산서·거래대금 칸을 또 그려 다섯 칸이 됐다 — 결함이라 받지 않았다). */
   if (s.zeroEdited) {
     const meta = s.editable
-      ? `${fmtMdHm(s.deadline)} 마감에 계산서 없이 닫힘 · 수정 마감 ${fmtMdHm(s.editLockAt)}`
-      : `${fmtMdHm(s.deadline)} 마감에 계산서 없이 닫힘`;
-    const z = { kind: "live", label: "0원 · 계산서 없음", tone: "gray", meta, tip: "발급 뒤 수정해 0원이 된 달입니다. 동의 · 계산서 · 입금 없이 닫힙니다", dtip: `${meta} · 발급 뒤 수정해 0원이 된 달입니다` };
+      ? `${fmtMdHm(s.deadline)} 마감에 계산서 미발급 종결 · 수정 마감 ${fmtMdHm(s.editLockAt)}`
+      : `${fmtMdHm(s.deadline)} 마감에 계산서 미발급 종결`;
+    const z = { kind: "live", label: "0원 · 계산서 없음", tone: "gray", meta, tip: "발급 후 수정해 0원이 된 월입니다. 동의 · 계산서 · 입금 없이 종결됩니다", dtip: `${meta} · 발급 후 수정해 0원이 된 월입니다` };
     return { merged: z, cur: z };
   }
   const cells = [agreeStage(client, s, now), invStage(s, now), payStage(s, now)];
@@ -269,14 +269,14 @@ function stagesOf(client, s, now) {
 function actOf(client, s) {
   if (s.status === "AGREED") return { btn: "issue", label: "발급 처리", full: "계산서 발급 처리" };
   if (s.status === "ISSUED" || s.status === "OVERDUE") return { btn: "pay", label: "입금 확인", full: "입금 확인" };
-  if (s.status === "NONE") return { text: "처리 없음", tip: "거래가 없는 달은 명세서 · 계산서 · 입금이 없습니다" };
-  if (zeroClosed(s)) return { text: "처리 없음", tip: "수정 후 0원이 된 달은 동의 · 계산서 · 입금 처리가 없습니다" };
+  if (s.status === "NONE") return { text: "처리 없음", tip: "거래가 없는 월은 명세서 · 계산서 · 입금이 없습니다" };
+  if (zeroClosed(s)) return { text: "처리 없음", tip: "수정 후 0원이 된 월은 동의 · 계산서 · 입금 처리가 없습니다" };
   if (s.status === "SCHEDULED") return { text: "발행 전", tip: `${fmtKoShortTime(s.issueAt)} 발행 · 주문은 자유롭게 수정합니다` };
   if (s.status === "PAID") return { text: "처리 완료", tip: "" };
-  if (s.autoAgreeHold) return { text: "거래처 연락", tip: "마감 뒤에도 거래처가 직접 동의할 수 있습니다. 오래 동의하지 않으면 운영팀이 연락합니다" };
+  if (s.autoAgreeHold) return { text: "거래처 연락", tip: "마감 후에도 거래처가 직접 동의할 수 있습니다. 장기간 동의하지 않으면 운영팀이 연락합니다" };
   /* 동의대기 · 수정 마감 전(고쳐서 0원인 달 포함) — 배송일이 그 달인 주문을 걸러 주문관리로 연다 */
   if (s.editable) return { btn: "orders", label: "주문 수정", full: "주문 수정" };
-  if (s.zeroEdited) return { text: "마감에 닫힘", tip: s.lockReason };
+  if (s.zeroEdited) return { text: "마감에 종결", tip: s.lockReason };
   return {
     text: "거래처 동의 대기",
     tip: termsPending(client)
@@ -289,23 +289,23 @@ function actOf(client, s) {
  *  거래 없는 달(NONE)은 줄을 두지 않는다(null). 못 고치는 이유는 정본 LOCK_REASON 그대로(화면이 지어내지 않는다). */
 function editRowOf(client, s, now) {
   if (s.status === "NONE") return null;
-  if (zeroClosed(s)) return { name: "0원 · 계산서 없이 닫힌 달", why: LOCK_REASON.zero, can: false };
+  if (zeroClosed(s)) return { name: "0원 · 계산서 미발급으로 종결된 월", why: LOCK_REASON.zero, can: false };
   if (s.status === "SCHEDULED") {
-    return { name: "발급 전 · 자유롭게 수정", why: `명세서 발행(${fmtKoShortTime(s.issueAt)}) 전입니다. 이 달 주문을 자유롭게 수정하고, 발행 때의 값이 청구금액이 됩니다.`, can: true };
+    return { name: "발급 전 · 자유롭게 수정", why: `명세서 발행(${fmtKoShortTime(s.issueAt)}) 전입니다. 해당 월 주문을 자유롭게 수정하고, 발행 시점의 금액이 청구금액이 됩니다.`, can: true };
   }
   if (s.status === "AWAITING_AGREEMENT") {
     const lk = fmtKoShortTime(s.editLockAt);
     if (s.zeroEdited) {
       return s.editable
-        ? { name: `0원 · 수정 가능 · 수정 마감 ${lk}`, why: `지금 금액이 0원입니다. 그대로면 ${fmtKoShortTime(s.deadline)} 마감에 계산서 없이 닫힙니다. 수정 마감 전에 주문을 변경하면 금액이 다시 생길 수 있습니다.`, can: true }
-        : { name: "0원 · 마감에 계산서 없이 닫힘", why: s.lockReason, can: false };
+        ? { name: `0원 · 수정 가능 · 수정 마감 ${lk}`, why: `지금 금액이 0원입니다. 변경이 없으면 ${fmtKoShortTime(s.deadline)} 마감에 계산서 미발급으로 종결됩니다. 수정 마감 전에 주문을 변경하면 금액이 다시 발생할 수 있습니다.`, can: true }
+        : { name: "0원 · 마감에 계산서 미발급 종결", why: s.lockReason, can: false };
     }
     if (s.editable) {
       /* '안내를 보낸다' 는 말은 진행 기록 · 발급 처리 창과 같은 판정으로 — 알림 수신자가 없으면 '나간다' 고 말하지 않는다. */
       const notice = s.noRecipient ? "알림 수신자가 없어 마감 하루 전 안내는 발송되지 않습니다." : "수정 마감 시각에 마감 하루 전 안내가 최종 금액으로 발송됩니다.";
-      return { name: `수정 가능 · 수정 마감 ${lk}`, why: `동의 전 · 수정 마감 전입니다. 주문을 수정하면 청구금액과 거래처가 보는 명세서가 바로 변경됩니다. ${notice}`, can: true };
+      return { name: `수정 가능 · 수정 마감 ${lk}`, why: `동의 전 · 수정 마감 전입니다. 주문을 수정하면 청구금액과 거래처가 조회하는 명세서가 바로 변경됩니다. ${notice}`, can: true };
     }
-    return { name: "수정 마감 지남 · 금액 고정", why: s.lockReason, can: false };
+    return { name: "수정 마감 경과 · 금액 고정", why: s.lockReason, can: false };
   }
   return { name: "동의됨 · 금액 고정", why: s.lockReason || LOCK_REASON.agreed, can: false };
 }
@@ -313,21 +313,21 @@ function editRowOf(client, s, now) {
 /** 펼침 '처리' 카드 — 동작마다 [할 수 있나, 그 이유]. 못 하는 이유는 글자로 그 자리에서 말한다(마우스 올림에 숨기지 않는다). */
 function availOf(s) {
   let issue, pay;
-  if (s.status === "NONE") issue = [false, "거래가 없는 달은 명세서가 없습니다"];
+  if (s.status === "NONE") issue = [false, "거래가 없는 월은 명세서가 없습니다"];
   /* 고쳐서 0원이 된 달 — 마감 전이면 '마감에 닫힌다', 닫혔으면 '계산서가 없다' */
-  else if (s.zeroEdited && s.status !== "PAID") issue = [false, "0원이면 마감에 계산서 없이 닫힙니다"];
-  else if (zeroClosed(s)) issue = [false, "0원 달은 계산서가 없습니다"];
-  else if (s.status === "AGREED") issue = [true, `${fmtMdHm(s.agreedAt)} ${modeWord(s.mode)} 동의 · 계산서가 아직 발급되지 않았습니다`];
+  else if (s.zeroEdited && s.status !== "PAID") issue = [false, "0원이면 마감에 계산서 미발급으로 종결됩니다"];
+  else if (zeroClosed(s)) issue = [false, "0원인 월은 계산서가 없습니다"];
+  else if (s.status === "AGREED") issue = [true, `${fmtMdHm(s.agreedAt)} ${modeWord(s.mode)} 동의 · 계산서가 미발급 상태입니다`];
   else if (s.einvoice) issue = [false, `발급완료 · 승인번호 ${s.einvoice.no}${s.einvoice.mode !== "auto" ? ` · ${EINVOICE_MODE_WORD[s.einvoice.mode] || ""}` : ""}`];
   else if (s.status === "SCHEDULED") issue = [false, `명세서 발행 전입니다. ${fmtKoShortTime(s.issueAt)}에 발급됩니다`];
   else issue = [false, "동의 전에는 계산서를 발급할 수 없습니다"];
-  if (s.status === "NONE") pay = [false, "청구할 금액이 없는 달입니다"];
-  else if (s.zeroEdited) pay = [false, "0원 달은 입금 없이 입금완료 처리됩니다"];
+  if (s.status === "NONE") pay = [false, "청구할 금액이 없는 월입니다"];
+  else if (s.zeroEdited) pay = [false, "0원인 월은 입금 없이 입금완료 처리됩니다"];
   else if (s.status === "ISSUED" || s.status === "OVERDUE") pay = [true, `${won(s.amount)} 전액 · 정산기한 ${fmtKoShort(s.dueAt)}`];
   else if (s.status === "PAID" && s.paidAt) {
     const by = actorLabel(s.paidBy);
     pay = [false, `${fmtKoShortTime(s.paidAt)} 입금 확인${by ? ` · ${by}` : ""}`];
-  } else pay = [false, "계산서 발급 뒤에 입금을 확인합니다"];
+  } else pay = [false, "계산서 발급 후에 입금을 확인합니다"];
   return { issue, pay };
 }
 
@@ -352,7 +352,7 @@ function logOf(client, s, ct, now, lines) {
      고쳐서 0원이 된 달은 T4 를 보내지 않는다(명세 3.4 예외표 — T4·T5·T6 없음). */
   if (s.issued && s.editLockAt && now.getTime() >= s.editLockAt.getTime()
       && (!s.agreedAt || s.agreedAt.getTime() >= s.editLockAt.getTime())) {
-    if (s.zeroEdited) L.push([s.editLockAt, "수정 마감 · 0원 확정", "0원 달이라 마감 하루 전 안내는 보내지 않습니다"]);
+    if (s.zeroEdited) L.push([s.editLockAt, "수정 마감 · 0원 확정", "0원인 월이라 마감 하루 전 안내는 발송하지 않습니다"]);
     else {
       /* 닿지 않음(발송 실패 기록)은 settlementOf().notice — '기한 · 비고' 마우스 올림(noticeTip)과 같은 판정. 닿지 않았어도 다시
          보내지 않고 마감에 평소대로 자동 동의한다(2026-10-23 결정 D1 — 예전 '마감 당일 · 안내 다시 보내기' 줄은 걷어 냈다). */
@@ -363,7 +363,7 @@ function logOf(client, s, ct, now, lines) {
      거래처가 마감 뒤 직접 동의하면 null 이 되고, 그것으로 그리던 때는 이 줄이 통째로 사라져 '마감 → 거래처 동의' 사이의 사정이 기록에서
      빠졌다(실측). */
   if (s.heldAtDeadline && now.getTime() > s.deadline.getTime()) {
-    L.push([s.deadline, "마감 · 자동 동의 안 함", HOLD_LABEL[s.heldAtDeadline].split(" · ")[0]]);
+    L.push([s.deadline, "마감 · 자동 동의 미적용", HOLD_LABEL[s.heldAtDeadline].split(" · ")[0]]);
   }
   /* 거래처 동의 줄에는 사람 이름을 적지 않는다 — 동의는 계정이 했고 누가 눌렀는지는 기록이 없다(2차 시안의 담당자 이름은 받지 않았다). */
   if (s.agreedAt) L.push([s.agreedAt, s.mode === "auto" ? "자동 동의" : "거래처 동의", s.mode === "auto" ? "마감 시각" : ""]);
@@ -386,11 +386,11 @@ function logOf(client, s, ct, now, lines) {
   const ovf = s.overdueFrom;
   if (s.einvoice && ovf && now.getTime() >= ovf.getTime() && (s.status === "OVERDUE" || (s.paidAt && s.paidAt.getTime() >= ovf.getTime()))) {
     const late = overdueLateOf(s);
-    const lateWord = late === "record" ? "정산기한 뒤에 기록" : "정산기한 뒤에 발급";
+    const lateWord = late === "record" ? "정산기한 이후 기록" : "정산기한 이후 발급";
     L.push([ovf, "기한 초과", !reach ? NOT_SENT : late ? `${lateWord} · 입금 기한 지남 안내를 발급 안내와 함께 발송` : "입금 기한 지남 안내 발송"]);
   }
   if (s.paidAt) L.push([s.paidAt, "입금 확인", actorLabel(s.paidBy)]);
-  if (zeroClosed(s)) L.push([s.zeroCloseAt || s.deadline, "마감 · 0원이라 계산서 없이 닫힘", "자동"]);
+  if (zeroClosed(s)) L.push([s.zeroCloseAt || s.deadline, "마감 · 0원이라 계산서 미발급 종결", "자동"]);
   return L.sort((a, b) => a[0] - b[0]).map(([t, what, who]) => ({ t: fmtMdHm(t), what, who }));
 }
 
@@ -500,7 +500,7 @@ export function mount(root, { nav }) {
       <div class="kpis">
         <div class="kpi"><span class="kpi__lbl">총 이용금액</span><div class="kpi__val num">${won(r.total)}</div>${deltaBadge(r.deltaTotal)}</div>
         <div class="kpi"><span class="kpi__lbl">주문 건수</span><div class="kpi__val num">${r.orders}건</div>${deltaBadge(r.deltaOrders, "건")}</div>
-        <div class="kpi"><span class="kpi__lbl">이용 거래처</span><div class="kpi__val num">${r.activeClients}곳</div><span class="kpi__delta flat">전체 ${r.clientCount}곳 중</span></div>
+        <div class="kpi"><span class="kpi__lbl">이용 거래처</span><div class="kpi__val num">${r.activeClients}개사</div><span class="kpi__delta flat">전체 ${r.clientCount}개사 중</span></div>
         <div class="kpi"><span class="kpi__lbl">미입금액</span><div class="kpi__val num ${r.settle.unpaidAmount > 0 ? "warn" : ""}">${won(r.settle.unpaidAmount)}</div><span class="kpi__delta flat">정산 완료율 ${r.settle.paidRate}%</span></div>
       </div>
     `;
@@ -509,9 +509,9 @@ export function mount(root, { nav }) {
     const mm = monthOf(state.ym);
     let headline;
     if (r.deltaTotal == null) headline = html`<b>${mm}월</b> 총 이용금액은 <b class="num">${won(r.total)}</b>입니다`;
-    else if (r.deltaTotal === 0) headline = html`총 이용금액이 지난달과 <b class="num">같습니다</b> (${won(r.total)})`;
-    else if (r.deltaTotal > 0) headline = html`총 이용금액이 지난달보다<br /><span class="up num">${won(r.deltaTotal)}</span> 늘었습니다`;
-    else headline = html`총 이용금액이 지난달보다<br /><span class="down num">${won(Math.abs(r.deltaTotal))}</span> 줄었습니다`;
+    else if (r.deltaTotal === 0) headline = html`총 이용금액이 전월과 <b class="num">동일합니다</b> (${won(r.total)})`;
+    else if (r.deltaTotal > 0) headline = html`총 이용금액이 전월보다<br /><span class="up num">${won(r.deltaTotal)}</span> 증가했습니다`;
+    else headline = html`총 이용금액이 전월보다<br /><span class="down num">${won(Math.abs(r.deltaTotal))}</span> 감소했습니다`;
     const max = Math.max(...r.trend.map((t) => t.total), 1);
     return html`
       <div class="acard">
@@ -533,7 +533,7 @@ export function mount(root, { nav }) {
     const RANK_LIMIT = 10;
     const top = r.affiliates.slice(0, RANK_LIMIT);
     const hint = r.affiliates.length > RANK_LIMIT
-      ? `상위 ${RANK_LIMIT}곳 · 전체 ${r.affiliates.length}곳`
+      ? `상위 ${RANK_LIMIT}개사 · 전체 ${r.affiliates.length}개사`
       : (r.affiliates[0] ? `최다 이용 거래처: ${r.affiliates[0].name}` : "");
     return html`
       <div class="acard">
@@ -657,7 +657,7 @@ export function mount(root, { nav }) {
       <span>청구 합계 <b>${sum(nonZero)}</b></span>
       <span>입금완료 <b>${sum(nonZero.filter((r) => r.s.status === "PAID"))}</b></span>
       <span>미입금 <b class="is-unpaid">${sum(rows.filter((r) => isUnpaid(r.s)))}</b></span>
-      ${zeroN ? html`<span class="settle-sumline__note">0원 달 ${zeroN}곳은 입금 없이 닫혀 입금완료 합계에서 뺐습니다</span>` : ""}
+      ${zeroN ? html`<span class="settle-sumline__note">0원으로 종결된 ${zeroN}개사는 입금완료 합계에서 제외했습니다</span>` : ""}
     `;
   }
   /** isCur — '기한 · 비고' 칸이 이 단계의 근거를 이미 보이고 있다(지금 단계, 또는 다 끝난 달의 마지막 단계).
@@ -687,7 +687,7 @@ export function mount(root, { nav }) {
     if (s.noRecipient) chips.push(["red", "알림 수신자 없음"]);
     const nameTip = ct && String(ct.phone || "").trim()
       ? `정산·회계 ${ct.name}${ct.role ? ` · ${ct.role}` : ""} · ${ct.phone}`
-      : "정산·회계 담당자가 없거나 연락처가 비어 알림을 보낼 수 없습니다";
+      : "정산·회계 담당자가 없거나 연락처가 입력되지 않아 알림을 발송할 수 없습니다";
     const cur = st.cur;
     const detail = cur ? (cur.vis || cur.meta || "") : "";
     const detailTip = cur ? (cur.dtip || cur.tip || cur.meta || "") : "";
@@ -723,9 +723,9 @@ export function mount(root, { nav }) {
         </div>
         <div class="settle-td settle-td--docs">
           ${hasDoc(s)
-            ? html`<button type="button" class="settle-icbtn" data-action="copylink" data-cid="${c.id}" aria-label="${nm} ${M}월 명세서 공개 링크 복사" title="공개 링크 복사 · 열 때의 지금 금액을 보여 줍니다">${icon("link", { size: 15 })}</button>
+            ? html`<button type="button" class="settle-icbtn" data-action="copylink" data-cid="${c.id}" aria-label="${nm} ${M}월 명세서 공개 링크 복사" title="공개 링크 복사 · 열람 시점의 금액을 표시합니다">${icon("link", { size: 15 })}</button>
                    <button type="button" class="settle-icbtn" data-action="download" data-cid="${c.id}" aria-label="${nm} ${M}월 명세서 PDF 다운로드" title="PDF 다운로드">${icon("download", { size: 15 })}</button>`
-            : html`<span class="settle-docsoff" title="${s.status === "NONE" ? "거래가 없는 달은 명세서가 없습니다" : `명세서 발행 전입니다. ${fmtKoShortTime(s.issueAt)}에 발급됩니다`}">${s.status === "NONE" ? "거래 없음" : "발행 전"}</span>`}
+            : html`<span class="settle-docsoff" title="${s.status === "NONE" ? "거래가 없는 월은 명세서가 없습니다" : `명세서 발행 전입니다. ${fmtKoShortTime(s.issueAt)}에 발급됩니다`}">${s.status === "NONE" ? "거래 없음" : "발행 전"}</span>`}
         </div>
       </div>
       <div class="settle-exp" id="sx-${c.id}" data-slot="exp" ${open ? "" : "hidden"}>${open ? expBody(r, now) : ""}</div>
@@ -748,7 +748,7 @@ export function mount(root, { nav }) {
     /* 번호는 한 덩어리(.settle-ct__ph — nowrap)로 — 1280 에서 칸이 200px 로 좁아져 '010-0000-' / '0105' 로 하이픈에서 갈렸다(실측).
        꺾는 자리는 ' · ' 뿐이다(품목 카드 수수료 줄의 주문번호와 같은 수법). */
     const ctWho = ct ? `${ct.name}${ct.role ? ` · ${ct.role}` : ""}` : "";
-    const ctText = !ct ? "없음 · 거래처 정보에서 지정하세요"
+    const ctText = !ct ? "미등록 · 거래처 정보관리 메뉴에서 지정해 주세요"
       : reach ? html`${ctWho} · <span class="settle-ct__ph">${ct.phone}</span>`
       : `${ctWho} · 연락처 없음`;
     const M = monthOf(state.ym);
@@ -800,14 +800,14 @@ export function mount(root, { nav }) {
                    ${rest.length ? itemRow(`그 외 ${rest.length}개 품목`, restSum.count, restSum.amount, true) : ""}
                    ${fees.map(feeRow)}
                    <div class="settle-itsum"><b>합계</b><b>${won(s.amount)}</b></div>`
-            : html`<p class="settle-noit">이 달의 이용 내역이 없습니다.</p>`}
+            : html`<p class="settle-noit">해당 월의 이용 내역이 없습니다.</p>`}
           <div class="settle-it__go">
             <button type="button" class="settle-pill ${editNow ? "settle-pill--strong" : ""}" data-action="orders" data-cid="${c.id}">이 거래처 · ${M}월 주문 ${editNow ? "수정" : "보기"} ›</button>
             <span class="settle-it__gocap">배송일이 ${M}월인 주문</span>
           </div>
         </section>
         <section class="settle-card" aria-label="처리">
-          <div class="settle-card__hd"><b>처리</b><span>이 달 상태에서 할 수 있는 일</span></div>
+          <div class="settle-card__hd"><b>처리</b><span>해당 월 상태에서 할 수 있는 일</span></div>
           <div class="settle-ct"><span class="settle-ct__k">정산·회계 담당자</span><b class="settle-ct__v ${reach ? "" : "is-warn"}">${ctText}</b></div>
           ${s.autoAgreeHold
             ? html`<div class="settle-hold"><b class="settle-hold__t">${HOLD_LABEL[s.autoAgreeHold]}</b><p class="settle-do__w">${HOLD_WHY}</p></div>`
@@ -820,7 +820,7 @@ export function mount(root, { nav }) {
           <div class="settle-card__hd"><b>진행 기록</b><span>누가 언제</span></div>
           ${log.length
             ? log.map((l) => html`<div class="settle-log"><span class="settle-log__t">${l.t}</span><span class="settle-log__w"><b>${l.what}</b>${l.who ? html`<span>${l.who}</span>` : ""}</span></div>`)
-            : html`<p class="settle-noit">거래가 없는 달이라 기록이 없습니다.</p>`}
+            : html`<p class="settle-noit">거래가 없는 월이라 기록이 없습니다.</p>`}
         </section>
       </div>
     `;
@@ -842,8 +842,8 @@ export function mount(root, { nav }) {
           <div class="settle-emptyres">
             <p class="settle-emptyres__t">${q ? `선택한 조건(${periodLabel(state.ym)} · '${q}')에 정산 내역이 없습니다` : `선택한 조건(${periodLabel(state.ym)})에 정산 내역이 없습니다`}</p>
             ${q
-              ? html`<p class="settle-emptyres__s">거래처 이름을 확인하거나 검색어를 지워 보세요.</p>
-                     <button type="button" class="settle-pill" data-action="clearq">검색어 지우기</button>`
+              ? html`<p class="settle-emptyres__s">거래처 이름을 확인하거나 검색어를 초기화해 주세요.</p>
+                     <button type="button" class="settle-pill" data-action="clearq">검색어 초기화</button>`
               : ""}
           </div>`}
     `;
@@ -853,7 +853,7 @@ export function mount(root, { nav }) {
   function tabCounts(rows) {
     return Object.fromEntries(TABS.map((t) => [t.v, rows.filter((r) => inTab(t.v, r)).length]));
   }
-  const segOf = () => [["last", "저번달", lastYm], ["this", "이번달", curYm]];
+  const segOf = () => [["last", "전월", lastYm], ["this", "당월", curYm]];
   function render() {
     const rows = periodRows();
     const cnt = tabCounts(rows);
@@ -872,9 +872,9 @@ export function mount(root, { nav }) {
               </div>
               <div class="bf-row bf-row--main">
                 <div class="settle-mstep" role="group" aria-label="귀속월">
-                  <button type="button" class="settle-mstep__b" data-action="mprev" aria-label="이전 달">${icon("chevron-left", { size: 16 })}</button>
+                  <button type="button" class="settle-mstep__b" data-action="mprev" aria-label="이전 월">${icon("chevron-left", { size: 16 })}</button>
                   <span class="settle-mstep__t" data-slot="mlabel" aria-live="polite">${periodLabel(state.ym)} 귀속</span>
-                  <button type="button" class="settle-mstep__b" data-action="mnext" aria-label="다음 달">${icon("chevron-right", { size: 16 })}</button>
+                  <button type="button" class="settle-mstep__b" data-action="mnext" aria-label="다음 월">${icon("chevron-right", { size: 16 })}</button>
                 </div>
                 <div class="bf-seg">
                   ${segOf().map(([v, label, ym]) => html`<button type="button" class="bf-seg__btn ${state.ym === ym ? "is-sel" : ""}" data-action="qmonth" data-v="${v}" aria-pressed="${state.ym === ym ? "true" : "false"}">${label}</button>`)}
@@ -1095,7 +1095,7 @@ export function mount(root, { nav }) {
        예전엔 복사한 순간의 본문을 실어 같은 토큰의 문서를 덮어썼다(포털이 보낸 링크의 내용이 바뀌던 결함 — 이제 그럴 본문이 없다). */
     const token = issueLink({ clientId: r.client.id, bizNumber: r.client.bizNumber, ym: state.ym });
     const url = publicInvoiceUrl(token);
-    const done = () => toast(`${rowName(r)} ${monthOf(state.ym)}월 명세서 공개 링크를 복사했습니다. 열 때의 지금 금액을 보여 줍니다`);
+    const done = () => toast(`${rowName(r)} ${monthOf(state.ym)}월 명세서 공개 링크를 복사했습니다. 열람 시점의 금액을 표시합니다`);
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(done).catch(() => window.prompt("공개 링크", url));
     else window.prompt("공개 링크", url);
   }));
@@ -1107,7 +1107,7 @@ export function mount(root, { nav }) {
     /* 성공 통보 토스트는 두지 않는다 — 인쇄창이 열리는 것이 결과다. printInvoiceFor 가 `false` 를 돌려주면 팝업이 막힌 것이고
        그때는 invoice-doc 의 경고창이 이미 말했다(여기서 무엇을 더 띄우면 두 번 말한다). 성공 토스트를 더할 거면 `=== false` 를 거를 것. */
     try { printInvoiceFor(r.client, state.ym, `${rowName(r)}_${periodLabel(state.ym)}_거래명세서`, { now: new Date() }); }
-    catch (err) { console.error("PDF 생성 오류:", err); toast("PDF를 만들지 못했습니다. 다시 시도해 주세요.", "warn"); }
+    catch (err) { console.error("PDF 생성 오류:", err); toast("PDF를 생성하지 못했습니다. 다시 시도해 주세요.", "warn"); }
   }));
   // 월간 분석 리포트: 분석 실행 → A4 리포트 렌더 → printInvoiceDoc
   offs.push(on(root, "click", "[data-action='report']", () => {
@@ -1121,7 +1121,7 @@ export function mount(root, { nav }) {
     if (!docEl) return;
     const [y, m] = state.ym.split("-");
     try { printInvoiceDoc(docEl, `거래처_이용분석_리포트_${y}_${m}`); }
-    catch (err) { console.error("리포트 생성 오류:", err); toast("리포트를 만들지 못했습니다. 다시 시도해 주세요.", "warn"); }
+    catch (err) { console.error("리포트 생성 오류:", err); toast("리포트를 생성하지 못했습니다. 다시 시도해 주세요.", "warn"); }
   }));
 
   return () => {

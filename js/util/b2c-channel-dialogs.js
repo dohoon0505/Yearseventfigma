@@ -53,14 +53,14 @@ const note = (text, tone = "info") => html`
 const FIELD_MSG = {
   "name:required": "주문경로 이름을 입력해 주세요.",
   "name:tooLong": `이름은 ${B2C_CHANNEL_NAME_MAX}자까지 입력할 수 있습니다.`,
-  "name:taken": "같은 이름의 주문경로가 이미 있습니다.",
+  "name:taken": "동일한 이름의 주문경로가 이미 있습니다.",
   "description:tooLong": `설명은 ${B2C_CHANNEL_DESC_MAX}자까지 입력할 수 있습니다.`,
 };
 const FOOT_MSG = {
   "name:required": "이름을 입력하면 저장할 수 있습니다.",
-  "name:tooLong": `이름을 ${B2C_CHANNEL_NAME_MAX}자 안으로 줄이면 저장할 수 있습니다.`,
+  "name:tooLong": `이름을 ${B2C_CHANNEL_NAME_MAX}자 이내로 줄이면 저장할 수 있습니다.`,
   "name:taken": "다른 이름으로 변경하면 저장할 수 있습니다.", // 시안 '바꾸면' → 화면 글 규칙 ③
-  "description:tooLong": `설명을 ${B2C_CHANNEL_DESC_MAX}자 안으로 줄이면 저장할 수 있습니다.`,
+  "description:tooLong": `설명을 ${B2C_CHANNEL_DESC_MAX}자 이내로 줄이면 저장할 수 있습니다.`,
 };
 const FOOT_EMPTY = "주문경로 이름을 입력해 주세요."; // 추가 창을 막 열었을 때(아직 칸을 건드리지 않음 — 시안 add-empty)
 const FOOT_SC = "저장하면 매출 채널 변경을 한 번 더 확인합니다."; // 시안 ch-pick
@@ -119,13 +119,13 @@ export function openChannelForm({ channel = null, onSaved, onClose } = {}) {
     <div class="b2cch-frows">
       ${dlgRow({
         k: "이름", req: true, htmlFor: ID.name, top: true,
-        v: fld("name", { id: ID.name, helpId: ID.help, help: "B2C 주문 목록과 주문 등록 카드에 그대로 보입니다.", ph: "예) 예시몰A", value: form.name, max: B2C_CHANNEL_NAME_MAX }),
+        v: fld("name", { id: ID.name, helpId: ID.help, help: "B2C 주문 목록과 주문 등록 카드에 동일하게 표시됩니다.", ph: "예) 예시몰A", value: form.name, max: B2C_CHANNEL_NAME_MAX }),
       })}
       <div class="b2cch-fextra" data-slot="rename" hidden></div>
       <div class="b2cch-pv" data-slot="preview" hidden>
-        <span class="b2cch-pv__h">다른 화면에서 보이는 모습</span>
+        <span class="b2cch-pv__h">다른 화면에서 표시되는 모습</span>
         <div class="b2cch-pv__r">
-          <span class="b2cch-pv__k">B2C 주문 목록 첫 칸</span>
+          <span class="b2cch-pv__k">B2C 주문 목록 첫 번째 열</span>
           <span class="b2cch-pv__list" data-slot="pv-list" aria-hidden="true"></span>
           <span class="b2cch-pv__t is-warn">말줄임됩니다</span>
         </div>
@@ -137,27 +137,27 @@ export function openChannelForm({ channel = null, onSaved, onClose } = {}) {
       </div>
       ${dlgRow({
         k: html`설명 <span class="b2cch-opt">(선택)</span>`, htmlFor: ID.desc, top: true,
-        v: fld("description", { id: ID.desc, helpId: ID.dhelp, help: "주문 등록 창 주문경로 카드의 둘째 줄에 보입니다.", ph: "예) 쇼핑몰 주문", value: form.description, max: B2C_CHANNEL_DESC_MAX }),
+        v: fld("description", { id: ID.desc, helpId: ID.dhelp, help: "주문 등록 창 주문경로 카드의 둘째 줄에 표시됩니다.", ph: "예) 쇼핑몰 주문", value: form.description, max: B2C_CHANNEL_DESC_MAX }),
       })}
     </div>
-    ${dlgRule({ t: "매출 채널 · 사용", cap: "대시보드 집계와 주문 등록에 쓰입니다" })}
+    ${dlgRule({ t: "매출 채널 · 사용", cap: "대시보드 집계와 주문 등록에 사용됩니다" })}
     <div class="b2cch-scf">
-      <span class="b2cch-scf__k" id="${ID.sc}">이어진 매출 채널</span>
+      <span class="b2cch-scf__k" id="${ID.sc}">연결된 매출 채널</span>
       <div class="b2cch-picks" role="radiogroup" aria-labelledby="${ID.sc}">
         ${dlgPick({ v: NONE, name: "없음", sub: "이 주문경로의 B2C 주문은 대시보드 ‘B2C 매출’에 포함됩니다.", sel: !form.salesChannel })}
         ${scOpts.map((ch) => dlgPick({ v: ch, name: ch, sub: `대시보드 ‘${ch}’ 매출에 포함되고 B2C 매출에서는 제외됩니다.`, sel: form.salesChannel === ch }))}
       </div>
-      <p class="b2cch-scf__note">매출 채널을 선택하면 이 주문경로로 접수된 B2C 주문이 대시보드에서 그 채널 매출에 포함되고 B2C 매출에서는 제외됩니다. 거래처 정보의 매출 채널과는 다른 값입니다.</p>
+      <p class="b2cch-scf__note">매출 채널을 선택하면 이 주문경로로 접수된 B2C 주문이 대시보드에서 그 채널 매출에 포함되고 B2C 매출에서는 제외됩니다. 거래처 정보의 매출 채널과는 별도의 항목입니다.</p>
     </div>
     <div class="pf-set b2cch-use-set">
       <span class="pf-set__l">
         <b>사용</b>
-        <span>끄면 B2C 주문 등록에서 선택할 수 없습니다.</span>
+        <span>사용을 중지하면 B2C 주문 등록에서 선택할 수 없습니다.</span>
       </span>
       <span class="b2cch-dsw">
         <button type="button" class="toggle" role="switch" data-action="use"
                 aria-checked="${form.enabled ? "true" : "false"}" aria-label="${form.name.trim() || "주문경로"} 사용"><span class="toggle__knob"></span></button>
-        <span class="b2cch-dsw__t" data-slot="use-t" aria-hidden="true">${form.enabled ? "사용" : "사용 안 함"}</span>
+        <span class="b2cch-dsw__t" data-slot="use-t" aria-hidden="true">${form.enabled ? "사용" : "미사용"}</span>
       </span>
     </div>
     <div class="dlg-box dlg-box--err b2cch-fail" role="alert" data-slot="fail" hidden></div>`;
@@ -215,7 +215,7 @@ export function openChannelForm({ channel = null, onSaved, onClose } = {}) {
     const box = $("rename");
     const on_ = isEdit && orders > 0 && !!chk.name && chk.name !== orig.name.trim();
     if (on_) {
-      const text = `이름을 변경하면 이미 접수된 주문 ${orders}건에도 새 이름이 표기됩니다.`;
+      const text = `이름을 변경하면 이미 접수된 주문 ${orders}건에도 변경된 이름이 표기됩니다.`;
       if (box.textContent.trim() !== text) setHTML(box, note(text));
     }
     box.hidden = !on_;
@@ -236,7 +236,7 @@ export function openChannelForm({ channel = null, onSaved, onClose } = {}) {
       const cs = getComputedStyle(card);
       const lh = parseFloat(cs.lineHeight) || 17.55;
       const lines = Math.max(1, Math.round((card.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) / lh));
-      put($("pv-lines"), `${LINES_WORD[lines] || `${lines}줄로`} 보입니다`);
+      put($("pv-lines"), `${LINES_WORD[lines] || `${lines}줄로`} 표시됩니다`);
     }
   }
 
@@ -280,7 +280,7 @@ export function openChannelForm({ channel = null, onSaved, onClose } = {}) {
   on(p, "click", "[data-action='use']", (e, t) => {
     form.enabled = !form.enabled;
     t.setAttribute("aria-checked", form.enabled ? "true" : "false");
-    put($("use-t"), form.enabled ? "사용" : "사용 안 함");
+    put($("use-t"), form.enabled ? "사용" : "미사용");
   });
   /* 누른 채 둔 Enter 의 자동 반복은 버린다 — 스위치는 반복마다 켜졌다 꺼졌다 하고, 저장 실패 뒤 '다시 저장' 은 반복마다 다시 쓴다. */
   on(p, "keydown", "[data-action='use'], [data-action='ok']", (e) => {
@@ -309,7 +309,7 @@ export function openChannelForm({ channel = null, onSaved, onClose } = {}) {
     const res = isEdit ? b2cChannelUpdate(channel.id, payload) : b2cChannelAdd(payload);
     if (!res.ok) {
       if (res.error === STORAGE_FULL) {
-        showFail("저장하지 못했습니다.", "입력한 내용은 그대로 있습니다. 잠시 후 다시 저장해 주세요.");
+        showFail("저장하지 못했습니다.", "입력한 내용은 유지됩니다. 잠시 후 다시 저장해 주세요.");
       } else if (res.error === B2C_CHANNEL_ERR.NOT_FOUND) {
         showFail("저장하지 못했습니다.", "그사이 이 주문경로가 삭제되었습니다. 창을 닫고 목록을 확인해 주세요.");
       } else {
@@ -368,10 +368,10 @@ function openSalesChannelConfirm({ name, impact, onConfirm }) {
     <div class="b2cch-imp__c">
       <span class="b2cch-imp__k">대시보드 · ${label(ch)}</span>
       <b class="b2cch-imp__v">${orders ? `${sign < 0 ? "−" : "+"}${orders}건` : "0건"}</b>
-      <span class="b2cch-imp__s">${orders ? (sign < 0 ? "줄어듭니다" : "늘어납니다") : "변경 없음"}</span>
+      <span class="b2cch-imp__s">${orders ? (sign < 0 ? "감소합니다" : "증가합니다") : "변경 없음"}</span>
     </div>`;
   const text = orders
-    ? `이 주문경로로 접수된 B2C 주문 ${orders}건이 대시보드에서 ${label(from)}이 아니라 ${label(to)}에 포함됩니다. 지난달 숫자도 함께 변경됩니다.`
+    ? `이 주문경로로 접수된 B2C 주문 ${orders}건이 대시보드에서 ${label(from)}이 아니라 ${label(to)}에 포함됩니다. 전월 숫자도 함께 변경됩니다.`
     : `이 주문경로로 접수된 B2C 주문은 아직 없습니다. 앞으로 접수되는 주문은 대시보드에서 ${label(from)}이 아니라 ${label(to)}에 포함됩니다.`;
   let go = false;
   const d = openDialog({
@@ -382,7 +382,7 @@ function openSalesChannelConfirm({ name, impact, onConfirm }) {
     bodyClass: "b2cch-dbody",
     body: html`
       <div class="b2cch-imp__line">
-        <span class="b2cch-imp__lk">이어진 매출 채널</span>
+        <span class="b2cch-imp__lk">연결된 매출 채널</span>
         <span class="b2cch-pill">${word(from)}</span>
         <span class="b2cch-imp__arr">${icon("arrow-right", { size: 18 })}<span class="sr-only">에서</span></span>
         <span class="b2cch-pill b2cch-pill--new">${word(to)}</span><span class="sr-only">${ro(word(to))} 변경</span>
@@ -407,15 +407,15 @@ export function openChannelOffConfirm({ channel, onConfirm, onClose } = {}) {
     width: WIDTH,
     panelClass: B2CCH_PANEL,
     eyebrow: EYEBROW,
-    title: "주문경로 사용 안 함",
+    title: "주문경로 미사용",
     bodyClass: "b2cch-dbody",
     body: html`
-      <p class="b2cch-dtext">이 주문경로를 ‘사용 안 함’으로 변경하면 B2C 주문 등록에서 선택할 수 없습니다. 지난 주문의 주문경로 표기는 그대로 남습니다.</p>
+      <p class="b2cch-dtext">이 주문경로를 ‘미사용’으로 변경하면 B2C 주문 등록에서 선택할 수 없습니다. 지난 주문의 주문경로 표기는 유지됩니다.</p>
       ${channel.salesChannel
-        ? note(html`이어진 매출 채널(‘${channel.salesChannel}’)은 그대로 두며, 지난 주문은 계속 그 채널 매출에 포함됩니다.`)
+        ? note(html`연결된 매출 채널(‘${channel.salesChannel}’)은 유지되며, 지난 주문은 계속 그 채널 매출에 포함됩니다.`)
         : ""}`,
     hint: html`‘${channel.name}’ 주문경로`,
-    actions: dlgActions({ ok: "‘사용 안 함’으로 변경" }),
+    actions: dlgActions({ ok: "‘미사용’으로 변경" }),
     onClose,
   });
   on(d.panel, "click", "[data-action='ok']", () => { d.close(); if (onConfirm) onConfirm(); });
@@ -432,8 +432,8 @@ export function openChannelDeleteConfirm({ channel, guard, onConfirm, onClose } 
     title: "주문경로 삭제",
     width: WIDTH,
     body: html`
-      <p class="dlg-desc b2cch-dtext">‘${channel.name}’ 주문경로를 삭제합니다. 한 번도 쓰이지 않은 주문경로입니다.</p>
-      <div class="b2cch-dgap">${note("삭제하면 되돌릴 수 없습니다.", "danger")}</div>`,
+      <p class="dlg-desc b2cch-dtext">‘${channel.name}’ 주문경로를 삭제합니다. 한 번도 사용되지 않은 주문경로입니다.</p>
+      <div class="b2cch-dgap">${note("삭제하면 복구할 수 없습니다.", "danger")}</div>`,
     okLabel: "주문경로 삭제",
     guard,
     onConfirm,
@@ -445,7 +445,7 @@ export function openChannelDeleteConfirm({ channel, guard, onConfirm, onClose } 
 
 /* ── 삭제할 수 없음 (X04-del-no) ──────────────────────────
    주문에 쓰인 주문경로(명세 409 B2C_CHANNEL_IN_USE 의 데모 대역). orders = 그 주문경로의 주문 수(취소 포함).
-   "‘사용 안 함’으로 변경" 은 이 창을 닫고 onTurnOff() 를 부른다 — 화면이 사용 끄기 확인 창을 연다(바로 끄지 않는다).
+   "‘미사용’으로 변경" 은 이 창을 닫고 onTurnOff() 를 부른다 — 화면이 사용 끄기 확인 창을 연다(바로 끄지 않는다).
    이미 꺼진 주문경로면 그 버튼을 빼고 '닫기' 하나만 둔다(시안에 없는 상태 · 브리프). */
 export function openChannelDeleteBlocked({ channel, orders, onTurnOff, onClose } = {}) {
   const canOff = !!channel.enabled;
@@ -458,14 +458,14 @@ export function openChannelDeleteBlocked({ channel, orders, onTurnOff, onClose }
     bodyClass: "b2cch-dbody",
     body: html`
       <p class="b2cch-dtext">이 주문경로로 접수된 주문이 ${orders}건 있어 삭제할 수 없습니다. ${canOff
-        ? "‘사용 안 함’으로 변경할 수 있습니다."
-        : "이미 ‘사용 안 함’ 상태입니다."}</p>
+        ? "‘미사용’으로 변경할 수 있습니다."
+        : "이미 ‘미사용’ 상태입니다."}</p>
       <div class="b2cch-dsum">
         <b class="b2cch-dsum__n">${channel.name}</b>
         <span class="b2cch-dsum__v">접수된 주문 ${orders}건</span>
       </div>`,
     actions: canOff
-      ? dlgActions({ cancel: "닫기", ok: "‘사용 안 함’으로 변경" })
+      ? dlgActions({ cancel: "닫기", ok: "‘미사용’으로 변경" })
       : html`<button class="hm-btn hm-btn--secondary" data-action="close">닫기</button>`,
     onClose: () => {
       if (onClose) onClose();

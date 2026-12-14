@@ -59,10 +59,12 @@ export const PHOTO_FILTERS = [{ v: "has", label: "사진 있음" }, { v: "no", l
 /* '알림' 칩(시안 O-5) — 값은 data/order-rules `notiStateOf` 결과와 같은 낱말이다(해당 없음 칩은 없다 · 하나라도 켜면 배송완료 주문만).
    title 은 칩의 뜻 한 줄(시안의 필터 카드 설명 줄 대신 — 그 줄은 옮기지 않았다). */
 export const NOTI_FILTERS = [
-  { v: "sent", label: "보냄", title: "배송완료 알림이 1명 이상에게 닿은 주문" },
-  { v: "unsent", label: "못 보냄", title: "배송완료인데 알림이 한 명에게도 닿지 않은 주문" },
+  { v: "sent", label: "발송 완료", title: "배송완료 알림이 1명 이상에게 도달한 주문" },
+  { v: "unsent", label: "발송 실패", title: "배송완료 상태이나 알림이 1명에게도 도달하지 않은 주문" },
 ];
 export const QUICK_DATES = ["전체", "오늘", "어제", "내일", "이번 달", "지난 달"];
+/* 기간 버튼의 화면 글자 — 값(QUICK_DATES · state.dateQuick · util/date.js getDateRange 의 case)은 그대로 두고 글자만 바꾼다(카피 2026-12-15 H01). */
+export const QUICK_DATE_LABEL = { "이번 달": "당월", "지난 달": "전월" };
 
 /* ── 필터 마크업 ───────────────────────────────────────── */
 /* 탭·세그먼트·칩은 `aria-pressed` 로 고른 상태를 말한다 — 관리자 정산회계·거래처 목록·담당자 설정의 탭과 같은 방식이다
@@ -98,9 +100,9 @@ export const dpMarkup = (which, ph) => html`
     <button type="button" class="dd-trigger" aria-haspopup="dialog" aria-expanded="false"></button>
     <div class="dd-panel cal-panel" role="dialog" aria-label="${ph} 선택">
       <div class="cal-head">
-        <button type="button" class="cal-nav cal-prev" aria-label="이전 달">‹</button>
+        <button type="button" class="cal-nav cal-prev" aria-label="이전 월">‹</button>
         <span class="cal-title"></span>
-        <button type="button" class="cal-nav cal-next" aria-label="다음 달">›</button>
+        <button type="button" class="cal-nav cal-next" aria-label="다음 월">›</button>
       </div>
       <div class="cal-grid"></div>
     </div>
@@ -122,7 +124,7 @@ export function filterCard({ tabs, basis, basisActive, quickActive, addr, detail
       ${dpMarkup("start", "시작일")}
       <span class="bf-tilde">~</span>
       ${dpMarkup("end", "종료일")}
-      <div class="bf-seg">${segBtns(QUICK_DATES.map((v) => ({ v, label: v })), quickActive, "date")}</div>
+      <div class="bf-seg">${segBtns(QUICK_DATES.map((v) => ({ v, label: QUICK_DATE_LABEL[v] || v })), quickActive, "date")}</div>
       <div class="bf-right">
         ${srchBox({ ...addr, extra: "bf-srch--addr" })}
         <button class="bf-detailbtn ${detailOpen ? "is-open" : ""}" data-action="detail-toggle" aria-expanded="${detailOpen ? "true" : "false"}">
@@ -246,8 +248,8 @@ export const photoFlag = (image) =>
 export const NOTI_TEXT = {
   none: "배송완료 전이라 알림 대상 아님",
   canceled: "취소한 주문이라 알림 대상 아님",
-  sent: "배송완료 알림 보냄(1명 이상에게 닿음)",
-  unsent: "배송완료 알림 못 보냄(받을 번호가 없거나 모두 실패)",
+  sent: "배송완료 알림 발송 완료(1명 이상에게 도달)",
+  unsent: "배송완료 알림 발송 실패(수신 번호가 없거나 모두 실패)",
 };
 export const notiTipId = (id) => `noti-${id}`;
 export const notiFlag = (order) => {
@@ -361,7 +363,7 @@ export function makeImageBox({ get, toast }) {
           브라우저가 그리지 못하는 형식은 화면에도 안 보이니 받아 둘 이유도 없다. */
     attachmentOf(file).then((a) => {
       if (a.dataUrl) { apply(a.dataUrl); return; }
-      toast("이 형식의 사진은 올릴 수 없습니다. JPG·PNG 로 다시 올려 주세요", "warn");
+      toast("이 형식의 사진은 업로드할 수 없습니다. JPG·PNG 로 다시 업로드해 주세요", "warn");
     });
   };
 
@@ -684,7 +686,7 @@ export function railV2({ order, imgInner, cap = "저장 시 배송완료 전환"
 }
 
 /* ── 요약 · 이력 ──────────────────────────────────────────── */
-/** 배송일시까지 남은시간 — 경과/임박은 색으로 구분한다 */
+/** 배송일시까지 잔여 시간 — 경과/임박은 색으로 구분한다 */
 /* 일·시간·분 — 큰 단위 둘만, 0 인 작은 단위는 뺀다
    ("3일 2시간" · "3일" · "2시간 40분" · "1시간" · "15분") */
 const spanOf = (ms) => {
@@ -703,7 +705,7 @@ export function remainOf(deliverAt) {
   /* 지났으면 **얼마나** 지났는지까지 적는다 — '경과'만 있으면 15분 늦은 건과
      사흘 묵은 건이 같아 보여 어느 쪽을 먼저 잡을지 판단할 수 없다. */
   if (t <= 0) return { label: `${spanOf(-t)} 경과`, cls: "is-past" };
-  return { label: `${spanOf(t)} 남음`, cls: t < 86400000 ? "is-soon" : "" };
+  return { label: spanOf(t), cls: t < 86400000 ? "is-soon" : "" };
 }
 
 /* 행 서술자: { k, v, empty, action, cls, aria }. action 이 있으면 누르는 줄(button)이고 `v` 에 Html 을 넣어도 된다
@@ -715,7 +717,7 @@ export function summaryBodyV2({ order, rows }) {
   const r = order.status === "배송완료" ? { label: "배송 완료", cls: "" } : remainOf(order.deliverAt);
   return html`
     <div class="ord-sum__head">
-      <p class="ord-sum__lbl">배송일시까지 남은시간</p>
+      <p class="ord-sum__lbl">배송일시까지 잔여 시간</p>
       <p class="ord-sum__big ${r.cls}">${r.label}</p>
     </div>
     ${rows.map((x) => (x.action

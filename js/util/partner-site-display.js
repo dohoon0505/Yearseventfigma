@@ -54,8 +54,8 @@ const picked = (ctx) => { let p = PICKED.get(ctx); if (!p) { p = {}; PICKED.set(
 
 /** 보임/감춤 스위치(공용 .toggle + 글자 — 글자가 곧 상태라 색에만 기대지 않는다 · X-4 '사용' 칸 선례). */
 const visSwitch = (id, name, on2) => html`<span class="pst-vis">
-  <button type="button" class="toggle" role="switch" data-sa="vis" data-id="${id}" aria-checked="${on2 ? "true" : "false"}" aria-label="${name} 보이기"><span class="toggle__knob"></span></button>
-  <span class="pst-vis__t" aria-hidden="true">${on2 ? "보임" : "감춤"}</span>
+  <button type="button" class="toggle" role="switch" data-sa="vis" data-id="${id}" aria-checked="${on2 ? "true" : "false"}" aria-label="${name} 노출"><span class="toggle__knob"></span></button>
+  <span class="pst-vis__t" aria-hidden="true">${on2 ? "노출" : "미노출"}</span>
 </span>`;
 /** 분류 칩 줄(공용 .bf-tab · aria-pressed — 고를 때 다시 그리지 않고 클래스만 · X-3 종류 탭 선례). */
 const tabsHtml = (label, sa, list, curId, nameOf) => html`<div class="bf-tabs pst-tabs" role="group" aria-label="${label}">
@@ -114,7 +114,7 @@ function itemRow(ctx, it, i, n, info, rep) {
     <span class="pst-irow__name"><b class="pst-irow__l">${it.label}</b><span class="pst-irow__cat">관리자 사이트 상품 · ${siteCatalogName(it.productKey) || "목록에 없는 상품"}</span></span>
     <span class="pst-irow__chips">
       ${it.substitute ? html`<span class="pill pill--gray pst-chip2">대체상품 · ${it.substitute}</span>` : ""}
-      <span class="pill pill--blue pst-chip2" data-rep="${it.id}" ${rep.has(it.id) ? "" : "hidden"}>다시 실음</span>
+      <span class="pill pill--blue pst-chip2" data-rep="${it.id}" ${rep.has(it.id) ? "" : "hidden"}>중복 진열</span>
     </span>
     <span class="pst-price" data-price="${it.id}" data-key="${it.productKey}" data-k="${pc.k}">${pc.h}</span>
     ${visSwitch(it.id, it.label, shown)}
@@ -131,15 +131,15 @@ function sectionCard(ctx, s, i, n, info, rep) {
       ${s.tag ? html`<span class="pill pill--gray pst-chip2">표지 · ${s.tag}</span>` : ""}
       <span class="pst-scard__fill"></span>
       ${visSwitch(s.id, s.title, shown)}
-      ${plusBtn("item-add", s.id, "상품 싣기", `${s.title} 섹션에 상품 싣기`)}
+      ${plusBtn("item-add", s.id, "상품 추가", `${s.title} 섹션에 상품 추가`)}
       <button type="button" class="tbl-edit pst-txtbtn" data-sa="sec-edit" data-id="${s.id}" aria-label="${s.title} 섹션 수정">수정</button>
     </div>
     ${s.items.length
       ? html`<ul class="pst-ilist" aria-labelledby="${tid}">${s.items.map((it, j) => itemRow(ctx, it, j, s.items.length, info, rep))}</ul>`
-      : html`<p class="pst-scard__empty">실린 상품이 없습니다.</p>`}
+      : html`<p class="pst-scard__empty">진열된 상품이 없습니다.</p>`}
   </div>`;
 }
-const REPEAT_NOTE = "같은 상품을 다른 섹션에 다시 실으면 같은 상품이라 가격이 같습니다. 한 섹션에서 감추거나 빼도 다른 섹션의 같은 상품은 그대로입니다.";
+const REPEAT_NOTE = "동일 상품을 다른 섹션에 중복 진열하면 가격도 동일합니다. 한 섹션에서 미노출 처리하거나 제외해도 다른 섹션의 동일 상품은 변경되지 않습니다.";
 function categoryBody(ctx, cat) {
   if (!cat) return html``;
   const d = ctx.draft();
@@ -172,7 +172,7 @@ export const SECTION_DISPLAY = Object.freeze({
   head(ctx) {
     const c = siteCounts(ctx.draft());
     return {
-      caption: `분류 ${c.categories} → 섹션 ${c.sections} → 진열 칸 ${c.items}`,
+      caption: `분류 ${c.categories} → 섹션 ${c.sections} → 진열 상품 ${c.items}`,
       action: html`<button type="button" class="btn btn-ghost pst-add" data-sa="cat-add">${icon("plus", { size: 16 })}분류 추가</button>`,
     };
   },
@@ -273,7 +273,7 @@ export const SECTION_DISPLAY = Object.freeze({
         list: sitePickList(pid, draft(), secId),
         onOk: ({ productKey, label }) => {
           const r = siteAdd(draft(), "item", { productKey, label }, secId);
-          if (!r.ok) return r.error === "duplicate" ? "같은 섹션에 같은 상품이 이미 있습니다." : CHANGED;
+          if (!r.ok) return r.error === "duplicate" ? "같은 섹션에 이미 진열된 상품입니다." : CHANGED;
           newId = r.row.id;
           ctx.rerender();
           return true;
@@ -342,7 +342,7 @@ export const SECTION_DISPLAY = Object.freeze({
       const r = siteSetVisible(draft(), id, want);
       if (!r.ok) { ctx.rerender(); ctx.toast(CHANGED, "warn"); return; }
       btn.setAttribute("aria-checked", want ? "true" : "false");
-      putText(btn.parentElement && qs(btn.parentElement, ".pst-vis__t"), want ? "보임" : "감춤");
+      putText(btn.parentElement && qs(btn.parentElement, ".pst-vis__t"), want ? "노출" : "미노출");
       const row = btn.closest("[data-row]");
       if (row) row.classList.toggle("is-off", !want);
       ctx.changed();
@@ -387,29 +387,29 @@ export const SECTION_DISPLAY = Object.freeze({
 });
 
 /* ══ ④ 배너 그림 ══════════════════════════════════════════ */
-const BAN_WORD = { busy: "올리는 중", fail: "실패", type: "형식 거부", size: "용량 초과" };
-const ERR_TEXT = { fail: "올리지 못했습니다. 다시 올려 주세요." };
+const BAN_WORD = { busy: "업로드 중", fail: "실패", type: "형식 거부", size: "용량 초과" };
+const ERR_TEXT = { fail: "업로드하지 못했습니다. 다시 업로드해 주세요." };
 function banCellInner(ctx, cat, kind) {
   const slot = `${kind}:${cat.id}`;
   const st = (ctx.local("banner").st || {})[slot] || null;
   const im = siteImageOf(ctx.draft(), slot);
   const label = `${cat.name} ${kind === "banner" ? "배너" : "홈 사진"}`;
-  const word = st ? BAN_WORD[st.kind] : im ? "올림 완료" : "없음";
+  const word = st ? BAN_WORD[st.kind] : im ? "업로드 완료" : "없음";
   const err = st && st.kind !== "busy" ? st.text || ERR_TEXT.fail : "";
   const busy = !!st && st.kind === "busy";
   let box;
   if (busy) {
-    box = html`<span class="pst-ban__busy">${icon("loader", { size: 18 })}<span>올리는 중</span></span>
-      <button type="button" class="btn btn-ghost pst-add pst-add--sm" data-sa="img" data-slot="${slot}" aria-disabled="true" aria-label="${label} 올리는 중">${im ? "교체" : "그림 올리기"}</button>`;
+    box = html`<span class="pst-ban__busy">${icon("loader", { size: 18 })}<span>업로드 중</span></span>
+      <button type="button" class="btn btn-ghost pst-add pst-add--sm" data-sa="img" data-slot="${slot}" aria-disabled="true" aria-label="${label} 업로드 중">${im ? "교체" : "그림 업로드"}</button>`;
   } else if (st) {
     box = html`${icon("alert-triangle", { size: 18 })}
       ${st.name ? html`<span class="pst-ban__file">${st.name}</span>` : ""}
-      <button type="button" class="btn btn-ghost pst-add pst-add--sm" data-sa="img" data-slot="${slot}" aria-label="${label} 다시 올리기">다시 올리기</button>`;
+      <button type="button" class="btn btn-ghost pst-add pst-add--sm" data-sa="img" data-slot="${slot}" aria-label="${label} 다시 업로드">다시 업로드</button>`;
   } else if (im) {
     box = html`<img class="pst-ban__img" src="${im.dataUrl}" alt="" />
       <button type="button" class="btn btn-ghost pst-add pst-add--sm pst-ban__over" data-sa="img" data-slot="${slot}" aria-label="${label} 교체">교체</button>`;
   } else {
-    box = html`${plusBtn("img", "", "그림 올리기", `${label} 올리기`)}`;
+    box = html`${plusBtn("img", "", "그림 업로드", `${label} 업로드`)}`;
   }
   return html`
     <div class="pst-ban__box ${st && !busy ? "is-err" : ""} ${im && !st ? "has-img" : ""}">${box}</div>
@@ -428,7 +428,7 @@ export const SECTION_BANNER = Object.freeze({
       <p class="pst-plain">${SITE_IMAGE_HELP}</p>
       ${cats.length
         ? html`<div class="pst-bans">${cats.map((c) => html`${banCell(ctx, c, "banner")}${banCell(ctx, c, "photo")}`)}</div>`
-        : html`<p class="pst-empty">등록된 분류가 없습니다. 진열에서 분류를 추가하면 그림 칸이 생깁니다.</p>`}`;
+        : html`<p class="pst-empty">등록된 분류가 없습니다. 진열에서 분류를 추가하면 그림 항목이 생성됩니다.</p>`}`;
   },
   bind(ctx, secEl) {
     const l = ctx.local("banner");
@@ -486,16 +486,16 @@ function faqBoxHtml(ctx) {
   const home = d.faq.filter((q) => q.home).length;
   if (!home) {
     return { k: "0", h: html`<div class="pst-note pst-note--err">${icon("alert-triangle", { size: 16 })}<div>
-      <b>홈에 보일 질문을 1개 이상 골라 주세요.</b><span>홈에 보일 질문이 0개면 사이트를 공개할 수 없습니다.</span></div></div>` };
+      <b>홈 노출 질문을 1개 이상 선택해 주세요.</b><span>홈 노출 질문이 0개이면 사이트를 공개할 수 없습니다.</span></div></div>` };
   }
   return { k: `h${home}`, h: html`<div class="pst-note pst-note--info">${icon("info", { size: 16 })}<div>
-    <b>사이트에는 전체 질문 화면이 없습니다.</b><span>‘홈에 보이기’로 고른 질문만 방문자에게 보입니다. 지금 홈에 보이는 질문 ${home}개 · 순서는 이 목록 순서입니다.</span></div></div>` };
+    <b>사이트에는 전체 질문 화면이 없습니다.</b><span>‘홈 노출’로 선택한 질문만 방문자에게 표시됩니다. 현재 홈에 표시되는 질문 ${home}개 · 순서는 이 목록 순서입니다.</span></div></div>` };
 }
 function faqRow(ctx, q, i, n) {
   return html`<li class="pst-row" data-row="${q.id}">
     ${moveButtons(q.id, q.q, i, n)}
     <span class="pst-frow__txt"><b class="pst-frow__q">${q.q}</b><span class="pst-frow__a">${q.a}</span></span>
-    <label class="pst-homechk"><input type="checkbox" data-sa-home="${q.id}" ${q.home ? "checked" : ""} aria-label="${q.q} 홈에 보이기" /><span aria-hidden="true">홈에 보이기</span></label>
+    <label class="pst-homechk"><input type="checkbox" data-sa-home="${q.id}" ${q.home ? "checked" : ""} aria-label="${q.q} 홈 노출" /><span aria-hidden="true">홈 노출</span></label>
     <span class="pst-row__acts">
       <button type="button" class="tbl-edit pst-txtbtn" data-sa="faq-edit" data-id="${q.id}" aria-label="${q.q} 수정">수정</button>
       <button type="button" class="tbl-del pst-txtbtn" data-sa="faq-del" data-id="${q.id}" aria-label="${q.q} 삭제">삭제</button>
@@ -608,7 +608,7 @@ function curGroup(ctx) {
   keep.groupId = l.groupId;
   return cur;
 }
-const DEFAULT_CHIP = "기본 문구 · 간편접수 뒤 자동으로 채움";
+const DEFAULT_CHIP = "기본 문구 · 간편접수 후 자동 입력";
 function phraseRow(ctx, g, p, i, n) {
   const isDef = g.defaultId === p.id;
   return html`<li class="pst-row" data-row="${p.id}">
@@ -643,7 +643,7 @@ export const SECTION_RIBBON = Object.freeze({
     const names = d.ribbon.map((x) => x.name).join(" · ");
     return html`
       ${tabsHtml("리본 문구 분류", "grp", d.ribbon, g ? g.id : "", (x) => x.name)}
-      <p class="pst-plain">${names} 기본 문구는 분류마다 1개씩 이 안내 목록에서 고릅니다.</p>
+      <p class="pst-plain">${names} 기본 문구는 분류마다 1개씩 이 안내 목록에서 선택합니다.</p>
       <div data-sb-slot="grp">${groupBody(ctx, g)}</div>`;
   },
   bind(ctx, secEl) {
@@ -711,7 +711,7 @@ export const SECTION_RIBBON = Object.freeze({
       const f = siteFind(draft(), id);
       const r = siteSetDefaultPhrase(draft(), id);
       if (!r.ok || !f) { ctx.rerender(); ctx.toast(CHANGED, "warn"); return; }
-      ctx.say(`‘${f.row.text}’ 문구를 ${f.parent.name} 기본 문구로 정했습니다.`);
+      ctx.say(`‘${f.row.text}’ 문구를 ${f.parent.name} 기본 문구로 설정했습니다.`);
       ctx.rerender({ focus: () => focusRowBtn(secEl, "ph-edit", id, -1, "[data-sa='ph-add']") });
     }
     const offClick = on(secEl, "click", "[data-sa]", (e, b) => {

@@ -195,7 +195,7 @@ eq("수정 마감 날: 1일 → 9일", RULES.editLockDayOf("1"), 9);
 eq("수정 마감 날: 15일 → 27일", RULES.editLockDayOf("15"), 27);
 eq("수정 마감 날 = editLockAt 의 날", [1, 7, 11, 25].every((d) => RULES.editLockDayOf(d) === RULES.editLockAt("2026-09", d).getDate()), true);
 eq("짧은 말은 정본과 같은 상태에만", Object.keys(RULES.LOCK_SHORT).every((k) => k in RULES.LOCK_REASON), true);
-eq("발행 지난 빈 달 이유", RULES.issuedEmptyReason("2026-09"), "9월은 명세서 발행이 지난 달입니다. 배송일을 확인해 주세요");
+eq("발행 지난 빈 달 이유", RULES.issuedEmptyReason("2026-09"), "9월은 명세서 발행일이 경과한 월입니다. 배송일을 확인해 주세요");
 
 /* ══ ② 시드 예시 (10-16 09:30) ══════════════════════════════════════ */
 {
@@ -210,7 +210,7 @@ eq("발행 지난 빈 달 이유", RULES.issuedEmptyReason("2026-09"), "9월은 
   eq("A 그 달 금액 전 → 후", [ch.lines[0].monthBefore, ch.lines[0].monthAfter], [s.issuedAmount, s.amount]);
   eq("A 문장", S.amountChangeLine(s), `발급 때 ${s.issuedAmount.toLocaleString("ko-KR")}원 → 지금 ${s.amount.toLocaleString("ko-KR")}원 (10월 15일 수정)`);
   const hist = (order("g-C011-202609-02").history || []).filter((h) => h.type === "edit");
-  eq("A 처리 이력 edit 한 줄", hist.map((h) => [h.at, h.label]), [["2026-10-15 14:20", "명세서 발행 뒤 금액 수정 · 90,000원 → 50,000원"]]);
+  eq("A 처리 이력 edit 한 줄", hist.map((h) => [h.at, h.label]), [["2026-10-15 14:20", "명세서 발행 후 금액 수정 · 90,000원 → 50,000원"]]);
 }
 {
   const s = so("C001", LAST); // B + G
@@ -558,16 +558,16 @@ sessionStorage.setItem("yeop.session.v1", "admin");
   const cm3 = mv3a.closedMove;
   eq("⑪ E1 경고 판정(closedMove) — 옛 달 9월 · 동의를 마친 달 · 배송일시 전 → 후 · 새 달 10월 발행 전",
     cm3 && [cm3.ym, cm3.word, cm3.fromAt, cm3.toAt, cm3.toYm, cm3.to, cm3.toWord, cm3.s.status, cm3.toS.status],
-    [LAST, "동의를 마친 달", "2026-09-28 13:00", "2026-10-20 10:00", CUR, "scheduled", "", so("C001", LAST).status, "SCHEDULED"]);
+    [LAST, "동의가 완료된 월", "2026-09-28 13:00", "2026-10-20 10:00", CUR, "scheduled", "", so("C001", LAST).status, "SCHEDULED"]);
   /* 저장 줄 한 마디는 주의 낱말('실제 배송일일 때만')도 싣는다 — 배송일시 줄 경고는 1280 폭에서 그 낱말 쯤에서 말줄임이다(2026-10-23 검증) ·
      이력 줄에는 넣지 않는다. 저장 줄은 화면(admin-orders syncDirty)이 부르는 orderSaveLineOf 그대로 본다(손으로 다시 짓지 않는다 —
      2026-10-23 검증: 예전엔 같은 모양을 시험 안에서 지어 갈래 순서·앞말이 틀려도 통과했다). */
   eq("⑪ E1 배송일시 줄 경고 · 저장 줄(orderSaveLineOf — 글자 · title) · 처리 이력 한 줄",
     cm3 && [S.closedMoveWarn(cm3, NOW), S.orderSaveLineOf(mv3a, 1, "", NOW), S.closedMoveLine(cm3, NOW)],
-    ["9월은 동의를 마친 달이라 실제 배송일일 때만 옮기세요. 배송완료하면 10월 정산에 포함됩니다",
-      { text: "수정한 항목 1개 · 실제 배송일일 때만 · 9월(동의를 마친 달)에서 옮김 · 배송완료하면 10월 정산에 포함됩니다",
-        tip: "9월은 동의를 마친 달이라 실제 배송일일 때만 옮기세요. 배송완료하면 10월 정산에 포함됩니다", ask: false },
-      "배송일시 변경 · 09-28 13:00 → 10-20 10:00 · 9월(동의를 마친 달)에서 옮김"]);
+    ["9월은 동의가 완료된 월이라 실제 배송일일 때만 이동해 주세요. 배송완료하면 10월 정산에 포함됩니다",
+      { text: "수정한 항목 1개 · 실제 배송일일 때만 · 9월(동의가 완료된 월)에서 이동 · 배송완료하면 10월 정산에 포함됩니다",
+        tip: "9월은 동의가 완료된 월이라 실제 배송일일 때만 이동해 주세요. 배송완료하면 10월 정산에 포함됩니다", ask: false },
+      "배송일시 변경 · 09-28 13:00 → 10-20 10:00 · 9월(동의가 완료된 월)에서 이동"]);
   eq("⑪ E1 같은 달 안의 날짜·시각 변경 — 경고 없음", S.settlementImpactOf(o3, { ...o3, deliverAt: "2026-09-30T18:00" }, NOW).closedMove, null);
   /* 새 배송일시가 비었거나 날짜 모양이 아니면 던지지 않고 경고도 없다(E1 이전과 같은 빈 결과 — settlementOf 는 "YYYY-MM" 만 받는다 ·
      저장 줄은 입력마다 이 판정을 부른다 · 2026-10-23 검증). */
@@ -599,17 +599,17 @@ sessionStorage.setItem("yeop.session.v1", "admin");
   const w8c = S.closedMonthWord(s8);
   eq("⑪ E1 저장 줄(orderSaveLineOf) — 고칠 수 있는 발급 달로 · 옮기며 배송완료(확인 창 · 앞말 · title) · 경고 없는 저장",
     [w8c, S.orderSaveLineOf(mv8, 1, "", NOW), S.orderSaveLineOf(mv8b, 2, "M", NOW), S.orderSaveLineOf(mv1, 1, "", NOW)],
-    ["동의를 마친 달",
-      { text: "수정한 항목 1개 · 실제 배송일일 때만 · 8월(동의를 마친 달)에서 옮김 · 배송완료하면 9월 명세서에 포함됩니다",
-        tip: "8월은 동의를 마친 달이라 실제 배송일일 때만 옮기세요. 배송완료하면 9월 명세서에 포함됩니다", ask: false },
-      { text: "저장 전에 확인합니다 · 실제 배송일일 때만 · 8월(동의를 마친 달)에서 옮김 · M",
-        tip: "8월은 동의를 마친 달이라 실제 배송일일 때만 옮기세요. 배송완료하면 9월 명세서에 포함됩니다", ask: true },
+    ["동의가 완료된 월",
+      { text: "수정한 항목 1개 · 실제 배송일일 때만 · 8월(동의가 완료된 월)에서 이동 · 배송완료하면 9월 명세서에 포함됩니다",
+        tip: "8월은 동의가 완료된 월이라 실제 배송일일 때만 이동해 주세요. 배송완료하면 9월 명세서에 포함됩니다", ask: false },
+      { text: "저장 전에 확인합니다 · 실제 배송일일 때만 · 8월(동의가 완료된 월)에서 이동 · M",
+        tip: "8월은 동의가 완료된 월이라 실제 배송일일 때만 이동해 주세요. 배송완료하면 9월 명세서에 포함됩니다", ask: true },
       { text: "수정한 항목 1개", tip: "", ask: false }]);
   /* 새 달이 잠긴 달(closed) — C001 9월(동의된 달)에서 8월(동의된 달)로 */
   const mv3c = S.settlementImpactOf(o3, { ...o3, deliverAt: "2026-08-28T13:00" }, NOW);
   eq("⑪ E1 잠긴 달에서 잠긴 달로 — 막지 않음 · to closed · 배송완료 때 정산에 넣지 않는다는 말",
     [mv3c.lock, mv3c.closedMove && mv3c.closedMove.to, mv3c.closedMove && S.closedMoveWarn(mv3c.closedMove, NOW)],
-    [null, "closed", `9월은 동의를 마친 달이라 실제 배송일일 때만 옮기세요. 8월은 ${S.closedMonthWord(so("C001", PREV))}이라 배송완료해도 정산에 넣지 않습니다`]);
+    [null, "closed", `9월은 동의가 완료된 월이라 실제 배송일일 때만 이동해 주세요. 8월은 ${S.closedMonthWord(so("C001", PREV))}이라 배송완료해도 정산에 포함하지 않습니다`]);
   const mv3d = S.settlementImpactOf(o3, done({ ...o3, deliverAt: "2026-08-28T13:00" }), NOW);
   eq("⑪ E1 옮기며 배송완료(잠긴 달로) — 새 달 규칙: 8월로 표지 갈래(unbill)", [mv3d.unbill && mv3d.unbill.ym, mv3d.lock && mv3d.lock.isOld], [PREV, false]);
   /* 옮겨 저장 → 이력 한 줄이 같은 쓰기에 남는다(화면 commitSave 와 같은 길) → 옮긴 달에서 배송완료하면 새 달 규칙(D3) */
@@ -619,7 +619,7 @@ sessionStorage.setItem("yeop.session.v1", "admin");
   const h3 = (B2B.b2bFind("n-d3-agreed").history || []).pop();
   eq("⑪ E1 옮긴 저장 — 저장됨 · 이력 줄(edit · 날짜 → 날짜 · 어느 달에서) · 9월·10월 금액·기록 그대로",
     [!!sv3, h3 && h3.type, h3 && h3.label, so("C001", LAST).amount - a0, store.amountLogOf("C001", LAST).length - la0, so("C001", CUR).status],
-    [true, "edit", "배송일시 변경 · 09-28 13:00 → 10-20 10:00 · 9월(동의를 마친 달)에서 옮김", 0, 0, "SCHEDULED"]);
+    [true, "edit", "배송일시 변경 · 09-28 13:00 → 10-20 10:00 · 9월(동의가 완료된 월)에서 이동", 0, 0, "SCHEDULED"]);
   const cur0 = so("C001", CUR).amount;
   const mvDone = B2B.b2bFind("n-d3-agreed");
   const imDone = S.settlementImpactOf(mvDone, done(mvDone), NOW);
@@ -648,11 +648,11 @@ sessionStorage.setItem("yeop.session.v1", "admin");
   const raw3 = JSON.parse(localStorage.getItem("yeop.store.v5"));
   eq("⑪ D3 표지는 주문 변경분(orderOps)과 함께 저장된다", [store.orderOps().created["n-d3-agreed"].unbilled, raw3.orderOps.created["n-d3-agreed"].unbilled], [m3.unbilled, m3.unbilled]);
   eq("⑪ D3 처리 이력 줄 · 토스트 꼬리(계산서가 나간 달 — 수정계산서로)", [S.unbilledLine(m3.unbilled, NOW), S.unbilledWhy(m3.unbilled, NOW)],
-    ["정산 마감 뒤 배송완료 · 9월 정산에 넣지 않음 · 수정계산서로", "9월 정산이 잠겨 이 주문 금액은 넣지 않았습니다. 바로빌에서 수정계산서로 처리하세요"]);
+    ["정산 마감 후 배송완료 · 9월 정산 미포함 · 수정계산서로", "9월 정산이 잠겨 이 주문 금액은 포함하지 않았습니다. 바로빌에서 수정계산서로 처리해 주세요"]);
   const mv3 = S.settlementImpactOf(s3b, { ...s3b, deliverAt: "2026-10-20T10:00", amount: 90000 }, NOW);
   eq("⑪ D3 표지 단 주문은 열린 달로 옮기고 금액을 고쳐도 어느 달에도 안 든다", [mv3.months.length, mv3.lock, mv3.confirm.length], [0, null, 0]);
   eq("⑪ D3 해가 바뀐 뒤 단 표지 — 연도를 붙인다", S.unbilledLine({ ym: "2026-12", at: "2027-01-05 10:00", why: "agreed" }, D(2027, 1, 5, 10)),
-    "정산 마감 뒤 배송완료 · 2026년 12월 정산에 넣지 않음 · 수정계산서로");
+    "정산 마감 후 배송완료 · 2026년 12월 정산 미포함 · 수정계산서로");
   /* ④ 수정 마감이 지난 동의 전 달(C011 9월을 10-27 11:00 에) — 같은 주문이 지금(10-16)이면 확인 창 */
   const o4 = mk("n-d3-lock", "C011", "2026-09-29T15:00");
   const im4 = S.settlementImpactOf(o4, done(o4), D(2026, 10, 27, 11));
@@ -664,7 +664,7 @@ sessionStorage.setItem("yeop.session.v1", "admin");
   const k5 = im5.unbill && S.unbilledMarkOf(im5.unbill, NOW);
   eq("⑪ D3 고쳐서 0원으로 닫힌 달로 배송완료 — 표지 갈래 zero · '따로 처리'",
     [im5.unbill && im5.unbill.why, im5.lock && im5.lock.reason, k5 && S.unbilledLine(k5, NOW), k5 && S.unbilledWhy(k5, NOW)],
-    ["zero", RULES.LOCK_REASON.zero, "정산 마감 뒤 배송완료 · 9월 정산에 넣지 않음 · 바로빌에서 따로 처리", "9월 정산이 0원으로 닫혀 이 주문 금액은 넣지 않았습니다. 바로빌에서 따로 처리하세요"]);
+    ["zero", RULES.LOCK_REASON.zero, "정산 마감 후 배송완료 · 9월 정산 미포함 · 바로빌에서 별도 처리", "9월 정산이 0원으로 종결되어 이 주문 금액은 포함하지 않았습니다. 바로빌에서 별도로 처리해 주세요"]);
   eq("⑪ D2 배송 전 주문이 들어와도 그 달은 고쳐서 0원 그대로", [so("C019", LAST).status, so("C019", LAST).zeroEdited, so("C019", LAST).amount], ["PAID", true, 0]);
   /* ⑥ 발행이 지난 거래 없는 달(C022 9월) · 0원 주문만 있어 명세서를 내지 않은 달(C007 7월) */
   const o6 = mk("n-d3-none", "C022", "2026-09-25T10:00");
@@ -673,12 +673,12 @@ sessionStorage.setItem("yeop.session.v1", "admin");
   const mv6 = S.settlementImpactOf(o6, { ...o6, deliverAt: "2026-10-20T10:00" }, NOW);
   eq("⑪ E1 발행이 지난 거래 없는 달의 배송 전 주문을 다른 달로 — 막지 않음 · 그 달 낱말로 경고 · 이력 줄",
     [mv6.lock, mv6.closedMove && mv6.closedMove.word, mv6.closedMove && S.closedMoveWarn(mv6.closedMove, NOW), mv6.closedMove && S.closedMoveLine(mv6.closedMove, NOW)],
-    [null, RULES.ISSUED_EMPTY_SHORT, "9월은 명세서 발행이 지난 달이라 실제 배송일일 때만 옮기세요. 배송완료하면 10월 정산에 포함됩니다",
-      "배송일시 변경 · 09-25 10:00 → 10-20 10:00 · 9월(명세서 발행이 지난 달)에서 옮김"]);
+    [null, RULES.ISSUED_EMPTY_SHORT, "9월은 명세서 발행일이 경과한 월이라 실제 배송일일 때만 이동해 주세요. 배송완료하면 10월 정산에 포함됩니다",
+      "배송일시 변경 · 09-25 10:00 → 10-20 10:00 · 9월(명세서 발행일이 경과한 월)에서 이동"]);
   const m6 = mark(o6, im6);
   B2B.b2bUpsert(m6);
   eq("⑪ D3 표지 단 뒤에도 그 달은 거래 없음(NONE) · 이력 줄 · 토스트 꼬리", [so("C022", LAST).status, S.unbilledLine(m6.unbilled, NOW), S.unbilledWhy(m6.unbilled, NOW)],
-    ["NONE", "명세서 발행 뒤 배송완료 · 9월 정산에 넣지 않음 · 바로빌에서 따로 처리", "9월은 명세서 발행이 지난 달이라 이 주문 금액은 넣지 않았습니다. 바로빌에서 따로 처리하세요"]);
+    ["NONE", "명세서 발행 후 배송완료 · 9월 정산 미포함 · 바로빌에서 별도 처리", "9월은 명세서 발행일이 경과한 월이라 이 주문 금액은 포함하지 않았습니다. 바로빌에서 별도로 처리해 주세요"]);
   const o7 = mk("n-d3-zm", "C007", "2026-07-20T10:00");
   const im7 = S.settlementImpactOf(o7, done(o7), NOW);
   eq("⑪ D3 0원 주문만 있던 달(NONE)로 배송완료 — 표지 갈래 none", im7.unbill && im7.unbill.why, "none");
@@ -712,15 +712,15 @@ sessionStorage.setItem("yeop.session.v1", "admin");
   eq("⑪ F1 경고 판정(closedMove) — 옛 달 10월 발행 전(from scheduled · 낱말 없음) · 새 달 9월 잠김(to closed · 그 달 낱말)",
     cmA && [cmA.ym, cmA.from, cmA.word, cmA.fromAt, cmA.toAt, cmA.toYm, cmA.to, cmA.toWord, cmA.s.status, cmA.toS.status],
     [CUR, "scheduled", "", "2026-10-05 14:00", "2026-09-30 14:00", LAST, "closed", w9, "SCHEDULED", so("C001", LAST).status]);
-  eq("⑪ F1 낱말 — 9월은 동의를 마친 달(예시 문장의 낱말)", w9, "동의를 마친 달");
+  eq("⑪ F1 낱말 — 9월은 동의를 마친 달(예시 문장의 낱말)", w9, "동의가 완료된 월");
   /* 저장 줄은 closedMoveNote 가 "" 라 '수정한 항목 N개 · {closedMoveTail}' 한 마디 — 화면(admin-orders syncDirty)과 같은 orderSaveLineOf 로 본다. */
   eq("⑪ F1 배송일시 줄 경고(= closedMoveTail 그대로) · 저장 줄 한 마디(note 없음) · 처리 이력 한 줄('…로 옮김')",
     cmA && [S.closedMoveWarn(cmA, NOW), S.closedMoveTail(cmA, NOW), S.closedMoveNote(cmA, NOW), S.closedMoveLine(cmA, NOW)],
-    ["9월은 동의를 마친 달이라 배송완료해도 정산에 넣지 않습니다", "9월은 동의를 마친 달이라 배송완료해도 정산에 넣지 않습니다", "",
-      "배송일시 변경 · 10-05 14:00 → 09-30 14:00 · 9월(동의를 마친 달)로 옮김"]);
+    ["9월은 동의가 완료된 월이라 배송완료해도 정산에 포함하지 않습니다", "9월은 동의가 완료된 월이라 배송완료해도 정산에 포함하지 않습니다", "",
+      "배송일시 변경 · 10-05 14:00 → 09-30 14:00 · 9월(동의가 완료된 월)로 이동"]);
   eq("⑪ F1 저장 줄(orderSaveLineOf) — '수정한 항목 1개 · {새 달 사정}' · title = 배송일시 줄 경고 · 확인 창 아님",
     S.orderSaveLineOf(mvA, 1, "", NOW),
-    { text: "수정한 항목 1개 · 9월은 동의를 마친 달이라 배송완료해도 정산에 넣지 않습니다", tip: "9월은 동의를 마친 달이라 배송완료해도 정산에 넣지 않습니다", ask: false });
+    { text: "수정한 항목 1개 · 9월은 동의가 완료된 월이라 배송완료해도 정산에 포함하지 않습니다", tip: "9월은 동의가 완료된 월이라 배송완료해도 정산에 포함하지 않습니다", ask: false });
   /* 같은 달 안 · 발행 전 달끼리는 해당 없음 */
   eq("⑪ F1 같은 달 안(10월 안) · 발행 전 달 → 발행 전 달(11월) — 경고 없음",
     [S.settlementImpactOf(f1, { ...f1, deliverAt: "2026-10-28T09:00" }, NOW).closedMove, S.settlementImpactOf(f1, { ...f1, deliverAt: "2026-11-03T09:00" }, NOW).closedMove], [null, null]);
@@ -734,13 +734,13 @@ sessionStorage.setItem("yeop.session.v1", "admin");
      새 달 사정은 표지 문장이 이미 말해 두 번 서지 않는다) · title 은 이유만 */
   eq("⑪ F1 옮기며 배송완료 — 저장 줄(orderSaveLineOf)은 표지 문장만 · title 은 이유만",
     reA2 && S.orderSaveLineOf({ ...reA2, unbill: mvA2.unbill }, 1, "", NOW),
-    { text: "수정한 항목 1개 · 저장하면 배송완료 · 9월 정산에는 넣지 않습니다", tip: RULES.LOCK_REASON.agreed, ask: false });
+    { text: "수정한 항목 1개 · 저장하면 배송완료 · 9월 정산에는 포함하지 않습니다", tip: RULES.LOCK_REASON.agreed, ask: false });
   /* 옮겨 저장 → 이력 한 줄이 같은 쓰기에 남는다(화면 commitSave 와 같은 길) → 9월·10월 금액·기록 그대로 */
   const svA = B2B.b2bUpsert({ ...f1, deliverAt: "2026-09-30T14:00", history: [...(f1.history || []), histEntry("edit", S.closedMoveLine(cmA, NOW), "2026-10-16 09:30")] });
   const hA = (B2B.b2bFind("n-f1-cur").history || []).slice(-1)[0];
   eq("⑪ F1 옮긴 저장 — 저장됨 · 이력 줄(edit · 날짜 → 날짜 · 어느 달로) · 9월·10월 금액·기록 그대로",
     [!!svA, hA && hA.type, hA && hA.label, so("C001", LAST).amount - a9, store.amountLogOf("C001", LAST).length - l9, so("C001", CUR).amount - a10],
-    [true, "edit", "배송일시 변경 · 10-05 14:00 → 09-30 14:00 · 9월(동의를 마친 달)로 옮김", 0, 0, 0]);
+    [true, "edit", "배송일시 변경 · 10-05 14:00 → 09-30 14:00 · 9월(동의가 완료된 월)로 이동", 0, 0, 0]);
   /* 옮긴 뒤 배송완료(스테퍼) — 그 달(9월) 규칙: 표지 → 9월 금액·기록 그대로 · 정산 줄 없음 */
   const sA = B2B.b2bFind("n-f1-cur");
   const imA = S.settlementImpactOf(sA, done(sA), NOW);
@@ -770,7 +770,7 @@ sessionStorage.setItem("yeop.session.v1", "admin");
     [true, "NONE", null, 0, "open", "closed", RULES.ISSUED_EMPTY_SHORT]);
   eq("⑪ F1 고칠 수 있는 달 → NONE 달 — 경고 · 저장 줄 한 마디(note 없음) · 이력 한 줄",
     cmB && [S.closedMoveWarn(cmB, NOW), S.closedMoveNote(cmB, NOW), S.closedMoveLine(cmB, NOW)],
-    ["8월은 명세서 발행이 지난 달이라 배송완료해도 정산에 넣지 않습니다", "", "배송일시 변경 · 09-20 14:00 → 08-20 14:00 · 8월(명세서 발행이 지난 달)로 옮김"]);
+    ["8월은 명세서 발행일이 경과한 월이라 배송완료해도 정산에 포함하지 않습니다", "", "배송일시 변경 · 09-20 14:00 → 08-20 14:00 · 8월(명세서 발행일이 경과한 월)로 이동"]);
   eq("⑪ F1 고칠 수 있는 달 → 발행 전 달(10월) — 경고 없음(새 달이 열려 있다 · 기존 E1 시험과 같은 판정)",
     S.settlementImpactOf(f2, { ...f2, deliverAt: "2026-10-20T14:00" }, NOW).closedMove, null);
   const mvB2 = S.settlementImpactOf(f2, done({ ...f2, deliverAt: "2026-08-20T14:00" }), NOW);
@@ -780,8 +780,8 @@ sessionStorage.setItem("yeop.session.v1", "admin");
   const cmD = S.settlementImpactOf(f4, { ...f4, deliverAt: "2026-08-21T14:00" }, NOW).closedMove;
   eq("⑪ F1 고칠 수 있는 달 → 잠긴 달(C011) — from open · to closed · 경고 · 이력",
     cmD && [cmD.from, cmD.to, S.closedMoveWarn(cmD, NOW), S.closedMoveLine(cmD, NOW)],
-    ["open", "closed", `8월은 ${S.closedMonthWord(so("C011", PREV))}이라 배송완료해도 정산에 넣지 않습니다`,
-      `배송일시 변경 · 09-21 14:00 → 08-21 14:00 · 8월(${S.closedMonthWord(so("C011", PREV))})로 옮김`]);
+    ["open", "closed", `8월은 ${S.closedMonthWord(so("C011", PREV))}이라 배송완료해도 정산에 포함하지 않습니다`,
+      `배송일시 변경 · 09-21 14:00 → 08-21 14:00 · 8월(${S.closedMonthWord(so("C011", PREV))})로 이동`]);
   /* ③ 잠긴 달 → 잠긴 달(E1 과 겹침 · C001 9월 → 8월) — closedMove 하나 · 경고 한 문장 · 이력 한 줄(…에서 …로 옮김) · 저장 줄은 새 달을 한 번만 */
   const f3 = mk("n-f1-both", "C001", "2026-09-28T13:00");
   const mvC = S.settlementImpactOf(f3, { ...f3, deliverAt: "2026-08-28T13:00" }, NOW);
@@ -789,9 +789,9 @@ sessionStorage.setItem("yeop.session.v1", "admin");
   const saveC = S.orderSaveLineOf(mvC, 1, "", NOW).text; // 화면(syncDirty)과 같은 함수 — 손으로 다시 짓지 않는다
   eq("⑪ F1 잠긴 달 → 잠긴 달 — 한 값(from closed · to closed) · 경고 한 문장 · 이력 한 줄 · 저장 줄에 새 달 사정은 한 번",
     cmC && [cmC.from, cmC.to, cmC.word, cmC.toWord, S.closedMoveWarn(cmC, NOW), S.closedMoveLine(cmC, NOW), saveC, saveC.split("8월").length - 1],
-    ["closed", "closed", w9, w8, `9월은 ${w9}이라 실제 배송일일 때만 옮기세요. 8월은 ${w8}이라 배송완료해도 정산에 넣지 않습니다`,
-      `배송일시 변경 · 09-28 13:00 → 08-28 13:00 · 9월(${w9})에서 8월(${w8})로 옮김`,
-      `수정한 항목 1개 · 실제 배송일일 때만 · 9월(${w9})에서 옮김 · 8월은 ${w8}이라 배송완료해도 정산에 넣지 않습니다`, 1]);
+    ["closed", "closed", w9, w8, `9월은 ${w9}이라 실제 배송일일 때만 이동해 주세요. 8월은 ${w8}이라 배송완료해도 정산에 포함하지 않습니다`,
+      `배송일시 변경 · 09-28 13:00 → 08-28 13:00 · 9월(${w9})에서 8월(${w8})로 이동`,
+      `수정한 항목 1개 · 실제 배송일일 때만 · 9월(${w9})에서 이동 · 8월은 ${w8}이라 배송완료해도 정산에 포함하지 않습니다`, 1]);
   /* 잠긴 달 → 잠긴 달 + 같은 저장이 배송완료로(사진·인수자가 찬 주문접수) — 화면 판정(judge)대로 표지를 달고 다시 판정한 값에 unbill 을 싣는다.
      저장 줄 = E1 한 마디 + 표지 문장(새 달은 한 번) · title = 배송일시 줄 경고 · 이유 */
   const doneC = done({ ...f3, deliverAt: "2026-08-28T13:00" });
@@ -801,11 +801,11 @@ sessionStorage.setItem("yeop.session.v1", "admin");
   eq("⑪ F1 잠긴 달 → 잠긴 달 + 같은 저장 배송완료 — 표지 갈래(8월) · 다시 판정 막힘 없음 · 저장 줄 E1 한 마디 + 표지 문장 · title 경고 · 이유",
     [mvC2.unbill && mvC2.unbill.ym, reC2 && reC2.lock, reC2 && !!reC2.closedMove, lnC2 && lnC2.text.split("8월").length - 1, lnC2],
     [PREV, null, true, 1,
-      { text: `수정한 항목 1개 · 실제 배송일일 때만 · 9월(${w9})에서 옮김 · 저장하면 배송완료 · 8월 정산에는 넣지 않습니다`,
-        tip: `9월은 ${w9}이라 실제 배송일일 때만 옮기세요. 8월은 ${w8}이라 배송완료해도 정산에 넣지 않습니다. ${RULES.LOCK_REASON.agreed}`, ask: false }]);
+      { text: `수정한 항목 1개 · 실제 배송일일 때만 · 9월(${w9})에서 이동 · 저장하면 배송완료 · 8월 정산에는 포함하지 않습니다`,
+        tip: `9월은 ${w9}이라 실제 배송일일 때만 이동해 주세요. 8월은 ${w8}이라 배송완료해도 정산에 포함하지 않습니다. ${RULES.LOCK_REASON.agreed}`, ask: false }]);
   /* 해가 다르면 연도(E1 과 같은 규칙) */
   eq("⑪ F1 해가 바뀐 뒤의 이력 줄 — 연도를 붙인다",
-    cmA && S.closedMoveLine(cmA, D(2027, 1, 5, 10)), "배송일시 변경 · 2026-10-05 14:00 → 2026-09-30 14:00 · 2026년 9월(동의를 마친 달)로 옮김");
+    cmA && S.closedMoveLine(cmA, D(2027, 1, 5, 10)), "배송일시 변경 · 2026-10-05 14:00 → 2026-09-30 14:00 · 2026년 9월(동의가 완료된 월)로 이동");
   /* 뒷정리 */
   ["n-f1-cur", "n-f1-done", "n-f1-open", "n-f1-open2", "n-f1-both"].forEach((id) => B2B.b2bRemove(id));
   eq("⑪ F1 뒷정리 — 시험 주문이 남지 않는다 · 9월·10월 금액은 처음과 같다",
@@ -928,7 +928,7 @@ const nw = (s) => [s.notice.t3.why, s.notice.t4 && s.notice.t4.why];
   const up = S.settlementImpactOf(zo, { ...zo, amount: 50000 }, NOW);
   eq("⑧ 0원 달의 0원 주문 금액을 올리기 — 막힘(내역서·T3 없이 금액이 생기지 않게 · 들어오는 쪽으로 다룬다)",
     [up.lock && up.lock.ym, up.lock && up.lock.reason, up.lock && up.lock.short, up.lock && up.lock.isOld, up.confirm.length],
-    [ZM, "7월은 0원 주문만 있어 명세서를 발행하지 않은 달입니다. 금액을 올릴 수 없습니다", RULES.ISSUED_ZERO_SHORT, false, 0]);
+    [ZM, "7월은 0원 주문만 있어 명세서를 발행하지 않은 월입니다. 금액을 증액할 수 없습니다", RULES.ISSUED_ZERO_SHORT, false, 0]);
   /* 검증 2026-10-22 — 위 막힘은 들어오는 쪽(isOld false)이지만 원인은 금액 칸이다: raise 표지로 가른다(배송일시 줄을 칠하지 않게) */
   const inNone = S.settlementImpactOf(null, { id: "", clientId: "C007", deliverAt: `${ZM}-25T10:00`, amount: 50000, status: "배송완료", product: "3단화환(기본형)" }, NOW);
   eq("⑧ 0원 달 금액 올리기 막힘 — raise 표지 · 옮긴 것 아님 / 그 달로 들어오는 등록 막힘은 raise 아님",
@@ -1188,7 +1188,7 @@ const putStore = (raw) => { localStorage.setItem(SKEY, JSON.stringify(raw)); sto
   eq("⑨-4 하이픈 든 24자리 입력 — 받고 걷은 값으로 저장", [r.no, s.einvoice.no, rawStore().einvoice.C006[PREV].no], ["202609254100000112345678", "202609254100000112345678", "202609254100000112345678"]);
   eq("⑨-4 직접 입력 — 기록 시각을 남긴다(적은 시각과 따로)", [r.at, r.recordedAt, fa(s.einvoice.at), fa(s.einvoice.recordedAt)], ["2026-09-25 14:00", "2026-10-16 09:30", "2026-09-25 14:00", "2026-10-16 09:30"]);
   eq("⑨-4 정산기한 전 시각을 기한 뒤에 기록 — 기한 초과는 기록한 순간부터 · 까닭 'record'", [s.status, fa(s.overdueFrom), S.overdueLateOf(s), S.OVERDUE_LATE_WORD.record],
-    ["OVERDUE", "2026-10-16 09:30", "record", "직접 입력을 정산기한 뒤에 기록해 기록한 순간부터"]);
+    ["OVERDUE", "2026-10-16 09:30", "record", "직접 입력을 정산기한 이후에 기록하여 기록한 순간부터"]);
   eq("⑨-4 저장본에도 recordedAt", rawStore().einvoice.C006[PREV].recordedAt, "2026-10-16 09:30");
   const r17 = S.issueEinvoiceFor(client("C017"), PREV, { mode: "manual", no: " 2026 1005 4100 0003 1234 5678 ", at: "2026-10-05 10:00" }, NOW); // 공백으로 묶어 적었다
   const s17 = so("C017", PREV);
@@ -1393,7 +1393,7 @@ const sw = (id, ym) => S.settlementOf(client(id), ym, NOW);
   // 취소 · 삭제 — 기록이 바뀐다
   eq("⑩ 탈퇴 · 주문취소 → 잠금", !!(lockOf(st, { ...st, status: "취소", cancelFee: 0, canceledAt: "2026-10-16 09:30" }) || {}).withdrawn, true);
   eq("⑩ 탈퇴 · 삭제 → 잠금", !!(lockOf(st, null) || {}).withdrawn, true);
-  eq("⑩ 탈퇴 · 토스트 문장", W.withdrawnOrderMsg("지울"), "탈퇴한 거래처의 주문이라 지울 수 없습니다. 지난 기록은 그대로 남깁니다");
+  eq("⑩ 탈퇴 · 토스트 문장", W.withdrawnOrderMsg("삭제할"), "탈퇴한 거래처의 주문이라 삭제할 수 없습니다. 지난 기록은 유지됩니다");
   // 탈퇴하지 않은 거래처는 settlementImpactOf 와 같다
   const c2 = B2B.b2bList().find((o) => o.clientId === "C002" && o.status !== "취소" && BE.normAt(o.deliverAt).slice(0, 7) === CUR);
   eq("⑩ 활성 거래처 · 판정이 그대로", JSON.stringify(W.orderImpactOf(c2, { ...c2, amount: 99000 }, NOW)), JSON.stringify(S.settlementImpactOf(c2, { ...c2, amount: 99000 }, NOW)));

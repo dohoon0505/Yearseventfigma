@@ -136,10 +136,10 @@ export function mount(root) {
             /* T11 · T25 · 2026-11-11: '대체 발송됩니다' 는 회사가 알아서 바꿔 보낸다는 약속으로 읽혀 뺐다 —
                실제로는 주문 퍼널(order.js 2단계)이 배송지를 넣는 순간 intake-rules 로 그곳에 들일 수 있는
                상품을 알리고, 고른 상품이 밖이면 다음 단계로 못 가게 막는다. */
-            ? html`<p class="prod-card__note">일부 지역 · 장소는 3단화환을 들일 수 없습니다. 주문할 때 배송지를 넣으면 그곳에 보낼 수 있는 상품을 알려 드립니다.</p>`
+            ? html`<p class="prod-card__note">일부 지역 · 장소는 3단화환을 반입할 수 없습니다. 주문 시 배송지를 입력하면 해당 배송지로 배송 가능한 상품을 안내해 드립니다.</p>`
             : ""}
           <button class="prod-cardfav ${fav ? "is-on" : ""}" data-fav="${k}">${fav ? "즐겨찾기에 담겼습니다" : "즐겨찾기에 담기"}</button>
-          <p class="prod-card__fine">실제 상품은 사진과 다를 수 있으며, 계절과 산지 사정에 따라 품종이 변경될 수 있습니다.</p>
+          <p class="prod-card__fine">실제 상품은 사진과 상이할 수 있으며, 계절과 산지 사정에 따라 품종이 변경될 수 있습니다.</p>
         </div>
       </div>
     `;
@@ -157,7 +157,7 @@ export function mount(root) {
             ${pageHead({
               imgSrc: "./assets/nav-product.png",
               title: "상품 규격 안내",
-              desc: "가격과 규격을 비교하고, 자주 쓰는 상품은 즐겨찾기에 담아두세요.",
+              desc: "가격과 규격을 비교하고, 자주 사용하는 상품은 즐겨찾기에 담아 두세요.",
             })}
 
             <div class="prod-bar">

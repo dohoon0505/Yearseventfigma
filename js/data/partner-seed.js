@@ -134,7 +134,7 @@ export const SITE_MAX = Object.freeze({
 /** 리본 문구 안내의 분류(고정 둘 · 시안 — 신랑측/신부측 나눔 · 덧붙임 칸은 시안에 없어 두지 않는다). */
 export const SITE_RIBBON_GROUPS = Object.freeze(["근조", "결혼"]);
 /** 시드의 닫음 안내 글(시안 문장에서 가상 번호 괄호를 뺀 것 — 닫음이면 필수라 빈 글이면 시드 자체가 저장할 수 없는 값이 된다). */
-export const SITE_SEED_CLOSED_MESSAGE = "지금은 신청을 받지 않습니다.";
+export const SITE_SEED_CLOSED_MESSAGE = "현재 신청을 접수하지 않습니다.";
 /** 그림 — 받는 형식 · 원본 용량 상한(올리기 전에 막는다 · 데모 잠정 5MB) · 줄여 담는 크기(긴 변 · JPEG 품질 — util/image.js attachmentOf 인자). */
 export const SITE_IMAGE_TYPES = Object.freeze(["image/jpeg", "image/png"]);
 export const SITE_IMAGE_MAX_MB = 5;

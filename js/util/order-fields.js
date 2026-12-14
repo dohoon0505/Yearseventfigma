@@ -88,9 +88,9 @@ export const dtpMarkup = () => html`
     <button type="button" class="ord-dtp__trigger" aria-haspopup="dialog" aria-expanded="false"></button>
     <div class="ord-dtp__panel" role="dialog" aria-label="배송일시 선택">
       <div class="cal-head">
-        <button type="button" class="cal-nav cal-prev" aria-label="이전 달">‹</button>
+        <button type="button" class="cal-nav cal-prev" aria-label="이전 월">‹</button>
         <span class="cal-title"></span>
-        <button type="button" class="cal-nav cal-next" aria-label="다음 달">›</button>
+        <button type="button" class="cal-nav cal-next" aria-label="다음 월">›</button>
       </div>
       <div class="cal-grid"></div>
       <div class="ord-dtp__time">
@@ -163,7 +163,7 @@ function fieldCell(d, order) {
     return html`<div class="ord-tgl">
       <button type="button" class="toggle" role="switch" data-tgl="${d.k}"
         aria-checked="${on ? "true" : "false"}" aria-label="${d.label}"><span class="toggle__knob"></span></button>
-      <span class="ord-tgl__lbl">${on ? (d.onText ?? "켜짐") : (d.offText ?? "꺼짐")}</span>
+      <span class="ord-tgl__lbl">${on ? (d.onText ?? "사용") : (d.offText ?? "미사용")}</span>
     </div>`;
   }
   if (d.type === "textarea") {

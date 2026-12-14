@@ -37,10 +37,10 @@ console.log("① 기간 범위");
 eq(P.periodRangeOf("오늘", NOW), ["2026-12-03", "2026-12-03"], "오늘");
 eq(P.periodRangeOf("어제", NOW), ["2026-12-02", "2026-12-02"], "어제");
 eq(P.periodRangeOf("내일", NOW), ["2026-12-04", "2026-12-04"], "내일");
-eq(P.periodRangeOf("이번 달", NOW), ["2026-12-01", "2026-12-31"], "이번 달");
-eq(P.periodRangeOf("지난 달", NOW), ["2026-11-01", "2026-11-30"], "지난 달");
+eq(P.periodRangeOf("당월", NOW), ["2026-12-01", "2026-12-31"], "이번 달");
+eq(P.periodRangeOf("전월", NOW), ["2026-11-01", "2026-11-30"], "지난 달");
 eq(P.periodRangeOf("???", NOW), ["2026-12-01", "2026-12-31"], "모르는 값은 이번 달");
-eq(P.periodRangeOf("지난 달", new Date(2027, 0, 5)), ["2026-12-01", "2026-12-31"], "1월의 지난 달은 지난해 12월");
+eq(P.periodRangeOf("전월", new Date(2027, 0, 5)), ["2026-12-01", "2026-12-31"], "1월의 지난 달은 지난해 12월");
 eq(P.periodRangeOf("내일", new Date(2026, 11, 31, 23, 0)), ["2027-01-01", "2027-01-01"], "12월 31일의 내일");
 eq(P.periodRangeOf("어제", new Date(2026, 2, 1)), ["2026-02-28", "2026-02-28"], "3월 1일의 어제");
 
@@ -69,7 +69,7 @@ const LIST = [
 const ids = (l) => l.map((o) => o.orderNo);
 eq(ids(P.filterPortalOrders(LIST, {}, NOW)), ["B2B-0001", "B2B-0002", "B2B-0004"], "기본(이번 달 · 전체)");
 eq(ids(P.filterPortalOrders(LIST, { status: "취소" }, NOW)), ["B2B-0004"], "취소만");
-eq(ids(P.filterPortalOrders(LIST, { period: "지난 달" }, NOW)), ["B2B-0003"], "지난 달");
+eq(ids(P.filterPortalOrders(LIST, { period: "전월" }, NOW)), ["B2B-0003"], "지난 달");
 eq(ids(P.filterPortalOrders(LIST, { period: "오늘" }, NOW)), ["B2B-0002"], "오늘");
 eq(ids(P.filterPortalOrders(LIST, { q: "B2B-0002" }, NOW)), ["B2B-0002"], "주문번호로 찾기");
 eq(ids(P.filterPortalOrders(LIST, { q: "b2b-0002" }, NOW)), ["B2B-0002"], "소문자로도");
@@ -85,17 +85,17 @@ ok(P.filterPortalOrders(LIST, {}, NOW).every((o) => LIST.includes(o)), "레코�
 
 /* ④ 건수 */
 console.log("④ 건수");
-eq(P.statusCountsOf(LIST, "이번 달", NOW), { all: 3, 접수대기: 1, 주문접수: 1, 배송완료: 0, 취소: 1 }, "이번 달");
-eq(P.statusCountsOf(LIST, "지난 달", NOW), { all: 1, 접수대기: 0, 주문접수: 0, 배송완료: 1, 취소: 0 }, "지난 달");
-eq(P.statusCountsOf([], "이번 달", NOW), { all: 0, 접수대기: 0, 주문접수: 0, 배송완료: 0, 취소: 0 }, "빈 목록");
+eq(P.statusCountsOf(LIST, "당월", NOW), { all: 3, 접수대기: 1, 주문접수: 1, 배송완료: 0, 취소: 1 }, "이번 달");
+eq(P.statusCountsOf(LIST, "전월", NOW), { all: 1, 접수대기: 0, 주문접수: 0, 배송완료: 1, 취소: 0 }, "지난 달");
+eq(P.statusCountsOf([], "당월", NOW), { all: 0, 접수대기: 0, 주문접수: 0, 배송완료: 0, 취소: 0 }, "빈 목록");
 
 /* ⑤ 기본 조건 */
 console.log("⑤ 기본 조건");
-ok(P.isDefaultFilter({ status: "all", period: "이번 달", q: "" }), "기본");
-ok(P.isDefaultFilter({ status: "all", period: "이번 달", q: "  " }), "공백뿐인 글자도 기본");
-ok(!P.isDefaultFilter({ status: "취소", period: "이번 달", q: "" }), "상태");
+ok(P.isDefaultFilter({ status: "all", period: "당월", q: "" }), "기본");
+ok(P.isDefaultFilter({ status: "all", period: "당월", q: "  " }), "공백뿐인 글자도 기본");
+ok(!P.isDefaultFilter({ status: "취소", period: "당월", q: "" }), "상태");
 ok(!P.isDefaultFilter({ status: "all", period: "오늘", q: "" }), "기간");
-ok(!P.isDefaultFilter({ status: "all", period: "이번 달", q: "x" }), "글자");
+ok(!P.isDefaultFilter({ status: "all", period: "당월", q: "x" }), "글자");
 
 /* ⑥ 주문 담당자 */
 console.log("⑥ 주문 담당자");
@@ -166,7 +166,7 @@ eq(P.cancelBillingOf({ ...c2, history: [] }, { status: "AWAITING_AGREEMENT", iss
 eq(P.cancelBillingOf({ ...c2, history: [] }, { status: "AWAITING_AGREEMENT", issueAt: new Date(2026, 9, 2, 10) }, NOW).text,
   "2026년 10월 정산에 포함", "배송 전 취소 — 청구 글은 그대로");
 eq(P.cancelBillingOf(c2, { status: "AWAITING_AGREEMENT", issueAt: new Date(2026, 9, 2, 10) }, NOW),
-  { text: "2026년 10월 정산에 포함", note: "9월 명세서가 발행된 뒤 10월 5일에 취소한 주문입니다.", ym: "2026-10" }, "c2 명세서 발행 뒤 취소");
+  { text: "2026년 10월 정산에 포함", note: "9월 명세서가 발행된 후 10월 5일에 취소한 주문입니다.", ym: "2026-10" }, "c2 명세서 발행 뒤 취소");
 eq(P.cancelBillingOf(c2, { status: "PAID", issueAt: new Date(2026, 9, 2, 10) }, NOW).note !== "", true, "입금까지 끝난 달도");
 eq(P.cancelBillingOf(c2, { status: "SCHEDULED", issueAt: new Date(2026, 9, 2, 10) }, NOW).note, "", "발행 전 달은 둘째 줄 없음");
 eq(P.cancelBillingOf(c2, { status: "NONE", issueAt: new Date(2026, 9, 2, 10) }, NOW).note, "", "거래 없음 달은 둘째 줄 없음");
@@ -176,9 +176,9 @@ eq(P.cancelBillingOf({ ...c2, deliverAt: "2026-11-20T10:00" }, { status: "SCHEDU
 eq(P.cancelBillingOf({ ...c2, canceledAt: "", history: [{ type: "cancel", label: "주문취소", at: "2026-10-06 09:00" }] }, null, NOW).text,
   "2026년 10월 정산에 포함", "canceledAt 없는 옛 저장본 — 이력 cancel 줄");
 eq(P.cancelBillingOf({ status: "취소", cancelFee: 5000, deliverAt: "2025-12-20T10:00", canceledAt: "2026-01-05 10:00", history: [{ type: "delivered", label: "배송완료로 변경", at: "2025-12-20 11:00" }] },
-  { status: "ISSUED", issueAt: new Date(2026, 0, 2, 10) }, NOW).note, "12월 명세서가 발행된 뒤 1월 5일에 취소한 주문입니다.", "해 넘김 — 같은 해면 연도 없음");
+  { status: "ISSUED", issueAt: new Date(2026, 0, 2, 10) }, NOW).note, "12월 명세서가 발행된 후 1월 5일에 취소한 주문입니다.", "해 넘김 — 같은 해면 연도 없음");
 eq(P.cancelBillingOf({ status: "취소", cancelFee: 5000, deliverAt: "2025-11-20T10:00", canceledAt: "2025-12-05 10:00", history: [{ type: "delivered", label: "배송완료로 변경", at: "2025-11-20 11:00" }] },
-  { status: "ISSUED", issueAt: new Date(2025, 11, 2, 10) }, NOW).note, "11월 명세서가 발행된 뒤 2025년 12월 5일에 취소한 주문입니다.", "지난해 취소는 연도");
+  { status: "ISSUED", issueAt: new Date(2025, 11, 2, 10) }, NOW).note, "11월 명세서가 발행된 후 2025년 12월 5일에 취소한 주문입니다.", "지난해 취소는 연도");
 eq(P.cancelMonthsOf(c2), { deliverYm: "2026-09", cancelYm: "2026-10", canceledAt: "2026-10-05 11:00" }, "두 달");
 
 console.log(`\n${fail ? "실패" : "통과"} — ${pass} 통과 · ${fail} 실패`);

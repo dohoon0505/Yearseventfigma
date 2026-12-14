@@ -61,22 +61,22 @@ export const rosterSending = (R) => R.rows.filter((r) => r.st === "SEND");
 
 /* ── 낱말(관리자 레일 · 포털 명단이 같은 글) ── */
 /** 같은 번호 표시 — '할다운 비서 줄과 같은 번호'. 사람이 적은 이름 바로 뒤에 조사를 붙이지 않는다(받침에 따라 틀린 말) · 조사는 '줄' 에. */
-export const dupWord = (r) => `${r.dupOf} 줄과 같은 번호`;
+export const dupWord = (r) => `${r.dupOf} 항목과 동일 번호`;
 /** 0명 막힘 이유(관리자 푸터 · 칸 글은 끝 마침표 없이 쓴다 — 앱 전체 끝 마침표 미결 · 포털 이유 줄은 '.' 을 붙여 쓴다). */
-export const ZERO_NOTIFY = "배송완료 알림을 받을 연락처가 없습니다. 수신자를 한 명 이상 켜 주세요";
-export const notifyCountText = (n) => (n ? `${n}명에게 발송` : "받지 않음");
+export const ZERO_NOTIFY = "배송완료 알림을 수신할 연락처가 없습니다. 수신자를 1명 이상 수신으로 설정해 주세요";
+export const notifyCountText = (n) => (n ? `${n}명에게 발송` : "미수신");
 /** 줄 꼬리표 글(관리자 레일 `railRowBody` 의 낱말 그대로). `send` 는 보내는 줄에 쓸 글(포털 '발송' · 관리자 레일은 빈 글). */
 export function rosterNote(r, { send = "" } = {}) {
   return ({
-    NONUM: "번호 없음 · 발송 안 함",
-    BAD: "번호 형식 오류 · 발송 안 함",
-    OFF: "이 주문에서 끔",
-    DUP: r.dupOf ? `${dupWord(r)} · 한 번만` : "",
-    LOCK: "발송 프로필을 고르면 포함됩니다",
+    NONUM: "번호 없음 · 미발송",
+    BAD: "번호 형식 오류 · 미발송",
+    OFF: "이 주문에서 수신 해제",
+    DUP: r.dupOf ? `${dupWord(r)} · 1회만` : "",
+    LOCK: "발송 프로필을 선택하면 포함됩니다",
     SEND: send,
   })[r.st] || "";
 }
 /** 보내지 않는 줄의 이유 낱말(완료 화면 '발송 안 함' 줄). */
 export const unsentWhy = (r) => (r.st === "BAD" ? "번호 형식 오류" : "번호 없음");
 /** 추가 수신자 번호 형식 오류 줄 — 관리자 '배송완료 알림 명단' 창과 포털 4단계가 같은 글을 쓴다(글은 관리자 O-01 것 그대로). */
-export const BAD_PHONE_TEXT = "번호 형식이 맞지 않습니다 · 발송 안 함(010-0000-0000 처럼 입력해 주세요)";
+export const BAD_PHONE_TEXT = "번호 형식이 올바르지 않습니다 · 미발송(010-0000-0000 처럼 입력해 주세요)";

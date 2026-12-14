@@ -101,7 +101,7 @@ function splitAddress(addr) {
 
 /** 남은 분 → "1일 2시간" · "2시간 30분" · "19시간" · "12분" */
 function leftLabel(min) {
-  if (min <= 0) return "기한 지남";
+  if (min <= 0) return "기한 경과";
   const d = Math.floor(min / 1440);
   const h = Math.floor((min % 1440) / 60);
   const m = min % 60;
@@ -333,7 +333,7 @@ export function mount(root, { nav }) {
       tag: `${f.first ? "첫" : "다음"} 명세서 · ${monthNo(f.ym)}월분`,
       line1: `${fmtKoShortTime(f.issueAt)} ${issued ? "발급 완료" : f.dDay <= 0 ? "오늘 발급" : `발급 예정 (D-${f.dDay})`}`,
       line2: f.phase === "closed"
-        ? `동의 마감 ${dl} 지남 · 약관에 동의하면 직접 동의할 수 있습니다`
+        ? `동의 마감 ${dl} 경과 · 약관에 동의하면 직접 동의할 수 있습니다`
         : `동의 마감 ${dl}${note ? ` · ${note}` : ""}`,
       late: f.phase === "closed",
       rank: PHASE_RANK[f.phase],
@@ -357,7 +357,7 @@ export function mount(root, { nav }) {
         const showNext = !!w.next && (w.next.phase === "open" || w.next.dDay <= 7);
         /* 첫 명세서 달이 고쳐서 0원으로 닫힌 거래처(firstZero — PAID 뒤에만 온다) — 다음 명세서가 첫 경고일 때 그 줄에 까닭을 붙인다. */
         const zeroNote = showNext && !w.next.first && w.firstZero && !w.held.length
-          ? `첫 달(${monthNo(w.firstZero.ym)}월분)은 0원이라 계산서 없이 닫혔습니다`
+          ? `첫 귀속월(${monthNo(w.firstZero.ym)}월분)은 0원이라 계산서 미발급으로 종결되었습니다`
           : "";
         const months = [
           ...w.held.map((h) => termsMonth({ ...h, phase: "closed" }, "")),
@@ -368,7 +368,7 @@ export function mount(root, { nav }) {
            '기한 지남' 을 돌려줘 칩이 '마감까지 기한 지남' 이라고 말한다. 올림 + 최소 1분으로 둔다. */
         const min = Math.max(1, Math.ceil((f.deadline - now) / 60000));
         const chip = f.phase === "closed"
-          ? { text: "마감 지남 · 자동 동의 안 함", tone: "danger" }
+          ? { text: "마감 경과 · 자동 동의 미적용", tone: "danger" }
           : f.phase === "open"
           ? { text: `${sameDay(f.issueAt, now) ? "오늘 발급" : "발급 완료"} · 마감까지 ${leftLabel(min)}`, tone: "danger" }
           : { text: f.dDay <= 0 ? "오늘 발급" : `D-${f.dDay}`, tone: "warn" };
@@ -395,7 +395,7 @@ export function mount(root, { nav }) {
           </span>
           <span class="dsh-tw__sort">급한 순</span>
         </div>
-        <p class="dsh-tw__desc">첫 명세서든 다음 명세서든 마감까지 약관 동의가 없으면 그 달은 자동 동의되지 않습니다. 직접 연락해 로그인과 약관 동의를 부탁하세요.</p>
+        <p class="dsh-tw__desc">첫 명세서든 다음 명세서든 마감까지 약관 동의가 없으면 해당 월은 자동 동의되지 않습니다. 거래처에 직접 연락해 로그인과 약관 동의를 요청하세요.</p>
         <ul class="dsh-tw__list">
           ${items.map((t) => html`
             <li class="dsh-tw">
@@ -662,10 +662,10 @@ export function mount(root, { nav }) {
               : ""}
             ${/* 금액 바뀜 · 0원 — 누를 수 없는 표시(span). 어느 거래처인지는 title 이 말한다(정산회계에서 그 달을 펼쳐 본다). */ ""}
             ${a.changed.length
-              ? html`<span class="dsh-pill dsh-pill--orange" title="${periodLabel(a.lastYm)} 귀속 · 명세서 발급 때 금액과 지금 금액이 다른 곳: ${a.changed.join(", ")}${a.edited0.length ? ` · 발급 뒤 수정해 0원이 된 곳(${a.edited0.join(", ")})은 '0원' 에서 셉니다` : ""}">금액 변경 ${a.changed.length}</span>`
+              ? html`<span class="dsh-pill dsh-pill--orange" title="${periodLabel(a.lastYm)} 귀속 · 명세서 발급 시 금액과 현재 금액이 상이한 거래처: ${a.changed.join(", ")}${a.edited0.length ? ` · 발급 후 수정해 0원이 된 거래처(${a.edited0.join(", ")})는 '0원' 에서 집계합니다` : ""}">금액 변경 ${a.changed.length}</span>`
               : ""}
             ${a.zero.length
-              ? html`<span class="dsh-pill dsh-pill--gray" title="${periodLabel(a.lastYm)} 귀속 · 발급 뒤 수정해 0원이 되어 계산서가 없는 곳: ${a.zero.join(", ")}">0원 ${a.zero.length}</span>`
+              ? html`<span class="dsh-pill dsh-pill--gray" title="${periodLabel(a.lastYm)} 귀속 · 발급 후 수정해 0원이 되어 계산서가 없는 거래처: ${a.zero.join(", ")}">0원 ${a.zero.length}</span>`
               : ""}
           </div>`
         : ""}
@@ -700,7 +700,7 @@ export function mount(root, { nav }) {
               <section class="dsh-card">
                 <div class="dsh-card__h dsh-card__h--tabs">
                   <div class="dsh-tabs" data-slot="tabs">${tabsBody()}</div>
-                  <span class="dsh-hint">남은시간 = 도착희망까지</span>
+                  <span class="dsh-hint">잔여 시간 = 도착 희망 시각까지</span>
                 </div>
                 <div class="dsh-card__b dsh-card__b--queue" data-slot="queue">${queueBody()}</div>
               </section>
@@ -731,7 +731,7 @@ export function mount(root, { nav }) {
                   <button class="dsh-chip ${state.contract === "month" ? "is-on" : ""}" data-contract="month">월별</button>
                   <button class="dsh-chip ${state.contract === "year" ? "is-on" : ""}" data-contract="year">년별</button>
                 </span>`, html`<span data-slot="contract">${contractBody()}</span>`)}
-              ${card("정산 진행 · 지난 달 귀속", html`<span class="dsh-badge">${settleStages().count}개사</span>`, settleBody())}
+              ${card("정산 진행 · 전월 귀속", html`<span class="dsh-badge">${settleStages().count}개사</span>`, settleBody())}
             </div>
           </div>
         </div>

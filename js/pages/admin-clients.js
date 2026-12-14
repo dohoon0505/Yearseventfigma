@@ -58,13 +58,13 @@ const CARD_BILL = [
      선택지는 동의 기간이 3일 이상인 날뿐이다(2026-09-25 결정). 제한 전에 저장된 값(8~10·26~28)은 트리거에
      그대로 보여 주고 조용히 바꾸지 않는다 — 그 값으로 이미 발급된 달이 있다. */
   { k: "invoiceDay", label: "발급일", type: "select", down: true, options: () => INVOICE_DAYS,
-    ddLabel: (v) => (INVOICE_DAYS.includes(String(v)) ? `매월 ${v}일` : `매월 ${v}일 · 지금은 고를 수 없는 날`) },
+    ddLabel: (v) => (INVOICE_DAYS.includes(String(v)) ? `매월 ${v}일` : `매월 ${v}일 · 현재 선택할 수 없는 일자`) },
   /* 계산서 이메일도 **필수**다(약관 v0.3 T27 · 2026-11-11) — 계산서가 이 주소로 가고, 거래 조건을 정하거나 바꾸면 이 주소로 정산·회계
      담당자에게 알린다(V10-19). 형식 검사는 포털 회사정보 수정·가입 3단계와 같다(EMAIL_RE). */
   { k: "email", label: "계산서 이메일", req: true, ph: "계산서를 수신할 이메일 주소" },
   { type: "static", label: "정산 일정" },
   { k: "channel", label: "매출 채널", type: "seg", options: CLIENT_CHANNELS,
-    help: "'일반' 외 채널은 대시보드에서 B2B 합계와 분리해 자기 매출 카드를 갖습니다." },
+    help: "'일반' 외 채널은 대시보드에서 B2B 합계와 분리되어 별도 매출 카드로 표시됩니다." },
 ];
 const CARD_SALES = [
   { k: "bizLicense", label: "사업자등록증", type: "attach" },
@@ -111,7 +111,7 @@ function deleteKindOf(client, withOrders) {
   if (!hasOrders && !rejected) return { kind: "delete" };
   return {
     kind: "locked",
-    reason: `${hasOrders ? "주문·정산 기록이" : "반려한 가입 신청서가"} 있어 바로 지울 수 없습니다. 탈퇴 처리한 뒤 목록에서 감출 수 있습니다`,
+    reason: `${hasOrders ? "주문·정산 기록이" : "반려한 가입 신청서가"} 있어 바로 삭제할 수 없습니다. 탈퇴 처리 후 목록 미노출 처리할 수 있습니다`,
   };
 }
 const ordersClientIds = () => new Set(b2bList().map((o) => o.clientId));
@@ -126,19 +126,19 @@ const listedClients = () => store.get().clients.filter((c) => !c.hiddenAt);
 const deleteCopy = (client, kind) => (kind === "hide"
   ? {
       eyebrow: client.accountId || client.companyName,
-      title: `${client.companyName} 거래처를 목록에서 감출까요?`,
-      okLabel: "목록에서 감추기",
+      title: `${client.companyName} 거래처를 목록 미노출 처리하시겠습니까?`,
+      okLabel: "목록 미노출 처리",
       /* 지우지 않는 동작이라 기본 힌트('…삭제됩니다')를 쓰지 않는다 */
-      hintOff: "확인에 체크해야 목록에서 감춰집니다",
-      hintOn: "목록에서 감출 수 있습니다",
+      hintOff: "확인에 체크해야 목록 미노출 처리됩니다",
+      hintOn: "목록 미노출 처리할 수 있습니다",
       /* 탈퇴한 거래처는 주문이 없어도 감춘다(아이디·사업자 정보 보관 — deleteKindOf ⚠️) — 그래서 무엇이 남는지 계정부터 말한다 */
-      desc: html`거래처 목록에서만 빠집니다. 계정(아이디)·사업자 정보와 지난 주문·정산 기록은 보관 기간 동안 그대로 남고(아이디는 다시 쓸 수 없습니다), 정산회계의 지난 달 숫자도 변경되지 않습니다.`,
+      desc: html`거래처 목록에서만 제외됩니다. 계정(아이디)·사업자 정보와 지난 주문·정산 기록은 보관 기간 동안 유지되며(아이디는 다시 사용할 수 없습니다), 거래처 정산회계의 이전 월 숫자도 변경되지 않습니다.`,
     }
   : {
       eyebrow: client.accountId || client.companyName,
-      title: `${client.companyName} 거래처를 삭제할까요?`,
+      title: `${client.companyName} 거래처를 삭제하시겠습니까?`,
       okLabel: "거래처 삭제",
-      desc: html`계정(아이디·비밀번호)과 단가가 지워지며 되돌릴 수 없습니다. 이 거래처에는 보관할 주문·정산 기록이 없습니다.`,
+      desc: html`계정(아이디·비밀번호)과 단가가 삭제되며 복구할 수 없습니다. 이 거래처에는 보관할 주문·정산 기록이 없습니다.`,
     });
 
 /** 정산 일정 안내문 — 초기 렌더와 부분 갱신이 **같은 문장**을 쓰게 한 곳에 둔다.
@@ -152,14 +152,14 @@ function invoiceHelpText(invoiceDay) {
   /* 발급일 변경의 **적용 시점**을 같은 문단에서 말한다 — 안 적으면 관리자는 바꾸는 순간 과거 달까지
      다시 계산된다고 오해한다(실제로는 이미 발급된 달을 그대로 두는 것이 규칙이다). */
   const from = invoiceDayEffectiveFrom(new Date());
-  return `매월 ${day}일 10:00에 전월 귀속 거래명세서가 발급됩니다. 계산서 발급 동의 마감은 같은 달 ${dl}일 13:00이며, `
+  return `매월 ${day}일 10:00에 전월 귀속 거래명세서가 발급됩니다. 계산서 발급 동의 마감은 동일 월 ${dl}일 13:00이며, `
     + `마감까지 동의가 없으면 그 시각에 자동 동의됩니다. 계산서 작성일자는 `
-    + (day <= 10 ? "귀속월 말일" : `동의한 날(자동 동의면 ${dl}일)`)
-    + `, 정산기한은 발급일이 속한 달의 말일입니다. `
-    + `발급일을 변경하면 ${periodLabel(from)} 귀속분(${periodLabel(shiftPeriod(from, 1))} 발급)부터 적용되고, 이미 발급된 달은 그대로 유지됩니다. `
-    + `발급일은 동의 기간이 ${MIN_CONSENT_DAYS}일 이상 남는 ${invoiceDayRangeLabel()} 중에서 고릅니다. `
+    + (day <= 10 ? "귀속월 말일" : `동의일(자동 동의면 ${dl}일)`)
+    + `, 정산기한은 발급일이 속한 월의 말일입니다. `
+    + `발급일을 변경하면 ${periodLabel(from)} 귀속분(${periodLabel(shiftPeriod(from, 1))} 발급)부터 적용되고, 이미 발급된 월은 변경되지 않습니다. `
+    + `발급일은 동의 기간이 ${MIN_CONSENT_DAYS}일 이상 확보되는 ${invoiceDayRangeLabel()} 중에서 선택합니다. `
     /* 발급일은 거래처가 고르는 값이다(가입 4단계 · 포털 회사정보 수정) — 직원은 요청을 받았을 때만 바꾼다(약관 v0.3 T28 · 2026-11-11). */
-    + `거래처가 요청한 때에만 변경하세요.`;
+    + `거래처가 요청한 경우에만 변경하세요.`;
 }
 
 const PILL = { "활성": "pill--success", "승인대기": "pill--warn", "반려": "pill--gray", [WITHDRAWN]: "pill--danger" };
@@ -198,7 +198,7 @@ function termsLineParts(client, now) {
      운영자 결정 F2). */
   if (!w) return [{ text: noScheduleLeadOf(client), hot: false }];
   const out = [];
-  if (w.held.length) out.push({ text: `${monthsShort(w.held)} 마감 지남 · 자동 동의 안 함`, hot: true });
+  if (w.held.length) out.push({ text: `${monthsShort(w.held)} 마감 경과 · 자동 동의 미적용`, hot: true });
   const n = w.next;
   if (n) {
     out.push(n.phase === "open"
@@ -334,7 +334,7 @@ export function mount(root, { nav }) {
         <span class="sr-only" id="${why}">${k.reason}</span>`;
     }
     return k.kind === "hide"
-      ? html`<button class="tbl-del" data-action="del" data-id="${c.id}" aria-label="${c.companyName} 목록에서 감추기" title="목록에서 감추기">${icon("trash2", { size: 14 })}</button>`
+      ? html`<button class="tbl-del" data-action="del" data-id="${c.id}" aria-label="${c.companyName} 목록 미노출 처리" title="목록 미노출 처리">${icon("trash2", { size: 14 })}</button>`
       : html`<button class="tbl-del" data-action="del" data-id="${c.id}" aria-label="삭제">${icon("trash2", { size: 14 })}</button>`;
   };
   const columns = [
@@ -352,7 +352,7 @@ export function mount(root, { nav }) {
               <b class="ellipsis">${c.companyName}</b>
               <span class="cli-badge">부서 ${r.count}</span>
             </button>
-            ${!r.open && r.pending ? html`<p class="cli-grpnote">${r.pending}곳 약관 동의 전</p>` : ""}
+            ${!r.open && r.pending ? html`<p class="cli-grpnote">${r.pending}개사 약관 동의 전</p>` : ""}
           </div>`;
         }
         if (r.kind === "child") {
@@ -398,7 +398,7 @@ export function mount(root, { nav }) {
     listNow = new Date();
     listOrders = ordersClientIds();
     const rows = displayRows();
-    if (rows.length === 0) return html`<div class="admin-empty">조건에 맞는 거래처가 없습니다.</div>`;
+    if (rows.length === 0) return html`<div class="admin-empty">조건에 해당하는 거래처가 없습니다.</div>`;
     return tableGrid({
       columns, rows, compact: true,
       rowKey: (r) => (r.kind === "group" ? `g:${r.key}` : r.key),
@@ -623,8 +623,8 @@ export function mount(root, { nav }) {
        있음 · 정산담당자 연락처(010 번호는 숫자 11자리)' 라고 칸이 찬 것을 빈 것으로 셌다). 앞말은 contactPhoneOdd/Long 이 고른다. */
     const billPhoneBad = () => !isEdit && !!bill.phone.trim() && !contactPhoneOk(bill.phone);
     const billPhoneWhy = () => {
-      const lead = contactPhoneOdd(bill.phone) ? "정산담당자 연락처에 다른 글자가 섞였습니다"
-        : contactPhoneLong(bill.phone) ? "정산담당자 연락처 숫자가 너무 많습니다" : "정산담당자 연락처를 끝까지 입력하세요";
+      const lead = contactPhoneOdd(bill.phone) ? "정산담당자 연락처에 허용되지 않는 문자가 포함되었습니다"
+        : contactPhoneLong(bill.phone) ? "정산담당자 연락처 숫자가 너무 많습니다" : "정산담당자 연락처를 모두 입력하세요";
       return `${lead}(${contactPhoneNeed(bill.phone)})`;
     };
     /* 접속 아이디는 유일해야 한다(2026-09-25 — 로그인이 아이디 하나로 거래처를 가린다 · 명세 5.2 UNIQUE).
@@ -645,8 +645,8 @@ export function mount(root, { nav }) {
        혼자 스크롤하고 이력은 눌리지 않는다 — 예전엔 레일이 고정 높이라 이 줄이 자라면 이력이 그만큼 눌렸다).
        '거래처 담당자에게만 전달' 은 레일 맨 아래 안내와 같은 말이라 뺐다. */
     const pwOutText = () => (isEdit
-      ? `임시비밀번호 ${pwShown} · ${pwUntil()}까지 유효 · 창을 닫으면 다시 볼 수 없습니다.`
-      : `임시비밀번호 ${pwShown} · 등록하면 적용됩니다(${pwUntil()}까지 유효). 창을 닫으면 다시 볼 수 없습니다.`);
+      ? `임시비밀번호 ${pwShown} · ${pwUntil()}까지 유효 · 창을 닫으면 다시 확인할 수 없습니다.`
+      : `임시비밀번호 ${pwShown} · 등록하면 적용됩니다(${pwUntil()}까지 유효). 창을 닫으면 다시 확인할 수 없습니다.`);
     /** 지금 저장소의 이 거래처 레코드 — 정산 일정·약관 판정은 저장된 값으로 한다(원장에서 고치는 중인 값이 아니라). */
     const storedRec = () => store.get().clients.find((c) => c.id === form.id) || form;
     /** 이 창에서 원장을 저장하는 길('저장' 버튼). 상태 pill·승인·거부는 이 길이 아니라 아래 writeStatus 다. form 은 창을 연 순간의 사본이라, 발급일을 바꿔 저장하면
@@ -693,7 +693,7 @@ export function mount(root, { nav }) {
       const meta = [form.accountId || "아이디 미정", isEdit ? `가입 ${form.joinDate}` : "신규 등록",
         form.bizNumber ? `사업자 ${form.bizNumber}` : null, `명세서 매월 ${invoiceDayOf(form)}일 · 동의 마감 ${deadlineDayOf(invoiceDayOf(form))}일 13:00`,
         /* 시안 A-12 — **저장된** 값이 켜졌을 때만(저장 전 고른 값은 거래 조건 카드의 '수정됨' 표 · 안내 상자가 말한다) */
-        isEdit && feeStored() ? "추가 배송비 더하지 않음" : null]
+        isEdit && feeStored() ? "추가 배송비 미합산" : null]
         .filter(Boolean).join(" · ");
       return html`
         <div class="ord-hd__l">
@@ -744,7 +744,7 @@ export function mount(root, { nav }) {
                     <span class="ord-menu__row"><span>거래처 삭제</span>${icon("lock", { size: 14 })}</span>
                     <span class="ord-menu__why" id="cli-del-why">${dk.reason}</span>
                   </button>`
-                : html`<button class="ord-menu__item ord-menu__item--danger" role="menuitem" tabindex="-1" data-action="delete">${dk.kind === "hide" ? "목록에서 감추기" : "거래처 삭제"}</button>`}
+                : html`<button class="ord-menu__item ord-menu__item--danger" role="menuitem" tabindex="-1" data-action="delete">${dk.kind === "hide" ? "목록 미노출 처리" : "거래처 삭제"}</button>`}
             </div>` : ""}
           </div>` : ""}
           <button class="ord-iconbtn hm__x" data-action="close" aria-label="닫기">${icon("x", { size: 14 })}</button>
@@ -770,7 +770,7 @@ export function mount(root, { nav }) {
             ? html`<p class="rail-card__v">${b.name || "이름 없음"}${b.role ? html` <em class="rail-card__sub">${b.role}</em>` : ""}</p>
               <p class="rail-card__v2">${b.phone || "연락처 미등록"}</p>`
             : html`<p class="rail-card__v rail-card__v--empty">담당자 없음</p>
-              <p class="rail-card__out">명세서·정산기한 알림을 받을 사람이 없습니다.</p>`}
+              <p class="rail-card__out">명세서·정산기한 알림 수신자가 없습니다.</p>`}
           <button type="button" class="rail-card__btn rail-card__btn--ghost" data-action="go-contacts">
             담당자 관리</button>
         </div>`;
@@ -786,7 +786,7 @@ export function mount(root, { nav }) {
         </div>
         <input class="hm-input" data-bill="name" value="${bill.name}" placeholder="이름" aria-label="정산·회계 담당자 이름" />
         <input class="hm-input" data-bill="phone" value="${bill.phone}" placeholder="010-0000-0000" inputmode="numeric" aria-label="정산·회계 담당자 연락처" />
-        <p class="rail-card__out">거래명세서 발급·동의 마감 알림을 받는 사람입니다.</p>
+        <p class="rail-card__out">거래명세서 발급·동의 마감 알림을 수신하는 담당자입니다.</p>
       </div>`;
 
     /* 변경 이력 — **최근 3건만** 그린다(S-04 2차 시안 ⑪). 시간순이라 최신이 아래이고 그 줄에만 면을 칠한다.
@@ -807,7 +807,7 @@ export function mount(root, { nav }) {
                 <span class="cli-hist__dot cli-hist__dot--${h.tone || "info"}"></span>
                 <span class="cli-hist__lbl" title="${h.label}">${h.label}</span>
                 <span class="cli-hist__at">${h.at}</span></div>`)
-            : html`<p class="cli-hist__empty">이 창에서 한 변경이 여기에 쌓입니다. 이 목록은 창을 닫으면 사라집니다(따로 보관하지 않습니다).</p>`}
+            : html`<p class="cli-hist__empty">이 창에서 변경한 내용이 여기에 기록됩니다. 이 목록은 창을 닫으면 사라집니다(별도로 보관하지 않습니다).</p>`}
         </div>`;
     };
 
@@ -836,8 +836,8 @@ export function mount(root, { nav }) {
       if (!feeChanged()) return "";
       const parts = feeContactParts();
       return html`<div class="cli-fee__note">
-        <p class="cli-fee__nr"><b class="cli-fee__nk">적용 시점</b><span>저장한 뒤 새로 들어오는 주문과 금액을 다시 채울 때부터 적용됩니다. 이미 접수된 주문의 금액은 변경되지 않습니다.</span></p>
-        <p class="cli-fee__nr"><b class="cli-fee__nk">알릴 일</b><span>거래 조건을 변경한 것이므로 정산·회계 담당자에게 이메일로 알려 주세요.${parts.length
+        <p class="cli-fee__nr"><b class="cli-fee__nk">적용 시점</b><span>저장 후 신규 접수 주문과 금액을 다시 계산할 때부터 적용됩니다. 이미 접수된 주문의 금액은 변경되지 않습니다.</span></p>
+        <p class="cli-fee__nr"><b class="cli-fee__nk">안내 사항</b><span>거래 조건이 변경되었으므로 정산·회계 담당자에게 이메일로 안내해 주세요.${parts.length
           ? html`<br /><b class="cli-fee__nv">${parts.map((x, i) => html`${i ? " · " : ""}<span class="cli-fee__nw">${x}</span>`)}</b>`
           : ""}</span></p>
       </div>`;
@@ -845,7 +845,7 @@ export function mount(root, { nav }) {
     const feeBody = () => {
       const skip = !!form.excludeSurcharge;
       const lk = feeLocked();
-      const opts = [["add", "주문 금액에 더함", !skip], ["skip", "더하지 않음", skip]];
+      const opts = [["add", "주문 금액에 합산", !skip], ["skip", "미합산", skip]];
       return html`
         <div class="cli-fee__row">
           <span class="cli-fee__k"><span class="cli-fee__t" id="cli-fee-lbl">지역 추가 배송비</span>
@@ -858,7 +858,7 @@ export function mount(root, { nav }) {
                   aria-checked="${sel ? "true" : "false"}">${label}</button>`)}
           </div>
         </div>
-        <p class="cli-fee__help" id="cli-fee-help">‘더하지 않음’으로 두면 이 거래처의 주문 금액에 지역 추가 배송비를 더하지 않습니다. 배송 불가와 상품 제한은 그대로 적용됩니다.</p>
+        <p class="cli-fee__help" id="cli-fee-help">‘미합산’으로 설정하면 이 거래처의 주문 금액에 지역 추가 배송비를 합산하지 않습니다. 배송 불가와 상품 제한은 동일하게 적용됩니다.</p>
         ${lk ? html`<p class="cli-fee__lock" id="cli-fee-why">${icon("lock", { size: 15 })}<span>${FEE_LOCK}</span></p>` : ""}
         ${/* 상자를 감싼 칸은 늘 있다(role=status) — 안쪽을 넣고 빼야 화면낭독기가 나타난 글을 읽는다(숨긴 상자를 보이게 하는 것은 읽지 않는 경우가 있다) */ ""}
         <div class="cli-fee__live" role="status" data-fee-note data-k="${feeNoteKey()}">${feeNoteBody()}</div>`;
@@ -866,7 +866,7 @@ export function mount(root, { nav }) {
 
     /* ── 레일 ── */
     const railBody = () => html`
-      <div class="ord-side__h"><b class="ord-side__t">계정</b><span class="ord-side__cap">${isEdit ? "아이디 변경 불가" : "새 계정"}</span></div>
+      <div class="ord-side__h"><b class="ord-side__t">계정</b><span class="ord-side__cap">${isEdit ? "아이디 변경 불가" : "신규 계정"}</span></div>
       <div class="rail-card">
         <p class="rail-card__k">접속 아이디</p>
         ${isEdit
@@ -875,7 +875,7 @@ export function mount(root, { nav }) {
         ${/* 탈퇴한 계정은 발급 버튼을 두지 않고 그 이유만 적는다 — 로그인할 수 없는 계정이다. 아이디는 다시 가입할 때도 쓸 수 없다
              (store.accountIdTaken 이 탈퇴한 계정도 '쓰는 중' 으로 친다 · 2026-10-22 결정 A). */ ""}
         ${isEdit && isWithdrawn(storedRec())
-          ? html`<p class="rail-card__out">탈퇴한 계정이라 로그인할 수 없습니다. 이 아이디는 새로 가입할 때도 쓸 수 없습니다.</p>`
+          ? html`<p class="rail-card__out">탈퇴한 계정이라 로그인할 수 없습니다. 이 아이디는 신규 가입 시에도 사용할 수 없습니다.</p>`
           : html`<button type="button" class="rail-card__btn" data-action="reset-pw">임시비밀번호 발급</button>
             ${/* 안내문은 **발급 후에만**(시안). 평소에도 띄워 두면 카드가 늘 3줄이라
                  정작 비밀번호가 찍혔을 때 눈에 들어오지 않는다. */ ""}
@@ -891,7 +891,7 @@ export function mount(root, { nav }) {
       const bad = billPhoneBad();
       const mailBad = emailBad();
       const taken = idTaken();
-      const stat = m.length ? `필수 ${m.length}개 비어 있음 · ${m.join(" · ")}${bad ? ` · ${billPhoneWhy()}` : ""}${mailBad ? `${bad ? ". " : " · "}${EMAIL_WHY}` : ""}`
+      const stat = m.length ? `필수 ${m.length}개 미입력 · ${m.join(" · ")}${bad ? ` · ${billPhoneWhy()}` : ""}${mailBad ? `${bad ? ". " : " · "}${EMAIL_WHY}` : ""}`
         : bad ? billPhoneWhy()
         : mailBad ? EMAIL_WHY
         : taken ? `접속 아이디(${String(form.accountId).trim()})는 이미 사용 중입니다`
@@ -928,8 +928,8 @@ export function mount(root, { nav }) {
         : html`<span>연락 <b class="cli-tb__dday">정산 담당자 없음</b></span>`;
       /* 탈퇴한 거래처는 이 배너가 없다 — termsPending 이 탈퇴 계정을 빼므로 위에서 돌아간다(2026-10-22 결정 A · 예전 '정지 중이라
          로그인할 수 없고 정지를 풀어야 약관 동의를 받을 수 있다' 문장(2026-10-16 결정 E)은 정지가 없어져 지웠다). */
-      const pwCap = pwShown && isEdit ? `발급 완료 · ${pwUntil()}까지 유효` : "24시간 유효 · 연락할 때 새로 발급";
-      const pwTail = "임시비밀번호는 24시간만 유효하니 연락할 때 새로 발급하세요.";
+      const pwCap = pwShown && isEdit ? `발급 완료 · ${pwUntil()}까지 유효` : "24시간 유효 · 연락할 때 재발급";
+      const pwTail = "임시비밀번호는 24시간만 유효하므로 연락할 때 재발급하세요.";
       let facts = "";
       let foot;
       if (!w) {
@@ -937,29 +937,29 @@ export function mount(root, { nav }) {
            들므로(2026-10-23 운영자 결정 D2) '주문이 생기면' 이 아니라 '주문이 배송완료되면' 이다(termsWatchOf 가 null · 예전 '주문이 생기면' 은
            주문이 있는데도 없다는 말로 읽혔다 · 2026-10-23 검증). 첫 마디는 목록 한 줄과 같은 판정이다(noScheduleLeadOf — 배송 전 주문만
            있으면 '아직 배송완료된 주문이 없어' · 주문 0건 · 0원 주문만이면 '아직 거래가 없어' · 2026-10-23 운영자 결정 F2). */
-        foot = `${noScheduleLeadOf(rec)}. 주문이 배송완료되면 배송일이 속한 달의 다음 달 ${invoiceDayOf(rec)}일 10:00에 첫 명세서가 발급되고, `
-          + "그 달 마감까지 약관 동의가 없으면 자동 동의되지 않습니다. 임시비밀번호는 24시간만 유효합니다.";
+        foot = `${noScheduleLeadOf(rec)}. 주문이 배송완료되면 배송일이 속한 월의 익월 ${invoiceDayOf(rec)}일 10:00에 첫 명세서가 발급되고, `
+          + "해당 월 마감까지 약관 동의가 없으면 자동 동의되지 않습니다. 임시비밀번호는 24시간만 유효합니다.";
       } else {
         const n = w.next;
         const heldOne = w.held.length === 1 ? w.held[0] : null;
         facts = html`
           ${/* 지난 달은 한 줄을 통째로 쓴다 — 다음 명세서의 '동의 마감'과 한 줄에 섞이면 어느 달의 마감인지 흐려진다. */ ""}
           ${w.held.length ? html`<span class="cli-tb__held"><b>${monthsShort(w.held)}</b>${heldOne ? html` 동의 마감 <b>${fmtKoShortTime(heldOne.deadline)}</b>` : ""}
-            <b class="cli-tb__dday">마감 지남 · 자동 동의 안 함</b></span>` : ""}
+            <b class="cli-tb__dday">마감 경과 · 자동 동의 미적용</b></span>` : ""}
           ${n ? html`<span>${n.first ? "첫" : "다음"} 명세서 <b>${fmtKoShortTime(n.issueAt)}</b>${n.phase === "open"
             ? html` <b class="cli-tb__dday">발급 완료</b>`
             : html` 발급 <b class="cli-tb__dday">${/* '발급 오늘 발급' 이 되지 않게(목록의 ddayText 는 앞에 '발급' 이 없다) */ n.dDay <= 0 ? "오늘" : `D-${n.dDay}`}</b>`}</span>
             <span>동의 마감 <b>${fmtKoShortTime(n.deadline)}</b></span>` : ""}
           ${contact}`;
         foot = w.held.length
-          ? `${monthsShort(w.held)}은 약관 동의 전에 마감이 지나 자동 동의되지 않았습니다. 거래처가 약관에 동의한 뒤 거래명세서에서 직접 동의해야 계산서가 발급됩니다. `
+          ? `${monthsShort(w.held)}은 약관 동의 전에 마감이 경과하여 자동 동의되지 않았습니다. 거래처가 약관에 동의한 후 거래명세서 조회에서 직접 동의해야 계산서가 발급됩니다. `
             + (n ? "다음 명세서도 마감까지 약관 동의가 없으면 자동 동의되지 않습니다. " : "")
             + pwTail
           /* 동의를 기다리는 달이 하나도 없는 경우 — 거래가 0원 주문뿐이라 발행과 함께 닫혔다(가입 혜택 '1회 무료').
              '이 달은' 이라고 하면 가리킬 달이 없다(실측) — 거래 없음 문구에서 '아직 거래가 없어'만 뺀 말로 잇는다. */
-          : !n ? `주문이 배송완료되면 배송일이 속한 달의 다음 달 ${invoiceDayOf(rec)}일 10:00에 명세서가 발급되고, `
-            + "그 달 마감까지 약관 동의가 없으면 자동 동의되지 않습니다. " + pwTail
-          : "마감까지 약관 동의가 없으면 이 달은 자동 동의되지 않습니다. " + pwTail;
+          : !n ? `주문이 배송완료되면 배송일이 속한 월의 익월 ${invoiceDayOf(rec)}일 10:00에 명세서가 발급되고, `
+            + "해당 월 마감까지 약관 동의가 없으면 자동 동의되지 않습니다. " + pwTail
+          : "마감까지 약관 동의가 없으면 해당 월은 자동 동의되지 않습니다. " + pwTail;
       }
       return html`
         <div class="cli-banner cli-banner--terms">
@@ -978,7 +978,7 @@ export function mount(root, { nav }) {
       ${isEdit && form.status === "승인대기" ? html`
         <div class="cli-banner cli-banner--wait">
           ${/* ① 끝 괄호 — 사업자등록증에 주민등록번호가 보이면 가린 파일로 바꾼다(약관 v0.3 P6 · 2026-11-11 — 주민등록번호는 모으지 않는다) */ ""}
-          <span class="cli-banner__msg"><b>가입 승인 심사</b> · ① 사업자등록증의 사업자번호·대표자명 확인(주민등록번호가 보이면 가린 파일로 바꾸세요)
+          <span class="cli-banner__msg"><b>가입 승인 심사</b> · ① 사업자등록증의 사업자번호·대표자명 확인(주민등록번호가 표시되어 있으면 가린 파일로 교체하세요)
             ② 단가 조정 <em class="cli-banner__state">${priceState(form.id)}</em> ③ 승인</span>
           <span class="cli-banner__acts">
             <button class="cli-banner__btn cli-banner__btn--rej" data-action="reject">거부</button>
@@ -990,7 +990,7 @@ export function mount(root, { nav }) {
         <div class="cli-banner cli-banner--rej"><span class="cli-banner__msg"><b>거부 사유</b> · ${form.rejectReason}</span></div>` : ""}
       ${/* 등록 직후 → 약관 동의 전 순(S-04 시안). 가입 심사 배너가 먼저다 — 그 거래처의 지금 할 일이 승인이다. */ ""}
       ${isEdit && justCreated ? html`
-        <div class="cli-banner cli-banner--new" role="status"><span class="cli-banner__msg"><b>방금 등록했습니다.</b> 아이디 <b>${form.accountId}</b>와
+        <div class="cli-banner cli-banner--new" role="status"><span class="cli-banner__msg"><b>방금 등록했습니다.</b> 아이디(<b>${form.accountId}</b>)와
           임시비밀번호를 거래처 담당자에게 전달하세요. 첫 로그인 때 이용약관에 동의합니다.</span></div>` : ""}
       ${isEdit ? termsBanner() : ""}`;
 
@@ -1010,7 +1010,7 @@ export function mount(root, { nav }) {
                 <textarea data-cf="clientNote" rows="8" placeholder="예) 상품금액 75,000원으로 기재, 무조건 특대상품 발송">${form.clientNote ?? ""}</textarea>
                 ${/* 거래 조건은 개별 약정이라 정하거나 바꾸면 알린다(약관 v0.3 T34 · V10-19 — 계산서 이메일로 · 보낸 날은 영업 메모에 · 2026-11-11) */ ""}
                 <p class="cli-note__help">메모가 아니라 이 거래처에만 적용되는 상품·금액·절차 규칙입니다. 한 줄에 한 규칙.
-                  정하거나 변경하면 정산·회계 담당자에게 이메일로 알려 주세요.</p>
+                  정하거나 변경하면 정산·회계 담당자에게 이메일로 안내해 주세요.</p>
               </div>
               <div class="cli-fee" data-slot="fee">${feeBody()}</div>
             </div>
@@ -1137,7 +1137,7 @@ export function mount(root, { nav }) {
         ? `이미 등록된 사업자번호입니다 · ${d[0].companyName}(${d.map((x) => x.department || "계정 구분 없음").join(", ")})`
         : "";
       const hd = qs(panel, "[data-hint='department']");
-      if (hd) hd.textContent = d.length ? "같은 사업자번호가 있어 계정 구분이 필요합니다. 목록에서 이 값으로 나뉩니다." : "";
+      if (hd) hd.textContent = d.length ? "동일한 사업자번호가 있어 계정 구분이 필요합니다. 목록에서 이 항목으로 구분됩니다." : "";
       const dep = qs(panel, "[data-cf='department']");
       if (dep) dep.classList.toggle("is-warn", d.length > 0 && !String(form.department ?? "").trim());
       const ce = qs(panel, "[data-cf='ceoName']");
@@ -1390,7 +1390,7 @@ export function mount(root, { nav }) {
     });
     on(panel, "click", "[data-action='close']", () => closeModal());
     on(panel, "click", "[data-action='save']", () => {
-      if (missing().length) { toast("필수 항목을 채워야 저장됩니다", "warn"); return; }
+      if (missing().length) { toast("필수 항목을 입력해야 저장됩니다", "warn"); return; }
       if (billPhoneBad()) { toast(billPhoneWhy(), "warn"); return; }
       if (emailBad()) { toast(EMAIL_WHY, "warn"); return; }
       if (idTaken()) { toast("이미 사용 중인 접속 아이디입니다", "warn"); return; }
@@ -1425,7 +1425,7 @@ export function mount(root, { nav }) {
       savedAt = nowHM();
       Object.keys(touched).forEach((k) => delete touched[k]);
       if (created || otherTouched || !feeMoved) push(created ? "거래처 등록" : "거래처 정보 저장", "ok");
-      if (feeMoved) push(`추가 배송비 더하지 않음 · ${form.excludeSurcharge ? "켬" : "끔"}`, "info");
+      if (feeMoved) push(`추가 배송비 미합산 · ${form.excludeSurcharge ? "적용" : "해제"}`, "info");
       if (created || feeMoved) renderHd(); // 머리 한 줄 끝 '추가 배송비 더하지 않음' 은 저장된 값을 말한다
       syncFee(); // '수정됨' 표 · 안내 상자를 걷는다(저장된 값과 같아졌다)
       /* 저장한 발급일이 약관 배너의 일정을 바꾼다(배너는 저장된 레코드로 계산한다) — 수정 저장 때도 다시 그린다. */
@@ -1455,7 +1455,7 @@ export function mount(root, { nav }) {
   }
   function priceState(id) {
     const n = customPriceCount(id);
-    return n ? `맞춤 ${n}종` : "아직 없음 · 정가";
+    return n ? `맞춤 ${n}종` : "미등록 · 정가";
   }
   function goPricing(id) {
     setFocusClient("pricing", id);
@@ -1493,18 +1493,18 @@ export function mount(root, { nav }) {
     const HINT_ON = "탈퇴 처리를 진행할 수 있습니다";
     const d = openDialog({
       eyebrow: client.accountId || client.companyName,
-      title: `${client.companyName} 거래처를 탈퇴 처리할까요?`,
+      title: `${client.companyName} 거래처를 탈퇴 처리하시겠습니까?`,
       width: 480,
       onClose,
       body: html`
-        <p class="dlg-desc">탈퇴하면 이 계정으로 <b>로그인할 수 없고, 되돌릴 수 없습니다.</b>
-          지난 주문 · 거래명세서 · 계산서 · 입금 기록은 그대로 남습니다.
-          다시 이용하려면 다른 아이디로 새로 가입해야 합니다${/* 조사는 '아이디' 에 붙인다 — 아이디 글자에 붙이면 받침에 따라
+        <p class="dlg-desc">탈퇴하면 이 계정으로 <b>로그인할 수 없고, 복구할 수 없습니다.</b>
+          지난 주문 · 거래명세서 · 계산서 · 입금 기록은 유지됩니다.
+          다시 이용하려면 다른 아이디로 신규 가입해야 합니다${/* 조사는 '아이디' 에 붙인다 — 아이디 글자에 붙이면 받침에 따라
             틀린 말이 된다('nurisol는' · 'hanbit는'). 괄호 뒤 조사는 괄호 앞 낱말('아이디는')로 읽힌다. */ ""}${client.accountId
-            ? html`. 쓰던 접속 아이디(<b>${client.accountId}</b>)는 다시 쓸 수 없습니다` : ""}.</p>
+            ? html`. 사용하던 접속 아이디(<b>${client.accountId}</b>)는 다시 사용할 수 없습니다` : ""}.</p>
         <button class="dlg-check" data-action="ack" aria-pressed="false">
           <span class="dlg-check__box" aria-hidden="true"></span>
-          <span>되돌릴 수 없음을 확인했습니다</span>
+          <span>복구할 수 없음을 확인했습니다</span>
         </button>`,
       hint: HINT_OFF,
       hintBlock: true,
@@ -1541,16 +1541,16 @@ export function mount(root, { nav }) {
     const HINT_ON = "거부하면 상태가 '반려'로 변경되고 신청자에게 알림톡이 발송됩니다";
     const d = openDialog({
       eyebrow: client.companyName,
-      title: "가입을 거부할까요?",
+      title: "가입을 거부하시겠습니까?",
       width: 480,
       bodyClass: "dlg-body--sections",
       body: html`
-        <p class="dlg-desc"><b>${client.companyName}</b>의 가입 신청을 반려합니다. 신청자는 로그인할 수 없고, 로그인을 시도하면 이 사유를 봅니다.</p>
+        <p class="dlg-desc"><b>${client.companyName}</b>의 가입 신청을 반려합니다. 신청자는 로그인할 수 없으며, 로그인을 시도하면 이 사유가 표시됩니다.</p>
         <section>
-          ${dlgRule({ t: "거부 사유", cap: "신청자에게 그대로 전달됩니다" })}
+          ${dlgRule({ t: "거부 사유", cap: "입력한 내용이 신청자에게 전달됩니다" })}
           <div class="dlg-rows">
             ${dlgRow({ k: "사유", req: true, top: true, htmlFor: "reject-reason",
-              v: html`<textarea class="ord-in" id="reject-reason" data-reason rows="3" placeholder="예) 사업자등록증과 입력한 사업자번호가 다릅니다"></textarea>` })}
+              v: html`<textarea class="ord-in" id="reject-reason" data-reason rows="3" placeholder="예) 사업자등록증과 입력한 사업자번호가 일치하지 않습니다"></textarea>` })}
           </div>
         </section>`,
       hint: HINT_OFF,
@@ -1603,7 +1603,7 @@ export function mount(root, { nav }) {
   function removeOrHide(client, kind) {
     if (kind === "hide") {
       store.hideClient(client.id);
-      toast(`${client.companyName} 거래처를 목록에서 감췄습니다. 지난 주문·정산 기록은 그대로 남습니다.`, "warn");
+      toast(`${client.companyName} 거래처를 목록 미노출 처리했습니다. 지난 주문·정산 기록은 유지됩니다.`, "warn");
     } else {
       store.removeClient(client.id);
       toast(`${client.companyName} 거래처를 삭제했습니다`, "warn");

@@ -79,7 +79,7 @@ function spanText(ms) {
    (예전 '마감 안내가 전달되지 않았습니다'(고지 미도달)는 2026-10-23 운영자 결정 D1 로, '마감 때 이용이 정지되어 있었습니다' 는
    2026-10-22 결정 A 로 지웠다 — 그런 달은 이제 마감에 평소대로 자동 동의된다.) */
 const HOLD_TITLE = {
-  TERMS_NOT_AGREED: "약관 동의 전에 마감이 지났습니다",
+  TERMS_NOT_AGREED: "약관 동의 전에 마감되었습니다",
 };
 /* 고객센터 줄의 갈래(시안) — 자동 동의되지 않은 달(약관 동의 전)은 '문의', 금액이 바뀐 달·고쳐서 0원이 된 달은 '내역이 다르면'.
    그 밖의 갈래에는 없다. 카카오톡 채널을 앞에 두고 고객센터 번호를 함께 적는다(2026-10-23 운영자 결정 D5 — 예전엔 '내역이 다르면
@@ -93,7 +93,7 @@ const HELP_ASK = "ask";
 const HELP_DIFF = "diff";
 const kakaoLink = () => html`<a class="iv-help__nw" href="${CS_KAKAO_URL}" target="_blank" rel="noopener" title="카카오톡 채널 채팅 열기 · 새 창"><b>${CS_KAKAO}</b></a>`;
 const helpLine = (kind) => (kind === HELP_DIFF
-  ? html`내역이 다르면 ${kakaoLink()} 또는 <span class="iv-help__nw">고객센터 <b>${CS_PHONE}</b>에</span> 알려 주세요`
+  ? html`내역이 일치하지 않으면 ${kakaoLink()} 또는 <span class="iv-help__nw">고객센터 <b>${CS_PHONE}</b>에</span> 문의해 주세요`
   : html`문의 · ${kakaoLink()} · <span class="iv-help__nw">고객센터 <b>${CS_PHONE}</b></span>`);
 
 /* ── 엑셀 스타일 팔레트(ARGB) · tokens.css 브랜드값 미러링 ────────
@@ -253,10 +253,10 @@ export function mount(root) {
      말한다(시안은 '자동이면 …' 이지만 1차 자동 결정을 지킨다).
      ⚠️ html`` 은 Date 를 String(date) 로 찍는다 — 반드시 포맷해서 넣는다. */
   function writtenOf(s, now) {
-    if (s.group === "early") return `${fmtKoShortY(periodEnd(s.period), now)} · 이용한 달의 말일`;
-    if (s.agreedAt) return `${fmtKoShortY(s.agreedAt, now)} · 동의한 날`;
-    if (s.autoAgreeHold) return `동의한 날 · 오늘 동의하면 ${fmtKoShortY(now)}`;
-    return `동의한 날 · 자동이면 ${fmtKoShortY(s.deadline, now)}`;
+    if (s.group === "early") return `${fmtKoShortY(periodEnd(s.period), now)} · 이용 월의 말일`;
+    if (s.agreedAt) return `${fmtKoShortY(s.agreedAt, now)} · 동의일`;
+    if (s.autoAgreeHold) return `동의일 · 오늘 동의하면 ${fmtKoShortY(now)}`;
+    return `동의일 · 자동이면 ${fmtKoShortY(s.deadline, now)}`;
   }
   /** 정산 상태 → 카드 갈래. btn: "on"(동의 가능) · "off"(잠금 — 이유는 제목·설명이 말한다) · "none"(버튼 없음).
    *  help: 고객센터 줄의 갈래 HELP_ASK · HELP_DIFF(없으면 그 줄이 없다 — helpLine).
@@ -269,13 +269,13 @@ export function mount(root) {
     if (s.status === "SCHEDULED") {
       return {
         badge: ["발행 전", "gray"], title: "아직 발행 전입니다",
-        body: `이 달의 거래명세서는 ${fmtKoShortTimeY(s.issueAt, now)}에 발급됩니다. 발급되면 내용을 확인하고 동의할 수 있습니다.`, btn: "off",
+        body: `해당 월의 거래명세서는 ${fmtKoShortTimeY(s.issueAt, now)}에 발급됩니다. 발급되면 내용을 확인하고 동의할 수 있습니다.`, btn: "off",
       };
     }
     /* 0원 주문만 있는 달도 이 갈래다(2026-10-22 운영자 결정 B — 거래 없는 달과 구별하지 않는다). 그 달에도 맞는 말이 되게
        '배송한 주문이 없는 달은' 대신 '청구할 거래가 없는 달은' 이라고 쓴다(0원 주문은 배송했지만 청구할 것이 없다 — 검증 2026-10-22). */
     if (s.status === "NONE") {
-      return { badge: ["해당 없음", "gray"], title: "이 달은 거래가 없습니다", body: "청구할 거래가 없는 달은 발급할 계산서가 없습니다.", btn: "off" };
+      return { badge: ["해당 없음", "gray"], title: "해당 월은 거래가 없습니다", body: "청구할 거래가 없는 월은 발급할 계산서가 없습니다.", btn: "off" };
     }
     /* 발급 뒤 고쳐서 0원 — 마감까지 동의대기(동의는 받지 않는다 · open:false), 마감에 계산서 없이 닫힌다(시안 c-zero-now).
        닫힌 뒤(PAID)는 시안에 없는 상태라 같은 갈래를 과거형으로 말한다. 줄이 다 빠진 달(취소·삭제)도 이 갈래다 —
@@ -285,8 +285,8 @@ export function mount(root) {
       const when = fmtKoShortTimeY(s.zeroCloseAt, now);
       return {
         badge: ["0원 · 계산서 없음", "gray"], title: "청구 금액이 0원으로 변경되었습니다",
-        body: `발급 뒤 내역이 수정되어 이 달은 계산서 발급 동의가 필요 없습니다. ${when} 마감에 계산서 없이 ${closed ? "닫혔습니다" : "닫힙니다"}.`,
-        facts: [["남은 거래", s.count ? `${s.count}건 · 0원 주문` : "0건"], ["마감", `${when} · 계산서 없이 닫힘`]],
+        body: `발급 후 내역이 수정되어 해당 월은 계산서 발급 동의가 필요 없습니다. ${when} 마감에 계산서 미발급으로 ${closed ? "종결되었습니다" : "종결됩니다"}.`,
+        facts: [["잔여 거래", s.count ? `${s.count}건 · 0원 주문` : "0건"], ["마감", `${when} · 계산서 미발급 종결`]],
         btn: "none", help: HELP_DIFF,
       };
     }
@@ -294,15 +294,15 @@ export function mount(root) {
       /* 마감이 지났지만 자동 동의되지 않은 달 — '…까지 동의가 없으면 자동 동의' 는 이 달에 거짓이다. 이유를 말하고 지금 받는다. */
       return {
         badge: ["동의 필요", "orange"], title: HOLD_TITLE[s.autoAgreeHold] || HOLD_TITLE.TERMS_NOT_AGREED,
-        body: "그래서 자동 동의되지 않았습니다. 내용을 확인하시고 동의해 주세요. 마감이 지났어도 지금 동의할 수 있습니다.",
-        facts: [["동의 마감", `${fmtKoShortTimeY(s.deadline, now)} · 지남`], ["작성일자", writtenOf(s, now)]],
+        body: "따라서 자동 동의되지 않았습니다. 내용을 확인하시고 동의해 주세요. 마감이 경과했어도 지금 동의할 수 있습니다.",
+        facts: [["동의 마감", `${fmtKoShortTimeY(s.deadline, now)} · 경과`], ["작성일자", writtenOf(s, now)]],
         btn: "on", help: HELP_ASK,
       };
     }
     if (s.status === "AWAITING_AGREEMENT") {
       const left = s.deadline.getTime() - now.getTime();
       /* 마감 24시간 전부터 남은 시간을 빨갛게(시안 · S-01·S-03 과 같은 기준). */
-      const due = ["동의 마감", `${fmtKoShortTimeY(s.deadline, now)} · ${spanText(left)} 남음`, left <= DAY];
+      const due = ["동의 마감", `${fmtKoShortTimeY(s.deadline, now)} · 잔여 ${spanText(left)}`, left <= DAY];
       /* 마감 하루 전 안내가 닿지 않은 달도 마감에 자동 동의된다(2026-10-23 운영자 결정 D1 — 예전엔 그 달에서 이 줄을 뺐다) */
       const auto = ["마감까지 동의가 없으면", "그 시각에 자동 동의"];
       const written = ["작성일자", writtenOf(s, now)];
@@ -311,9 +311,9 @@ export function mount(root) {
         /* 금액이 바뀐 달(시안 c-changed-before). 수정 마감이 지난 뒤는 시안에 없는 상태라 같은 사실을 지난 일로 말한다. */
         return {
           badge: ["동의 필요", "orange"], title: "금액이 변경되었습니다. 확인하고 동의해 주세요",
-          body: `발급 뒤 내역이 수정되었습니다. 지금 금액으로 계산서(면세)가 발급되며, ${s.editable
-            ? `수정 마감(${lock}) 뒤에는 금액이 더 변경되지 않습니다.`
-            : `수정 마감(${lock})이 지나 금액이 더 변경되지 않습니다.`}`,
+          body: `발급 후 내역이 수정되었습니다. 지금 금액으로 계산서(면세)가 발급되며, ${s.editable
+            ? `수정 마감(${lock}) 이후에는 금액이 더 변경되지 않습니다.`
+            : `수정 마감(${lock})이 경과하여 금액이 더 변경되지 않습니다.`}`,
           facts: [["발급 때 금액", won(s.issuedAmount)], due, auto, written],
           btn: "on", help: HELP_DIFF,
         };
@@ -332,7 +332,7 @@ export function mount(root) {
     if (s.status === "AGREED") {
       return {
         badge: ["발급 중", "gray"], title: auto ? "마감 시각에 자동 동의되었습니다" : "계산서 발급에 동의했습니다",
-        body: "계산서를 발급하고 있습니다. 발급되면 정산·회계 담당자에게 카카오톡으로 알려 드립니다.",
+        body: "계산서를 발급하고 있습니다. 발급되면 정산·회계 담당자에게 카카오톡으로 안내해 드립니다.",
         facts: [["동의 일시", agreed], ["작성일자", writtenOf(s, now)]], btn: "none",
       };
     }
@@ -369,8 +369,8 @@ export function mount(root) {
      '발급대기 · 동의 후 발급' 이라 동의 전인 것은 보인다). 금액이 바뀐 달이면 '발급 때 → 지금' 줄을 붙인다(시안). */
   function stripBody() {
     const s = settle();
-    if (s.status === "SCHEDULED") return html`<p class="iv-strip">발행 전이라 내려받을 수 없습니다. ${fmtKoShortTimeY(s.issueAt)}에 발급됩니다</p>`;
-    if (s.status === "NONE") return html`<p class="iv-strip">거래가 없는 달이라 PDF · EXCEL · 열람링크를 쓸 수 없습니다</p>`;
+    if (s.status === "SCHEDULED") return html`<p class="iv-strip">발행 전이라 다운로드할 수 없습니다. ${fmtKoShortTimeY(s.issueAt)}에 발급됩니다</p>`;
+    if (s.status === "NONE") return html`<p class="iv-strip">거래가 없는 월이라 PDF · EXCEL · 열람링크를 사용할 수 없습니다</p>`;
     if (s.docStamp) {
       const chg = amountChangeLine(s);
       return html`<p class="iv-strip iv-strip--draft">'${DOC_STAMP}' 문구가 PDF · EXCEL · 열람링크에 출력 시각과 함께 표기됩니다${chg ? ` · ${chg}` : ""}</p>`;
@@ -386,8 +386,8 @@ export function mount(root) {
     /* '로그인 뒤에도' 는 로그인 화면을 거쳐 왔을 때만 붙인다 — 이미 로그인돼 있었으면 거짓이 된다.
        못 찾았을 때 연 달은 latestInvoiceKey — 오늘이 속한 달까지 중 가장 최근 명세서다(시안 문장). */
     const [t, b] = a.ok
-      ? ["카카오톡 알림에서 바로 열었습니다.", a.viaLogin ? `로그인 뒤에도 알림이 가리킨 ${label} 명세서를 그대로 열었습니다.` : `알림이 가리킨 ${label} 명세서를 열었습니다.`]
-      : ["알림 주소의 달을 찾지 못했습니다.", `오늘이 속한 달까지 중 가장 최근 명세서(${label})를 열었습니다.`];
+      ? ["카카오톡 알림에서 바로 열었습니다.", a.viaLogin ? `로그인 후에도 알림이 가리킨 ${label} 명세서를 열었습니다.` : `알림이 가리킨 ${label} 명세서를 열었습니다.`]
+      : ["알림 주소의 월을 확인할 수 없습니다.", `당월까지의 명세서 중 가장 최근 명세서(${label})를 열었습니다.`];
     return html`
       <div class="iv-arrive" role="status" data-slot="arrive">
         <span class="iv-arrive__t"><b>${t}</b> <span>${b}</span></span>
@@ -621,7 +621,7 @@ export function mount(root) {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1500);
-      toast(d.stamp ? `EXCEL을 내려받습니다. 2행에 '${d.stamp.text} · 출력 시각'이 표기됩니다` : "EXCEL 파일을 내려받았습니다");
+      toast(d.stamp ? `EXCEL을 다운로드합니다. 2행에 '${d.stamp.text} · 출력 시각'이 표기됩니다` : "EXCEL 파일을 다운로드했습니다");
     } catch (err) {
       console.error("EXCEL 생성 오류:", err);
       toast("EXCEL 생성 중 오류가 발생했습니다", "warn");
@@ -654,7 +654,7 @@ export function mount(root) {
       /* 화면을 연 채 마감(13:00)이 지나 카드가 옛 갈래('동의 필요' + 살아 있는 버튼)로 남아 있었다 — 눌러도 아무 일이 없었다
          (2026-10-17 실측). 지금 값으로 다시 그리고, 창을 연 사이 마감이 지났을 때와 같은 말로 알린다. */
       renderMonth();
-      toast(s0.mode === "auto" ? "동의 마감이 지나 자동 동의로 처리되었습니다" : "동의할 수 없는 상태로 변경되었습니다", "warn");
+      toast(s0.mode === "auto" ? "동의 마감이 경과하여 자동 동의로 처리되었습니다" : "동의할 수 없는 상태로 변경되었습니다", "warn");
       refocus(false);
       return;
     }
@@ -664,15 +664,15 @@ export function mount(root) {
     let ack = false;
     const period = `${periodLabel(ym())} 귀속`;
     const HINT_OFF = "확인에 체크해야 발급됩니다";
-    const HINT_ERR = "새 금액에 다시 체크해야 발급됩니다";
+    const HINT_ERR = "변경된 금액에 다시 체크해야 발급됩니다";
     const HINT_ON = "동의하면 바로 발급을 시작합니다";
     const line = s0.autoAgreeHold
-      ? ["자동 동의되지 않은 명세서", "마감이 지나 자동 동의되지 않은 명세서입니다. 지금 동의하시면 계산서가 발급됩니다."]
+      ? ["자동 동의되지 않은 명세서", "마감이 경과하여 자동 동의되지 않은 명세서입니다. 지금 동의하시면 계산서가 발급됩니다."]
       : ["자동 동의", `${fmtKoShortTimeY(s0.deadline, now)}까지 동의하지 않아도 그 시각에 자동 동의됩니다.`];
     /* 창의 작성일자는 **지금 동의하면 실제로 찍힐 날짜**다(2026-10-16 결정) — 11~25일 그룹은 동의한 날 = 오늘.
        카드는 시안 문장 그대로('동의한 날 · 자동이면 …')지만, 동의 버튼을 누르기 직전의 창이 '자동이면 10월 28일' 이라고
        말하면 오늘 동의하는 사람에게 다른 날짜를 보여 주게 된다. 1~7일 그룹은 배송한 달 말일 그대로(동의 시점과 무관). */
-    const writtenNow = s0.group === "early" ? writtenOf(s0, now) : `${fmtKoShortY(now)} · 동의한 날(오늘)`;
+    const writtenNow = s0.group === "early" ? writtenOf(s0, now) : `${fmtKoShortY(now)} · 동의일(오늘)`;
     const recapBody = (s) => html`
       <div><span>귀속 · 배송완료 기준</span><b>${period}</b></div>
       <div><span>거래 건수</span><b class="num">${s.count}건</b></div>
@@ -681,16 +681,16 @@ export function mount(root) {
         ? html`<div class="iv-recap__was"><span>동의하려던 금액</span><b class="num">${won(err.was)}</b></div>`
         : s.changed ? html`<div class="iv-recap__was"><span>발급 때 금액</span><b class="num">${won(s.issuedAmount)}</b></div>` : ""}
       <div class="iv-recap__total"><span>${err ? "지금 금액 · 다시 확인" : s.changed ? "지금 금액" : "발급 금액"}</span><b class="num">${won(shown)}</b></div>`;
-    const ackLabel = () => (err ? `새 금액 ${won(shown)}을 확인했고 되돌릴 수 없음에 동의합니다` : "금액을 확인했고 되돌릴 수 없음에 동의합니다");
+    const ackLabel = () => (err ? `변경된 금액 ${won(shown)}을 확인했고 취소할 수 없음에 동의합니다` : "금액을 확인했고 취소할 수 없음에 동의합니다");
     const errBox = () => html`
       <div class="iv-agerr" role="alert">
         <b class="iv-agerr__t">금액이 변경되었습니다. 다시 확인해 주세요</b>
-        <p class="iv-agerr__p">동의하려던 금액 ${won(err.was)} → 지금 ${won(shown)}${err.at ? ` (${fmtKoShortTimeY(err.at, now)} 수정)` : ""}. 새 금액을 확인하고 다시 체크해 주세요.</p>
+        <p class="iv-agerr__p">동의하려던 금액 ${won(err.was)} → 지금 ${won(shown)}${err.at ? ` (${fmtKoShortTimeY(err.at, now)} 수정)` : ""}. 변경된 금액을 확인하고 다시 체크해 주세요.</p>
       </div>`;
     let closingByCode = false;
     dlg = openDialog({
       eyebrow: `${period} · ${won(shown)}`,
-      title: "계산서 발급에 동의할까요?",
+      title: "계산서 발급에 동의하시겠습니까?",
       width: 520,
       /* 패널 높이 상한을 시안대로 '오버레이 안쪽 전체'로(invoice.css `.modal-panel--ivagree`) — 공용 88vh 면 1280x720 거부 창에서
          경고 상자 윗줄이 스크롤 밖으로 밀렸다(실측 21px). */
@@ -698,7 +698,7 @@ export function mount(root) {
       bodyClass: "iv-agdlg",
       body: html`
         <div data-slot="agerr" hidden></div>
-        <p class="dlg-desc"><b>동의 후에는 되돌릴 수 없습니다.</b> 이 금액 그대로 계산서(면세)가 발급되고,
+        <p class="dlg-desc"><b>동의 후에는 취소할 수 없습니다.</b> 이 금액으로 계산서(면세)가 발급되고,
           명세서 내용은 더 이상 변경되지 않습니다.</p>
         <div class="iv-recap" data-slot="recap">${recapBody(s0)}</div>
         ${line ? html`<div class="iv-line"><b>${line[0]}</b>${line[1]}</div>` : ""}
@@ -779,7 +779,7 @@ export function mount(root) {
       closeByCode();
       renderMonth();
       if (!res) {
-        toast(settle().mode === "auto" ? "동의 마감이 지나 자동 동의로 처리되었습니다" : "동의할 수 없는 상태로 변경되었습니다", "warn");
+        toast(settle().mode === "auto" ? "동의 마감이 경과하여 자동 동의로 처리되었습니다" : "동의할 수 없는 상태로 변경되었습니다", "warn");
         refocus(false);
         return;
       }
@@ -837,7 +837,7 @@ export function mount(root) {
         if (!el) throw new Error("invoice doc not rendered");
         /* 팝업이 막히면 printInvoiceDoc 이 경고창을 띄우고 false — '내려받습니다' 토스트를 함께 띄우면 거짓이 된다. */
         if (printInvoiceDoc(el, `거래명세서_${state.year}_${state.month}`) === false) return;
-        toast(d.stamp ? `PDF를 내려받습니다. '${d.stamp.text} · ${d.stamp.printedAt} 출력'이 표기됩니다` : "PDF 다운로드를 시작했습니다");
+        toast(d.stamp ? `PDF를 다운로드합니다. '${d.stamp.text} · ${d.stamp.printedAt} 출력'이 표기됩니다` : "PDF 다운로드를 시작했습니다");
       } catch (err) { console.error("PDF 생성 오류:", err); toast("PDF 생성 중 오류가 발생했습니다", "warn"); }
       return;
     }
@@ -849,7 +849,7 @@ export function mount(root) {
       const token = issueLink({ clientId: c.id, bizNumber: c.bizNumber, ym: ym() });
       const url = publicInvoiceUrl(token);
       /* 토큰 자체가 열람 권한(capability URL)이라 본인확인이 없다 — 복사한 그 자리에서 알린다. */
-      const msg = `열람링크를 복사했습니다. 링크만으로 접속이 가능합니다${settle().docStamp ? ". 열 때의 지금 금액과 동의 전 표기를 보여 줍니다" : ""}`;
+      const msg = `열람링크를 복사했습니다. 링크만으로 접속이 가능합니다${settle().docStamp ? ". 열람 시점의 금액과 동의 전 표기가 표시됩니다" : ""}`;
       const ok = () => toast(msg);
       if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(ok).catch(() => window.prompt("거래명세서 열람링크 (복사하세요)", url));
       else window.prompt("거래명세서 열람링크 (복사하세요)", url);

@@ -201,7 +201,7 @@ export function mount(root, { nav }) {
   ];
   function tableBody() {
     const rows = filtered();
-    if (rows.length === 0) return html`<div class="admin-empty">조건에 맞는 B2C 주문이 없습니다.</div>`;
+    if (rows.length === 0) return html`<div class="admin-empty">조건에 해당하는 B2C 주문이 없습니다.</div>`;
     /* 행 배경 = 상태 + 배송일(→ util/date.js). 현황 배지 한 칸만 보고
        '오늘 나갈 건'을 찾던 걸 표 전체가 덩어리로 알려 준다. */
     return tableGrid({ columns, rows, rowKey: (r) => r.id, rowClass: (r) => orderRowTone(r.status, r.deliverAt), compact: true });
@@ -577,7 +577,7 @@ export function mount(root, { nav }) {
       <section class="ord-card">
         <div class="ord-card__head">
           <b class="ord-card__t">주문경로</b>
-          <span class="ord-card__cap">${list.length ? `어디서 들어온 주문인지 남깁니다 · 사용 중 ${list.length}곳` : "어디서 들어온 주문인지 남깁니다"}</span>
+          <span class="ord-card__cap">${list.length ? `어디서 접수된 주문인지 기록합니다 · 사용 중 ${list.length}개` : "어디서 접수된 주문인지 기록합니다"}</span>
         </div>
         ${list.length ? html`
         <div class="ordnew-chan" data-slot="chan" role="group" aria-label="주문경로">
@@ -590,7 +590,7 @@ export function mount(root, { nav }) {
         </div>` : html`
         <div class="ordnew-chan__none">
           <p class="ordnew-chan__nonet">${icon("alert-triangle", { size: 16 })}<b>${NO_ROUTE_HEAD}</b></p>
-          <p class="ordnew-chan__noned">${NO_ROUTE_TEXT} 변경한 뒤 이 창을 다시 열면 카드가 보입니다.</p>
+          <p class="ordnew-chan__noned">${NO_ROUTE_TEXT} 변경 후 이 창을 다시 열면 카드가 표시됩니다.</p>
           <button type="button" class="ordnew-clirow__btn" data-action="go-channels">B2C 유입설정 열기 ${icon("arrow-right", { size: 13 })}</button>
         </div>`}
       </section>
@@ -690,7 +690,7 @@ export function mount(root, { nav }) {
           <div class="ordnew-fld">
             <input class="ord-in" id="cb2c-sender" data-f="ribbonSender" value="${cDraft.ribbonSender}" placeholder="예) 홍길동 · ○○회사 임직원 일동"
               aria-required="true" aria-describedby="cb2c-sender-help" />
-            <p class="ordnew-fld__help" id="cb2c-sender-help">배송완료 알림톡 첫 문장에 들어갑니다.</p>
+            <p class="ordnew-fld__help" id="cb2c-sender-help">배송완료 알림톡 첫 문장에 포함됩니다.</p>
           </div>
           <label class="ord-k" for="cb2c-req">요청사항</label>
           <textarea class="ord-in ordnew-reqtxt" id="cb2c-req" data-f="request" rows="1" placeholder="고객이 남긴 요청사항">${cDraft.request}</textarea>
@@ -712,10 +712,10 @@ export function mount(root, { nav }) {
       return html`
         <div class="ordnew-rcli">
           <span class="ordnew-rcli__k">주문경로</span>
-          <b class="ordnew-rcli__nm ${ch ? "" : "is-empty"}">${ch ? ch.name : "고르기 전"}</b>
+          <b class="ordnew-rcli__nm ${ch ? "" : "is-empty"}">${ch ? ch.name : "선택 전"}</b>
           ${ch && ch.description ? html`<span class="ordnew-rcli__meta">${ch.description}</span>` : ""}
         </div>
-        <div class="ordnew-rterm ordnew-rterm--kv">${kv("결제", cDraft.payStatus, "고르기 전")}</div>
+        <div class="ordnew-rterm ordnew-rterm--kv">${kv("결제", cDraft.payStatus, "선택 전")}</div>
         ${i === 1 && cDraft.product ? html`
           <div class="ordnew-rterm ordnew-rterm--kv">
             ${kv("주문상품", cDraft.product, "")}
@@ -724,10 +724,10 @@ export function mount(root, { nav }) {
         ${i === 1 ? html`
           <div class="ordnew-rterm ordnew-rterm--kv">
             <span class="ordnew-rterm__k">배송완료 알림 · 주문자에게만 발송</span>
-            ${kv("받는 번호(주문자 연락처)", phone, "입력 전")}
+            ${kv("수신 번호(주문자 연락처)", phone, "입력 전")}
             ${kv("알림 첫 문장의 보내는분", sender, "입력 전")}
           </div>` : ""}
-        <p class="ordnew-rnote">주문경로는 주문 목록과 대시보드 집계에 쓰입니다. 매출 채널에 이어진 주문경로의 주문은 그 채널 숫자에 포함됩니다.</p>`;
+        <p class="ordnew-rnote">주문경로는 주문 목록과 대시보드 집계에 사용됩니다. 매출 채널에 연결된 주문경로의 주문은 그 채널 숫자에 포함됩니다.</p>`;
     };
 
     const missing1 = () => {
@@ -754,7 +754,6 @@ export function mount(root, { nav }) {
        '배송 시각') · 배송지 · 받는분 · 리본문구 · 보내는분(M22). 받는분 연락처 · 요청사항은 선택이다. */
     const gaps2 = () => requiredGapsOf(cDraft, "B2C");
     const missing2 = () => gaps2().map((g) => g.label);
-    const COUNT_WORD = ["", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟"];
     /* 2단계 아래쪽 줄: 번호 꼴 틀림(빨강 — 칸을 떠난 뒤부터 · 칸 아래 오류 줄과 같은 때) · 남은 필수(호박 — 주문자 연락처가 남았으면
        왜 필요한지 한 마디) · 준비 완료(초록 — 요약). 지역 규칙 알림은 이 글에 넣지 않는다(막지 않는 알림 — CLAUDE.md '주문 창의 지역 규칙 알림'). */
     const status2 = () => {
@@ -771,15 +770,15 @@ export function mount(root, { nav }) {
       if (ph && ph.why === "phone" && cPhoneBad) {
         return {
           head: `필수 ${gaps.length}건: ${names} · ${PHONE_SHAPE_TEXT}`,
-          text: gaps.length === 1 ? "번호를 수정하면 등록할 수 있습니다." : "번호를 수정하고 남은 칸을 채우면 등록할 수 있습니다.",
+          text: gaps.length === 1 ? "번호를 수정하면 등록할 수 있습니다." : "번호를 수정하고 나머지 항목을 입력하면 등록할 수 있습니다.",
           tone: "block",
         };
       }
       /* 번호를 입력하는 중(글자는 있는데 아직 맞는 번호가 아님 · 칸을 떠나기 전)에는 '채우면' 이 맞지 않는다 — 칸은 비어 있지 않다. */
       const typing = ph && ph.why === "phone";
       const todo = typing
-        ? (gaps.length === 1 ? "연락처를 끝까지 입력하면 등록할 수 있습니다." : "연락처를 끝까지 입력하고 남은 칸을 채우면 등록할 수 있습니다.")
-        : `${COUNT_WORD[gaps.length] || gaps.length} 칸을 채우면 등록할 수 있습니다.`;
+        ? (gaps.length === 1 ? "연락처를 모두 입력하면 등록할 수 있습니다." : "연락처를 모두 입력하고 나머지 항목을 입력하면 등록할 수 있습니다.")
+        : `${gaps.length}개 항목을 입력하면 등록할 수 있습니다.`;
       return {
         head: `필수 ${gaps.length}건: ${names}`,
         text: `${todo}${ph ? " 배송완료 알림이 주문자 연락처로 발송됩니다." : ""}`,
@@ -1063,7 +1062,7 @@ export function mount(root, { nav }) {
     /* 화면을 통째로 다시 그리지 않는다 — 등록 창이 닫히며 초점을 돌려준 '신규 주문 등록' 이 갈려 초점이 body 로 빠졌고, 예전 render()
        뒤에는 기간 피커를 다시 붙이지 않아 시작일·종료일 트리거가 빈 글자로 눌러도 열리지 않았다(2026-10-19 실측). */
     refreshFilters();
-    toast(`${rec.orderNo} 등록 · 보이도록 목록 필터를 초기화했습니다`, "ok");
+    toast(`${rec.orderNo} 등록 · 표시되도록 목록 필터를 초기화했습니다`, "ok");
   }
 
   /* ── 드롭다운·피커 수명주기 ───────────────────────────── */
@@ -1166,7 +1165,7 @@ export function mount(root, { nav }) {
     const cur = flow.indexOf(editing.status);
     const to = flow.indexOf(next);
     if (to < 0 || to === cur) return;
-    if (to < cur) { toast("상태는 되돌릴 수 없습니다. 잘못 눌렀다면 주문취소를 사용하세요", "warn"); return; }
+    if (to < cur) { toast("이전 상태로 변경할 수 없습니다. 잘못 선택한 경우 주문취소를 사용하세요", "warn"); return; }
     if (next === "배송완료" && !canComplete()) {
       toast("현장사진과 인수자를 먼저 입력하세요", "warn"); return;
     }

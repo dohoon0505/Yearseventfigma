@@ -46,7 +46,7 @@ const num = (n) => Number(n).toLocaleString("ko-KR");
 export const firstMore = (list) => {
   const a = (list || []).filter(Boolean);
   if (!a.length) return "";
-  return a.length > 1 ? `${a[0]} 외 ${a.length - 1}곳` : a[0];
+  return a.length > 1 ? `${a[0]} 외 ${a.length - 1}개` : a[0];
 };
 /** 규칙을 부르는 글 — '{단계 이름} · {시·도} {시군구}[ · {장소}][ · {금액}원]'(값이 여럿이면 '첫 값 외 N곳').
  *  예) '배송 불가 · 전남 신안' · '장소를 정한 상품 제한 · 경남 밀양 · 밀양농협' · '추가 배송비 · 전남 완도군 · 10,000원' */
@@ -396,61 +396,61 @@ export function warningText(w, { portalWord = "3단화환" } = {}) {
   switch (w.kind) {
     case "aliasGap": {
       const last = w.missing[w.missing.length - 1];
-      return { title: "", lines: [`${qList(w.aliases)}만 있고 ${qList(w.missing)}${iGa(last)} 없습니다. 표기가 빠지면 그 주소는 규칙을 피해 갑니다.`] };
+      return { title: "", lines: [`${qList(w.aliases)}만 있고 ${qList(w.missing)}${iGa(last)} 없습니다. 표기가 누락되면 해당 주소에는 규칙이 적용되지 않습니다.`] };
     }
     case "wideRegion": {
       const lines = [];
       const head = `시군구 ${q(w.value)} 글자는`;
-      if (w.same.length) lines.push(`${head} 같은 시·도의 ${w.same.map((e) => e.name).join(" · ")} 주소에도 들어 있어 그곳에도 걸립니다.`);
+      if (w.same.length) lines.push(`${head} 동일한 시·도의 ${w.same.map((e) => e.name).join(" · ")} 주소에도 포함되어 해당 주소에도 적용됩니다.`);
       if (w.reached.length) {
-        lines.push(`${head} ${w.reached.map(placeWhere).join(" · ")} 주소에도 들어 있어 시도 별칭(${qList(w.aliases)})과 함께 그곳에도 걸립니다.`);
+        lines.push(`${head} ${w.reached.map(placeWhere).join(" · ")} 주소에도 포함되어 시도 별칭(${qList(w.aliases)})과 함께 해당 주소에도 적용됩니다.`);
       }
       if (w.outside.length) {
         const sidos = [...new Set(w.outside.map((e) => e.sido))];
         if (sidos.length > 1) {
-          lines.push(`${head} 여러 시·도에 있는 이름입니다. 시도 별칭(${qList(w.aliases)})이 함께 맞을 때만 걸립니다. 시도 별칭을 비우면 전국의 모든 ${q(w.value)} 주소에 걸립니다.`);
+          lines.push(`${head} 여러 시·도에 있는 이름입니다. 시도 별칭(${qList(w.aliases)})이 함께 일치할 때만 적용됩니다. 시도 별칭을 입력하지 않으면 전국의 모든 ${q(w.value)} 주소에 적용됩니다.`);
         } else {
           const where = w.outside.map(placeWhere).join(" · ");
-          lines.push(`${head} ${where} 주소에도 들어 있습니다. 시도 별칭(${qList(w.aliases)})으로 좁혀 ${where}에는 걸리지 않습니다.`);
+          lines.push(`${head} ${where} 주소에도 포함되어 있습니다. 시도 별칭(${qList(w.aliases)})으로 범위를 좁혀 ${where}에는 적용되지 않습니다.`);
         }
       }
       return { title: "", lines };
     }
     case "wideAllow":
-      return { title: "", lines: [`${productSummary(w.products)}(${w.count}개 상품)에 맞습니다. 뜻한 상품만 맞는지 확인해 주세요.`] };
+      return { title: "", lines: [`${productSummary(w.products)}(${w.count}개 상품)에 일치합니다. 의도한 상품만 일치하는지 확인해 주세요.`] };
     case "hidden":
-      return { title: "가려지는 규칙", lines: [`${q(ruleLabel(w.by))} 규칙이 먼저 막으므로 이 규칙은 적용되지 않습니다.`] };
+      return { title: "적용되지 않는 규칙", lines: [`${q(ruleLabel(w.by))} 규칙이 우선 적용되므로 이 규칙은 적용되지 않습니다.`] };
     case "hides":
-      return { title: "가려지는 규칙", lines: w.rules.map((r) => `이 규칙이 먼저 막으므로 ${q(ruleLabel(r))} 규칙은 적용되지 않습니다.`) };
+      return { title: "적용되지 않는 규칙", lines: w.rules.map((r) => `이 규칙이 우선 적용되므로 ${q(ruleLabel(r))} 규칙은 적용되지 않습니다.`) };
     case "overlap": {
       const lines = [];
       const early = w.others.filter((o) => o.earlier);
       const late = w.others.filter((o) => !o.earlier);
       if (early.length) {
-        lines.push("이 주소에는 같은 종류의 규칙이 이미 있습니다. 먼저 등록한 규칙 하나만 적용됩니다.");
+        lines.push("이 주소에는 동일한 종류의 규칙이 이미 있습니다. 먼저 등록한 규칙 하나만 적용됩니다.");
         early.forEach((o) => lines.push(`먼저 등록한 규칙: ${ruleLabel(o.rule)}`));
       }
-      late.forEach((o) => lines.push(`이 규칙이 먼저 등록되어 ${q(ruleLabel(o.rule))} 규칙은 겹치는 주소에 적용되지 않습니다.`));
-      return { title: "같은 단계 겹침", lines };
+      late.forEach((o) => lines.push(`이 규칙이 먼저 등록되어 ${q(ruleLabel(o.rule))} 규칙은 중복되는 주소에 적용되지 않습니다.`));
+      return { title: "동일 단계 중복", lines };
     }
     case "portal":
       return {
         title: "포털 주문 불가",
-        lines: [`허용상품에 ${portalWord}${iGa(portalWord)} 없어 이 규칙에 걸리는 주소는 포털에서 주문할 수 없습니다.`],
-        more: ` 포털은 ${portalWord} ${w.portalCount}종만 판매합니다. 관리자 주문은 ${w.catalogCount}종을 고를 수 있습니다.`,
+        lines: [`허용상품에 ${portalWord}${iGa(portalWord)} 없어 이 규칙이 적용되는 주소는 포털에서 주문할 수 없습니다.`],
+        more: ` 포털은 ${portalWord} ${w.portalCount}종만 판매합니다. 관리자 주문은 ${w.catalogCount}종을 선택할 수 있습니다.`,
       };
     case "placeChange": {
-      const now = `지금은 ${joinAllow(w.fromAllow)} 상품을 허용합니다.`;
+      const now = `현재 ${joinAllow(w.fromAllow)} 상품을 허용합니다.`;
       if (w.scope === "area") {
         const tail = w.toAllow.length ? `${joinAllow(w.toAllow)}만 허용됩니다.` : "상품 제한이 없어집니다.";
-        return { title: `${w.areaName} 주문의 결과가 달라집니다.`, lines: [`이 규칙을 이대로 저장하면 ${w.place} 밖의 ${w.areaName} 주소도 이 규칙에 걸려 ${tail} ${now}`] };
+        return { title: `${w.areaName} 주문의 결과가 변경됩니다.`, lines: [`이 규칙을 이대로 저장하면 ${w.place} 밖의 ${w.areaName} 주소에도 이 규칙이 적용되어 ${tail} ${now}`] };
       }
-      const title = `${w.place} 주문의 결과가 달라집니다.`;
+      const title = `${w.place} 주문의 결과가 변경됩니다.`;
       const toLabel = w.toRule ? q(ruleLabel(w.toRule)) : "";
       if (w.mode === "off" || w.mode === "remove") {
         const tail = w.toBlocked ? "배송할 수 없게 됩니다."
           : w.toAllow.length ? `${joinAllow(w.toAllow)}만 허용됩니다.` : "상품 제한이 없어집니다.";
-        const lead = w.toRule ? `이 규칙을 끄거나 삭제하면 ${w.place} 주소가 ${toLabel} 규칙에 걸려 ${tail}` : `이 규칙을 끄거나 삭제하면 ${w.place} 주소는 ${tail}`;
+        const lead = w.toRule ? `이 규칙을 사용 중지하거나 삭제하면 ${w.place} 주소에 ${toLabel} 규칙이 적용되어 ${tail}` : `이 규칙을 사용 중지하거나 삭제하면 ${w.place} 주소는 ${tail}`;
         return { title, lines: [`${lead} ${now}`] };
       }
       const sameRule = w.toRule && w.toRule.id === w.ruleId;
@@ -462,14 +462,14 @@ export function warningText(w, { portalWord = "3단화환" } = {}) {
       }
       if (sameRule && w.removed.length && !w.toBlocked) {
         const tail = w.portalLost ? " 포털에서는 주문할 수 없게 됩니다." : "";
-        return { title, lines: [`허용상품에서 ${qList(w.removed)} 글자를 빼면 ${w.place} 주소는 ${joinAllow(w.toAllow)}만 허용됩니다.${tail}`] };
+        return { title, lines: [`허용상품에서 ${qList(w.removed)} 글자를 제외하면 ${w.place} 주소는 ${joinAllow(w.toAllow)}만 허용됩니다.${tail}`] };
       }
       if (sameRule) {
-        return { title, lines: [`${w.place} 주소의 허용상품이 변경됩니다(지금 ${joinAllow(w.fromAllow)} → 저장 후 ${joinAllow(w.toAllow)}).`] };
+        return { title, lines: [`${w.place} 주소의 허용상품이 변경됩니다(현재 ${joinAllow(w.fromAllow)} → 저장 후 ${joinAllow(w.toAllow)}).`] };
       }
       const tail = w.toBlocked ? "배송할 수 없게 됩니다."
         : w.toAllow.length ? `${joinAllow(w.toAllow)}만 허용됩니다.` : "상품 제한이 없어집니다.";
-      const lead = w.toRule ? `이 규칙을 이대로 저장하면 ${w.place} 주소가 ${toLabel} 규칙에 걸려 ${tail}` : `이 규칙을 이대로 저장하면 ${w.place} 주소는 ${tail}`;
+      const lead = w.toRule ? `이 규칙을 이대로 저장하면 ${w.place} 주소에 ${toLabel} 규칙이 적용되어 ${tail}` : `이 규칙을 이대로 저장하면 ${w.place} 주소는 ${tail}`;
       const portal = w.portalLost ? " 포털에서는 주문할 수 없게 됩니다." : "";
       return { title, lines: [`${lead} ${now}${portal}`] };
     }

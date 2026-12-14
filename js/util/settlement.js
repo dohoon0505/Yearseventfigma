@@ -366,8 +366,8 @@ export const pendingInClosedOf = (o, s) => isPendingOrder(o) && isClosedMonth(s)
 /** 잠긴 달·발행이 지난 거래 없는 달의 상태 낱말 — 문장 '9월은 {낱말}이라 …' · '9월({낱말})에서 옮김' 의 자리(그 달 settlementOf 로만).
  *  주문 상세의 막힘 문장(admin-orders lockSentence)과 E1 경고가 같은 낱말을 쓴다. 고칠 수 있는 달에는 부르지 않는다. */
 export const closedMonthWord = (s) => (s.status === "NONE" ? ISSUED_EMPTY_SHORT
-  : s.zeroEdited ? "0원으로 닫는 달"
-  : s.status === "AWAITING_AGREEMENT" ? "수정 마감이 지난 달" : "동의를 마친 달");
+  : s.zeroEdited ? "0원으로 종결되는 월"
+  : s.status === "AWAITING_AGREEMENT" ? "수정 마감이 경과한 월" : "동의가 완료된 월");
 /**
  * 주문 한 건의 저장(stored → next)이 정산에 주는 영향. `stored` 가 null 이면 등록, `next` 가 null 이면 삭제.
  * 주문취소는 next 에 취소 뒤 모양(status '취소' · cancelFee · canceledAt)을 넘긴다.
@@ -520,17 +520,17 @@ const ymWord = (ym, now) => {
 const hasInvoice = (why) => why === "editLock" || why === "agreed";
 /** 처리 이력 한 줄 — '정산 마감 뒤 배송완료 · 9월 정산에 넣지 않음 · 수정계산서로'. */
 export function unbilledLine(mark, now = new Date()) {
-  const when = mark.why === "none" ? "명세서 발행 뒤" : "정산 마감 뒤";
-  return `${when} 배송완료 · ${ymWord(mark.ym, now)} 정산에 넣지 않음 · ${hasInvoice(mark.why) ? "수정계산서로" : "바로빌에서 따로 처리"}`;
+  const when = mark.why === "none" ? "명세서 발행 후" : "정산 마감 후";
+  return `${when} 배송완료 · ${ymWord(mark.ym, now)} 정산 미포함 · ${hasInvoice(mark.why) ? "수정계산서로" : "바로빌에서 별도 처리"}`;
 }
 /** 왜 넣지 않았는지 한 문장(토스트 꼬리 · 주문 상세 'M월 정산' 칩의 title) —
  *  '9월 정산이 잠겨 이 주문 금액은 넣지 않았습니다 — 바로빌에서 수정계산서로 처리하세요'. */
 export function unbilledWhy(mark, now = new Date()) {
   const m = ymWord(mark.ym, now);
-  const head = mark.why === "none" ? `${m}은 명세서 발행이 지난 달이라`
-    : mark.why === "zero" ? `${m} 정산이 0원으로 닫혀`
+  const head = mark.why === "none" ? `${m}은 명세서 발행일이 경과한 월이라`
+    : mark.why === "zero" ? `${m} 정산이 0원으로 종결되어`
     : `${m} 정산이 잠겨`;
-  return `${head} 이 주문 금액은 넣지 않았습니다. 바로빌에서 ${hasInvoice(mark.why) ? "수정계산서로" : "따로"} 처리하세요`;
+  return `${head} 이 주문 금액은 포함하지 않았습니다. 바로빌에서 ${hasInvoice(mark.why) ? "수정계산서로" : "별도로"} 처리해 주세요`;
 }
 
 /* ── 배송 전 주문을 잠긴 달에서 · 잠긴 달로 옮길 때의 경고 (2026-10-23 운영자 결정 E1 · F1) ─────────────────────────────────
@@ -545,7 +545,7 @@ export function unbilledWhy(mark, now = new Date()) {
  *  (2026-10-28 운영자 확인 — 예전 '옮기면 10월 정산에 듭니다' 는 옮기기만 해도 드는 것처럼 단정했다). */
 export function closedMoveTail(cm, now = new Date()) {
   const n = ymWord(cm.toYm, now);
-  if (cm.to === "closed") return `${n}은 ${cm.toWord}이라 배송완료해도 정산에 넣지 않습니다`;
+  if (cm.to === "closed") return `${n}은 ${cm.toWord}이라 배송완료해도 정산에 포함하지 않습니다`;
   return `배송완료하면 ${n} ${cm.to === "open" ? "명세서" : "정산"}에 포함됩니다`;
 }
 /* 옛 달이 잠긴 달·거래 없는 달인가(E1) — 아니면 새 달만 그런 달이다(F1). 옛 값(from 칸이 없던 closedMove)은 E1 이다. */
@@ -555,22 +555,22 @@ const fromClosed = (cm) => !cm.from || cm.from === "closed";
 export function closedMoveWarn(cm, now = new Date()) {
   const tail = closedMoveTail(cm, now);
   if (!fromClosed(cm)) return tail;
-  return `${ymWord(cm.ym, now)}은 ${cm.word}이라 실제 배송일일 때만 옮기세요. ${tail}`;
+  return `${ymWord(cm.ym, now)}은 ${cm.word}이라 실제 배송일일 때만 이동해 주세요. ${tail}`;
 }
 /** 처리 이력의 짧은 사실 — E1 '9월(동의를 마친 달)에서 옮김' / F1 '9월(동의를 마친 달)로 옮김' /
  *  둘 다(잠긴 달 → 잠긴 달) '9월(동의를 마친 달)에서 8월(동의를 마친 달)로 옮김' — 한 줄이다. */
 export function closedMoveFrom(cm, now = new Date()) {
   const toPart = `${ymWord(cm.toYm, now)}(${cm.toWord})로`;
-  if (!fromClosed(cm)) return `${toPart} 옮김`;
+  if (!fromClosed(cm)) return `${toPart} 이동`;
   const fromPart = `${ymWord(cm.ym, now)}(${cm.word})에서`;
-  return cm.to === "closed" ? `${fromPart} ${toPart} 옮김` : `${fromPart} 옮김`;
+  return cm.to === "closed" ? `${fromPart} ${toPart} 이동` : `${fromPart} 이동`;
 }
 /** 저장 줄의 한 마디(E1) — '실제 배송일일 때만 · 9월(동의를 마친 달)에서 옮김'. 배송일시 줄 경고(closedMoveWarn)는 1280 폭에서 '…실제
  *  배송일일 때만 …' 쯤에서 말줄임이라 주의 낱말을 저장 줄도 싣는다(2026-10-23 검증 — 예전 저장 줄은 옮긴 사실만 말했다). 이력 줄에는
  *  넣지 않는다. 새 달 사정은 저장 줄이 closedMoveTail 로 따로 잇기 때문에 여기는 옛 달만 말한다(잠긴 달 → 잠긴 달이어도 — 한 줄에 새 달이
  *  두 번 서지 않게). F1(옛 달이 열린 달)은 "" — 저장 줄은 새 달 사정(closedMoveTail) 한 마디만 잇는다(admin-orders syncDirty). */
 export const closedMoveNote = (cm, now = new Date()) => (fromClosed(cm)
-  ? `실제 배송일일 때만 · ${ymWord(cm.ym, now)}(${cm.word})에서 옮김` : "");
+  ? `실제 배송일일 때만 · ${ymWord(cm.ym, now)}(${cm.word})에서 이동` : "");
 /** 처리 이력 한 줄(종류 'edit') — E1 '배송일시 변경 · 09-28 13:00 → 10-20 10:00 · 9월(동의를 마친 달)에서 옮김' /
  *  F1 '배송일시 변경 · 10-05 14:00 → 09-30 14:00 · 9월(동의를 마친 달)로 옮김' / 잠긴 달 → 잠긴 달 '… · 9월(…)에서 8월(…)로 옮김'.
  *  날짜는 `now` 와 해가 같으면 'MM-DD HH:mm', 다르면 'YYYY-MM-DD HH:mm'(연도 없이 쓰면 올해로 읽힌다). */
@@ -596,7 +596,7 @@ export function orderSaveLineOf(imp, n, monthsLine = "", now = new Date()) {
   const cmFrom = cmNote ? `${cmNote} · ` : "";
   if (imp && !imp.lock && imp.unbill) {
     return {
-      text: `수정한 항목 ${n}개 · ${cmFrom}저장하면 배송완료 · ${Number(String(imp.unbill.ym).slice(5, 7))}월 정산에는 넣지 않습니다`,
+      text: `수정한 항목 ${n}개 · ${cmFrom}저장하면 배송완료 · ${Number(String(imp.unbill.ym).slice(5, 7))}월 정산에는 포함하지 않습니다`,
       tip: cmNote ? `${closedMoveWarn(cm, now)}. ${imp.unbill.reason}` : imp.unbill.reason, ask: false,
     };
   }
@@ -849,8 +849,8 @@ export function overdueLateOf(s) {
 }
 /** 위 까닭의 말 — '…부터 기한 초과 · {말}' 자리 */
 export const OVERDUE_LATE_WORD = {
-  issue: "계산서가 정산기한 뒤에 발급돼 발급 순간부터",
-  record: "직접 입력을 정산기한 뒤에 기록해 기록한 순간부터",
+  issue: "계산서가 정산기한 이후에 발급되어 발급 순간부터",
+  record: "직접 입력을 정산기한 이후에 기록하여 기록한 순간부터",
 };
 /* (예전 `holdPendingOf` — 마감 전 '이대로면 고지 미도달 보류' 예측 — 는 2026-10-23 운영자 결정 D1 로 보류가 없어져 지웠다.
    T4 가 닿지 않은 달도 마감에 자동 동의되므로 '…에 자동 동의됩니다' 를 피할 달이 약관 동의 전 말고는 없다.) */

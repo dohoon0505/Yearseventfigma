@@ -25,11 +25,11 @@ const dayKeyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.get
 /* ── 상태 · 기간 ─────────────────────────────────────────── */
 /** 상태 버튼 다섯(차례 그대로 화면에 선다). `all` 은 '전체'. */
 export const PORTAL_STATUSES = ["접수대기", "주문접수", "배송완료", "취소"];
-/** 기간 빠른 선택 다섯 — 기본 '이번 달'(배송요청일 기준). */
-export const PORTAL_PERIODS = ["오늘", "어제", "내일", "이번 달", "지난 달"];
-export const DEFAULT_PERIOD = "이번 달";
+/** 기간 빠른 선택 다섯 — 기본 '당월'(배송요청일 기준). */
+export const PORTAL_PERIODS = ["오늘", "어제", "내일", "당월", "전월"];
+export const DEFAULT_PERIOD = "당월";
 
-/** 기간 → [첫날 'YYYY-MM-DD', 끝날 'YYYY-MM-DD'](양 끝 포함). 모르는 값은 '이번 달'. util/date.js getDateRange 와 같은 범위이되 `now` 를 받는다. */
+/** 기간 → [첫날 'YYYY-MM-DD', 끝날 'YYYY-MM-DD'](양 끝 포함). 모르는 값은 '당월'. util/date.js getDateRange 와 같은 범위이되 `now` 를 받는다. */
 export function periodRangeOf(period, now = new Date()) {
   const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
   const day = (dd) => dayKeyOf(new Date(y, m, dd));
@@ -37,7 +37,7 @@ export function periodRangeOf(period, now = new Date()) {
     case "오늘": return [day(d), day(d)];
     case "어제": return [day(d - 1), day(d - 1)];
     case "내일": return [day(d + 1), day(d + 1)];
-    case "지난 달": return [dayKeyOf(new Date(y, m - 1, 1)), dayKeyOf(new Date(y, m, 0))];
+    case "전월": return [dayKeyOf(new Date(y, m - 1, 1)), dayKeyOf(new Date(y, m, 0))];
     default: return [dayKeyOf(new Date(y, m, 1)), dayKeyOf(new Date(y, m + 1, 0))];
   }
 }
@@ -176,7 +176,7 @@ export function cancelBillingOf(o, deliverMonth = null, now = new Date()) {
   /* 배송완료였던 주문만 — 배송 전 취소에 '명세서가 발행된 뒤' 를 붙이면 그 명세서에 들었던 것처럼 읽혔다. */
   if (deliveredAtOf(o) && deliverYm && deliverYm < cancelYm && ms && ms.status !== "SCHEDULED" && ms.status !== "NONE"
     && ms.issueAt instanceof Date && cAt && ms.issueAt.getTime() <= cAt.getTime()) {
-    note = `${Number(deliverYm.slice(5, 7))}월 명세서가 발행된 뒤 ${fmtKoShortY(cAt, now)}에 취소한 주문입니다.`;
+    note = `${Number(deliverYm.slice(5, 7))}월 명세서가 발행된 후 ${fmtKoShortY(cAt, now)}에 취소한 주문입니다.`;
   }
   return { text, note, ym: cancelYm };
 }

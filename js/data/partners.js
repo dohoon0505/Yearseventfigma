@@ -68,7 +68,7 @@ export const daysBetween = (a, b) => dayNo(b) - dayNo(a);
 
 /** 계약 상태 넷 — 표시 순서(목록 정렬)와 칩 글자. */
 export const CONTRACT_STATES = Object.freeze(["before", "active", "soon", "ended"]);
-export const CONTRACT_STATE_WORD = Object.freeze({ before: "시작 전", active: "진행 중", soon: "곧 끝남", ended: "끝남" });
+export const CONTRACT_STATE_WORD = Object.freeze({ before: "시작 전", active: "진행 중", soon: "종료 임박", ended: "종료" });
 
 /** 계약 한 줄의 상태 — `today` 는 Date 또는 'YYYY-MM-DD'.
  *  → { state, word, daysLeft(끝나는 날 − 오늘 · 끝났으면 음수), daysToStart(시작일 − 오늘 · 시작했으면 0 이하) }
@@ -88,8 +88,8 @@ export function contractStateOf(c, today = new Date()) {
 /** 계약 줄 셋째 줄의 글(시안 con-states) — 곧 끝남 '끝나는 날까지 18일 남았습니다(2026-12-20).' · 당일 '오늘 끝납니다(2026-12-20).'
  *  (당일은 시안에 없어 가장 짧게 지은 글) · 끝남 '끝남(2026-11-30)' · 시작 전 · 진행 중은 "". */
 export function contractStateLine(c, st) {
-  if (st.state === "soon") return st.daysLeft === 0 ? `오늘 끝납니다(${c.endsOn}).` : `끝나는 날까지 ${st.daysLeft}일 남았습니다(${c.endsOn}).`;
-  if (st.state === "ended") return `끝남(${c.endsOn})`;
+  if (st.state === "soon") return st.daysLeft === 0 ? `오늘 종료됩니다(${c.endsOn}).` : `종료일까지 잔여 ${st.daysLeft}일입니다(${c.endsOn}).`;
+  if (st.state === "ended") return `종료(${c.endsOn})`;
   return "";
 }
 /** 계약 목록 순서 — 상태 순(시작 전 → 진행 중 → 곧 끝남 → 끝남 · 시안 con-states 의 줄 순서) → 같은 상태 안에서 끝나는 날 순
@@ -110,10 +110,10 @@ export const STATUS_TONE = Object.freeze({ "활성": "success", "승인대기": 
 /** 계정 줄 안내 한 줄 — 하나만 보인다. 우선순위: 목록에서 감춤 > 탈퇴 > 반려 > 승인대기 > 약관 동의 전.
  *  감춘 계정의 글은 시안('거래처 정보를 열 수 없습니다')을 넓혔다 — 단가 화면도 감춘 거래처를 받지 않아 '단가' 길도 잠근다. */
 export const ACCOUNT_NOTE = Object.freeze({
-  hidden: "목록에서 감춘 계정이라 거래처 정보와 단가를 열 수 없습니다.",
-  withdrawn: "탈퇴한 계정입니다. 지난 주문 · 정산 기록은 볼 수 있습니다.",
-  rejected: "반려된 계정이라 주문이 들어오지 않습니다.",
-  pending: "승인 전이라 이 계정으로는 주문이 들어오지 않습니다.",
+  hidden: "목록 미노출 처리된 계정이라 거래처 정보와 단가를 열 수 없습니다.",
+  withdrawn: "탈퇴한 계정입니다. 지난 주문 · 정산 기록은 조회할 수 있습니다.",
+  rejected: "반려된 계정이라 주문이 접수되지 않습니다.",
+  pending: "승인 전이라 이 계정으로는 주문이 접수되지 않습니다.",
   terms: "약관 동의 전이라 정산이 자동 동의되지 않습니다.",
 });
 /** 계정 줄 안내의 종류 — "hidden" | "withdrawn" | "rejected" | "pending" | "terms" | null. */
@@ -127,7 +127,7 @@ export function accountNoteKind(client) {
   return null;
 }
 /** 추가 배송비 칸 글(A-12 화면 글자). */
-export const surchargeWord = (excluded) => (excluded ? "더하지 않음" : "더함");
+export const surchargeWord = (excluded) => (excluded ? "미합산" : "합산");
 
 const allClients = () => store.get().clients;
 const clientById = (id) => allClients().find((c) => c.id === id) || null;
@@ -254,11 +254,11 @@ export function partnerLinkCandidates(partnerId, q) {
   return { query, empty: false, rows: [...rows.filter((r) => !r.locked).sort(ko), ...rows.filter((r) => r.locked).sort(ko)] };
 }
 /** 잠긴 후보의 이유(시안 link-result) — 괄호 안은 그 계정이 딸린 제휴기업 이름(메뉴 이름). */
-export const takenText = (name) => `이미 다른 제휴기업(${name})에 이어진 계정입니다. 그 화면에서 먼저 끊어야 이을 수 있습니다.`;
+export const takenText = (name) => `이미 다른 제휴기업(${name})에 연결된 계정입니다. 커스텀 제휴기업의 해당 기업 화면에서 먼저 연결을 해제해야 연결할 수 있습니다.`;
 /** 찾은 것이 없을 때(시안 link-zero — 검색어 바로 뒤에 조사를 붙이지 않는 꼴로 고쳐 옮김). */
 export const linkZeroText = (q) => `‘${q}’ 검색 결과가 없습니다. 이름이나 아이디를 다시 확인해 주세요.`;
 /** 결과 수(화면낭독기 status 칸 — 지은 글). */
-export const linkCountText = (n) => `${n}곳을 찾았습니다.`;
+export const linkCountText = (n) => `검색 결과 ${n}건입니다.`;
 
 /** 끊기 전 판정(확인 창 갈래) — { linked, last(끊으면 0개가 된다), inUse(저장된 전용 주문 사이트의 회사 선택지가 쓴다 — '끊을 수 없는 계정' 창) }. */
 export function partnerUnlinkInfo(partnerId, clientId) {
@@ -271,8 +271,8 @@ export function partnerUnlinkInfo(partnerId, clientId) {
 /* ── 검사 ─────────────────────────────────────────────── */
 
 /** 칸 이름(오류 글 · 푸터) — 조사는 이 정해진 낱말에 붙인다. */
-export const CONTRACT_FIELD_WORD = Object.freeze({ name: "계약 이름", startsOn: "시작일", endsOn: "끝나는 날", memo: "메모" });
-export const NOTE_FIELD_WORD = Object.freeze({ name: "이름", url: "여는 주소", memo: "메모" });
+export const CONTRACT_FIELD_WORD = Object.freeze({ name: "계약 이름", startsOn: "시작일", endsOn: "종료일", memo: "메모" });
+export const NOTE_FIELD_WORD = Object.freeze({ name: "이름", url: "링크 주소", memo: "메모" });
 
 /** 계약 작업본 검사 — `draft = { name, startsOn, endsOn, memo }`.
  *  → { ok, errors, value: { name, startsOn, endsOn, memo }(저장할 값 — 앞뒤 공백을 던 글), nameLen, memoLen }
@@ -330,14 +330,14 @@ export function partnerNoteCheck(draft = {}) {
 export function partnerErrorText(err, kind = "contract") {
   if (!err) return "";
   const word = (kind === "note" ? NOTE_FIELD_WORD : CONTRACT_FIELD_WORD)[err.field] || "";
-  /* 조사는 정해진 칸 이름에만 붙는다 — 받침 없는 낱말('메모' · '여는 주소')만 는/를 */
+  /* 조사는 정해진 칸 이름에만 붙는다 — 받침 없는 낱말('메모' · '링크 주소')만 는/를 */
   const soft = err.field === "memo" || err.field === "url";
   if (err.kind === "required") return `${word}${soft ? "를" : "을"} 입력해 주세요.`;
   if (err.kind === "tooLong") return `${word}${soft ? "는" : "은"} ${err.max}자까지 입력할 수 있습니다.`;
-  if (err.kind === "date") return "날짜를 YYYY-MM-DD 꼴로 입력해 주세요.";
-  if (err.kind === "order") return "끝나는 날은 시작일보다 앞설 수 없습니다.";
+  if (err.kind === "date") return "날짜를 YYYY-MM-DD 형식으로 입력해 주세요.";
+  if (err.kind === "order") return "종료일은 시작일보다 앞설 수 없습니다.";
   if (err.kind === "scheme") return "주소는 https:// 로 시작해야 합니다.";
-  if (err.kind === "form") return "주소 꼴을 확인해 주세요(예: https://order.example.com).";
+  if (err.kind === "form") return "주소 형식을 확인해 주세요(예: https://order.example.com).";
   return "";
 }
 /** 계약 창 푸터 — 빈 필수 칸만 남았을 때의 한 문장(시안 '계약 이름과 시작일, 끝나는 날을 입력해 주세요.' 꼴 · 조사는 정해진 낱말에).

@@ -140,7 +140,7 @@ export const deliverAtState = (v) => {
 /** 날짜만 있는 값의 표시 낱말 — 피커 트리거의 꼬리표 · 등록 창 글이 함께 쓴다. */
 export const NO_TIME_WORD = "시각 미입력";
 /** 피커가 날짜만 있을 때 '완료' 를 잠그며 말하는 글(시안 O03-picker). */
-export const NEED_TIME_TEXT = "시와 분을 고르면 완료할 수 있습니다.";
+export const NEED_TIME_TEXT = "시와 분을 선택하면 완료할 수 있습니다.";
 
 /** 버튼 이름 — 마감 뒤만 '익일 빠른배송'. 인자는 시간대 낱말이나 Date. */
 export const immLabel = (phaseOrNow) =>

@@ -155,7 +155,7 @@ export function mount(root, { nav }) {
         ${r.note ? html`<span class="lg-foot__note">${r.note}</span>` : ""}`;
       const cls = `lg-foot__ver${r.current ? " is-cur" : ""}`;
       /* 지금 보는 판은 누를 수 없는 줄(a 가 아니다) · 그 밖의 줄은 그 판을 여는 링크(지난 판을 보는 중이면 '(현재)' 줄도 링크 — '현재 약관 보기') */
-      if (viewing) return html`<div class="${cls}" aria-current="true">${inner}<span class="sr-only"> · 지금 보는 글</span></div>`;
+      if (viewing) return html`<div class="${cls}" aria-current="true">${inner}<span class="sr-only"> · 현재 보고 있는 문서</span></div>`;
       return r.current
         ? html`<a class="${cls}" href="${M.hash}" data-action="now">${inner}<span class="lg-foot__go">${W.now}${icon("chevron-right", { size: 12 })}</span></a>`
         : html`<a class="${cls}" href="${M.hash}" data-ver="${r.ver}">${inner}<span class="lg-foot__go">${W.go}${icon("chevron-right", { size: 12 })}</span></a>`;

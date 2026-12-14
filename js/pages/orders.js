@@ -129,9 +129,9 @@ export function mount(root, { nav }) {
   function tableBody(rows) {
     if (!rows.length) {
       return html`<div class="or-empty">
-        <p class="or-empty__t">찾는 주문이 없습니다.</p>
-        <p class="or-empty__d">기간이나 찾는 글자를 변경해 보세요. 주문이 보이지 않으면 고객센터(${CS_PHONE})로 문의해 주세요.</p>
-        ${isDefaultFilter(state) ? "" : html`<button type="button" class="btn btn-ghost or-empty__btn" data-action="reset">찾는 조건 지우기</button>`}
+        <p class="or-empty__t">검색 결과가 없습니다.</p>
+        <p class="or-empty__d">기간이나 검색어를 변경해 주세요. 주문이 표시되지 않으면 고객센터(${CS_PHONE})로 문의해 주세요.</p>
+        ${isDefaultFilter(state) ? "" : html`<button type="button" class="btn btn-ghost or-empty__btn" data-action="reset">검색 조건 초기화</button>`}
       </div>`;
     }
     return tableGrid({ columns, rows, rowKey: (r) => r.id, rowClass: (r) => orderRowTone(r.status, r.deliverAt) });
@@ -160,7 +160,7 @@ export function mount(root, { nav }) {
                       (opt) => html`<button type="button" class="bf-seg__btn ${state.period === opt ? "is-sel" : ""}" data-action="date" data-v="${opt}" aria-pressed="${state.period === opt ? "true" : "false"}">${opt}</button>`
                     )}
                   </div>
-                  <label class="sr-only" for="or-q">주문번호 · 받는 분 · 주소로 찾기</label>
+                  <label class="sr-only" for="or-q">주문번호 · 받는 분 · 주소로 검색</label>
                   <div class="bf-srch or-srch">
                     ${icon("search", { size: 13, cls: "bf-srch__ic" })}
                     <input id="or-q" type="search" data-search="q" value="${state.q}" placeholder="주문번호 · 받는 분 · 주소" autocomplete="off" />
@@ -172,7 +172,7 @@ export function mount(root, { nav }) {
             <div class="orders-count">
               <span class="or-total" role="status" data-slot="total"></span>
               ${rowToneLegend()}
-              <span class="or-help">아래에 없는 주문은 고객센터(${CS_PHONE})로 확인해 주세요.</span>
+              <span class="or-help">목록에 없는 주문은 고객센터(${CS_PHONE})로 문의해 주세요.</span>
             </div>
 
             <div class="orders-table" data-slot="table"></div>
@@ -266,7 +266,7 @@ export function mount(root, { nav }) {
       panelClass: "modal-panel--ordview",
       bodyClass: "ov-body",
       body: html`${steps}${cancelBox}${main}`,
-      hint: `수정할 내용이 있으면 고객센터(${CS_PHONE})로 알려 주세요.`,
+      hint: `수정할 내용이 있으면 고객센터(${CS_PHONE})로 문의해 주세요.`,
       actions: html`<button type="button" class="hm-btn hm-btn--secondary" data-action="close">닫기</button>`,
       onClose: () => {
         activeModal = null;

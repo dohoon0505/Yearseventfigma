@@ -102,7 +102,7 @@ const cand = (pid, q) => P.partnerLinkCandidates(pid, q);
 eq("③ 빈 검색어는 찾지 않음", [cand(P1, "  ").empty, cand(P1, "").rows.length], [true, 0]);
 eq("③ 아이디로 · 대소문자 무시", cand(P2, "HANBIT").rows.map((x) => [x.id, x.locked, x.takenBy && x.takenBy.id]), [["C027", false, null], ["C001", true, "p1"]].sort((a, b) => (a[1] - b[1])));
 eq("③ 잠긴 줄 이유 글(고이)", cand(P1, "goimemorial").rows.map((x) => [x.id, x.locked, x.why]),
-  [["C007", true, "이미 다른 제휴기업(고이)에 이어진 계정입니다. 그 화면에서 먼저 끊어야 이을 수 있습니다."]]);
+  [["C007", true, "이미 다른 제휴기업(고이)에 연결된 계정입니다. 커스텀 제휴기업의 해당 기업 화면에서 먼저 연결을 해제해야 연결할 수 있습니다."]]);
 eq("③ 이미 이 기업에 딸린 계정은 뺌", cand(P1, "hanbit").rows.map((x) => x.id), ["C027"]);
 eq("③ 탈퇴 · 감춤은 뺌", [cand(P1, "haemaru").rows.length, cand(P1, client("C026").accountId).rows.length], [0, 0]);
 eq("③ 회사명 부분 일치 · 상태 · 색", (() => { const x = cand(P2, "한빛").rows.find((y) => y.id === "C027"); return [x.status, x.statusTone, x.department, x.label]; })(),
@@ -114,7 +114,7 @@ eq("③ 순서 — 이을 수 있는 줄(가나다) → 잠긴 줄", (() => {
   const firstLocked = rows.findIndex((x) => x.locked);
   return [open.join("|") === [...open].sort((a, b) => a.localeCompare(b, "ko")).join("|"), firstLocked === -1 || rows.slice(firstLocked).every((x) => x.locked)];
 })(), [true, true]);
-eq("③ 0건 · 결과 수 글", [P.linkZeroText("가나다"), P.linkCountText(3)], ["‘가나다’ 검색 결과가 없습니다. 이름이나 아이디를 다시 확인해 주세요.", "3곳을 찾았습니다."]);
+eq("③ 0건 · 결과 수 글", [P.linkZeroText("가나다"), P.linkCountText(3)], ["‘가나다’ 검색 결과가 없습니다. 이름이나 아이디를 다시 확인해 주세요.", "검색 결과 3건입니다."]);
 
 /* ── ④ 끊기 ─────────────────────────────────────────────── */
 const ordersBefore = b2bList().filter((o) => o.clientId === "C003").length;
@@ -131,16 +131,16 @@ eq("④ 쓰는 중 훅은 지금 늘 false", P.partnerClientInUse(P1, "C001"), f
 
 /* ── ⑤ 이은 뒤 탈퇴 · 감춤 ───────────────────────────────── */
 const acc = (pid, id) => view(pid).accounts.find((a) => a.id === id);
-eq("⑤ 승인대기 · 반려 안내", [acc(P1, "C002").noteKind, acc(P1, "C002").noteText], ["pending", "승인 전이라 이 계정으로는 주문이 들어오지 않습니다."]);
+eq("⑤ 승인대기 · 반려 안내", [acc(P1, "C002").noteKind, acc(P1, "C002").noteText], ["pending", "승인 전이라 이 계정으로는 주문이 접수되지 않습니다."]);
 P.partnerLink(P1, "C003", T0);
-eq("⑤ 반려 안내 · 색", [acc(P1, "C003").noteKind, acc(P1, "C003").statusTone, acc(P1, "C003").noteText], ["rejected", "gray", "반려된 계정이라 주문이 들어오지 않습니다."]);
+eq("⑤ 반려 안내 · 색", [acc(P1, "C003").noteKind, acc(P1, "C003").statusTone, acc(P1, "C003").noteText], ["rejected", "gray", "반려된 계정이라 주문이 접수되지 않습니다."]);
 setClient("C003", { status: "탈퇴", withdrawnAt: "2026-11-30 15:00" });
 eq("⑤ 이은 뒤 탈퇴 — 딸린 채 · 안내 · 날짜 · 잠금 없음", (() => { const a = acc(P1, "C003"); return [!!a, a.withdrawn, a.noteKind, a.withdrawnDay, a.statusTone, a.lockInfo, a.lockPricing, a.termsPending]; })(),
   [true, true, "withdrawn", "2026-11-30", "danger", false, false, false]);
-eq("⑤ 탈퇴 안내 글", acc(P1, "C003").noteText, "탈퇴한 계정입니다. 지난 주문 · 정산 기록은 볼 수 있습니다.");
+eq("⑤ 탈퇴 안내 글", acc(P1, "C003").noteText, "탈퇴한 계정입니다. 지난 주문 · 정산 기록은 조회할 수 있습니다.");
 store.hideClient("C003", T0);
 eq("⑤ 감춤 — 안내가 이긴다 · 거래처 정보 · 단가 잠금", (() => { const a = acc(P1, "C003"); return [a.hidden, a.noteKind, a.lockInfo, a.lockPricing, a.lockWhy]; })(),
-  [true, "hidden", true, true, "목록에서 감춘 계정이라 거래처 정보와 단가를 열 수 없습니다."]);
+  [true, "hidden", true, true, "목록 미노출 처리된 계정이라 거래처 정보와 단가를 열 수 없습니다."]);
 setClient("C004", { termsAgreedAt: null, termsFirstAgreedAt: null });
 P.partnerLink(P1, "C004", T0);
 eq("⑤ 활성 + 약관 동의 전", [acc(P1, "C004").termsPending, acc(P1, "C004").noteKind, acc(P1, "C004").noteText], [true, "terms", "약관 동의 전이라 정산이 자동 동의되지 않습니다."]);
@@ -182,12 +182,12 @@ eq("⑦ 오류 글", [
   { field: "name", kind: "required" }, { field: "startsOn", kind: "required" }, { field: "endsOn", kind: "required" },
   { field: "name", kind: "tooLong", max: 50 }, { field: "memo", kind: "tooLong", max: 200 }, { field: "endsOn", kind: "order" },
 ].map((e) => P.partnerErrorText(e)), [
-  "계약 이름을 입력해 주세요.", "시작일을 입력해 주세요.", "끝나는 날을 입력해 주세요.",
-  "계약 이름은 50자까지 입력할 수 있습니다.", "메모는 200자까지 입력할 수 있습니다.", "끝나는 날은 시작일보다 앞설 수 없습니다.",
+  "계약 이름을 입력해 주세요.", "시작일을 입력해 주세요.", "종료일을 입력해 주세요.",
+  "계약 이름은 50자까지 입력할 수 있습니다.", "메모는 200자까지 입력할 수 있습니다.", "종료일은 시작일보다 앞설 수 없습니다.",
 ]);
 eq("⑦ 빈 칸 푸터 글", [["name", "startsOn", "endsOn"], ["endsOn"], ["name", "endsOn"], ["startsOn", "endsOn"], ["endsOn", "name"], []].map(P.contractMissingText), [
-  "계약 이름과 시작일, 끝나는 날을 입력해 주세요.", "끝나는 날을 입력해 주세요.", "계약 이름과 끝나는 날을 입력해 주세요.",
-  "시작일과 끝나는 날을 입력해 주세요.", "계약 이름과 끝나는 날을 입력해 주세요.", "",
+  "계약 이름과 시작일, 종료일을 입력해 주세요.", "종료일을 입력해 주세요.", "계약 이름과 종료일을 입력해 주세요.",
+  "시작일과 종료일을 입력해 주세요.", "계약 이름과 종료일을 입력해 주세요.", "",
 ]);
 
 /* ── ⑧ 계약 상태 ─────────────────────────────────────────── */
@@ -206,8 +206,8 @@ eq("⑧ 셋째 줄 글", (() => {
   const line = (s, e, t) => { const c = { startsOn: s, endsOn: e }; return P.contractStateLine(c, P.contractStateOf(c, t)); };
   return [line("2025-12-21", "2026-12-20", "2026-12-02"), line("2026-01-01", "2026-12-02", "2026-12-02"), line("2025-12-01", "2026-11-30", "2026-12-02"),
     line("2027-03-01", "2028-02-29", "2026-12-02"), line("2026-03-01", "2027-02-28", "2026-12-02")];
-})(), ["끝나는 날까지 18일 남았습니다(2026-12-20).", "오늘 끝납니다(2026-12-02).", "끝남(2026-11-30)", "", ""]);
-eq("⑧ 칩 글자", P.CONTRACT_STATES.map((s) => P.CONTRACT_STATE_WORD[s]), ["시작 전", "진행 중", "곧 끝남", "끝남"]);
+})(), ["종료일까지 잔여 18일입니다(2026-12-20).", "오늘 종료됩니다(2026-12-02).", "종료(2026-11-30)", "", ""]);
+eq("⑧ 칩 글자", P.CONTRACT_STATES.map((s) => P.CONTRACT_STATE_WORD[s]), ["시작 전", "진행 중", "종료 임박", "종료"]);
 
 /* ── ⑨ 계약 쓰기 ─────────────────────────────────────────── */
 const NOW = new Date(2026, 11, 2, 9, 0);
@@ -219,7 +219,7 @@ let c4 = add(P2, { name: "2027 단체 공급(입찰)", startsOn: "2027-03-01", e
 eq("⑨ 추가 — 번호 · 기록", [c1.ok, c1.contract.id, c1.contract.updatedAt, c1.contract.updatedBy.name, c2.contract.memo], [true, "pc1", "2026-12-02 09:00", "최고관리자", ""]);
 eq("⑨ 화면 순서(상태 순)", view(P2, NOW).contracts.map((c) => [c.id, c.state]), [["pc4", "before"], ["pc3", "active"], ["pc2", "soon"], ["pc1", "ended"]]);
 eq("⑨ 줄 꼴", (({ period, line, word, memo }) => [period, line, word, memo])(view(P2, NOW).contracts.find((c) => c.id === "pc2")),
-  ["2025-12-21 ~ 2026-12-20", "끝나는 날까지 18일 남았습니다(2026-12-20).", "곧 끝남", ""]);
+  ["2025-12-21 ~ 2026-12-20", "종료일까지 잔여 18일입니다(2026-12-20).", "종료 임박", ""]);
 eq("⑨ 같은 상태 — 끝나는 날 순 · 끝남은 최근 것 위", (() => {
   add(P1, { name: "A", startsOn: "2026-01-01", endsOn: "2027-06-30" });
   add(P1, { name: "B", startsOn: "2026-02-01", endsOn: "2027-03-31" });
@@ -258,7 +258,7 @@ eq("⑩ 앞뒤 공백 덜기", P.partnerNoteCheck({ name: " 전용 주문 사이
 eq("⑩ 오류 글", [{ field: "name", kind: "required" }, { field: "name", kind: "tooLong", max: 30 }, { field: "url", kind: "scheme" }, { field: "url", kind: "form" }, { field: "url", kind: "tooLong", max: 500 }, { field: "memo", kind: "tooLong", max: 500 }]
   .map((e) => P.partnerErrorText(e, "note")), [
   "이름을 입력해 주세요.", "이름은 30자까지 입력할 수 있습니다.", "주소는 https:// 로 시작해야 합니다.",
-  "주소 꼴을 확인해 주세요(예: https://order.example.com).", "여는 주소는 500자까지 입력할 수 있습니다.", "메모는 500자까지 입력할 수 있습니다.",
+  "주소 형식을 확인해 주세요(예: https://order.example.com).", "링크 주소는 500자까지 입력할 수 있습니다.", "메모는 500자까지 입력할 수 있습니다.",
 ]);
 let n1 = P.partnerNoteAdd(P2, { name: "전용 주문 사이트", url: "https://order.example.com", memo: "임직원이 신청" }, NOW);
 let n2 = P.partnerNoteAdd(P2, { name: "리본 보내는분 표기", memo: "대표이사 명의로 통일" }, NOW);
@@ -281,13 +281,13 @@ eq("⑩ 기록 사람 없음 → 글", (() => {
 
 /* ── ⑪ 읽기 값 ───────────────────────────────────────────── */
 eq("⑪ 고이 C007 — 없음 · 없음 · 더함", (({ clientNote, customPrices, excludeSurcharge, surchargeWord, channel }) => [clientNote, customPrices, excludeSurcharge, surchargeWord, channel])(acc(P2, "C007")),
-  ["", 0, false, "더함", "고이"]);
+  ["", 0, false, "합산", "고이"]);
 P.partnerUnlink(P2, "C007");
 P.partnerLink(P2, "C011", T0);
 P.partnerLink(P2, "C014", T0);
 eq("⑪ 거래 조건 — 줄바꿈 그대로 · 앞뒤 공백만", acc(P2, "C011").clientNote, client("C011").clientNote.trim());
 eq("⑪ 거래 조건 줄 수", acc(P2, "C011").clientNote.split("\n").length, 4);
-eq("⑪ 추가 배송비 — C014 더하지 않음 · C011 더함", [acc(P2, "C014").surchargeWord, acc(P2, "C011").surchargeWord, acc(P2, "C014").excludeSurcharge], ["더하지 않음", "더함", true]);
+eq("⑪ 추가 배송비 — C014 더하지 않음 · C011 더함", [acc(P2, "C014").surchargeWord, acc(P2, "C011").surchargeWord, acc(P2, "C014").excludeSurcharge], ["미합산", "합산", true]);
 const p0 = ALL_PRODUCTS[0], pA = ALL_PRODUCTS[1], pB = ALL_PRODUCTS[2];
 const [k0, kA, kB] = [p0, pA, pB].map(productKey);
 store.setClientPrices("C011", { [k0]: priceNum(p0.price) + 5000, [kA]: priceNum(pA.price), [kB]: 0 });
@@ -301,7 +301,7 @@ eq("⑪ 옛 저장본 — excludeSurcharge 칸 없음 → 더함", (() => {
   const w = acc(P2, "C014").surchargeWord;
   setClient("C014", { excludeSurcharge: true });
   return w;
-})(), "더함");
+})(), "합산");
 
 /* ── ⑫ 이어진 주문경로 ───────────────────────────────────── */
 eq("⑫ 일반 계정만 → channels 없음", view(P2).channels, []);

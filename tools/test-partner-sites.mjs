@@ -71,12 +71,12 @@ const v0 = S.partnerSiteView(P1);
 eq("① 첫 줄 이름은 시드에서", v0.name === FIRST_NAME, true);
 eq("① 빈 사이트", [v0.saved, v0.status, v0.address, v0.lastEdit, v0.site.closedMessage, v0.site.basic, v0.site.companies.length, v0.site.departments.length,
   v0.site.categories.length, v0.site.faq.length, Object.keys(v0.site.images).length],
-  [false, "CLOSED", "", null, "지금은 신청을 받지 않습니다.", { name: "", phone: "", desc: "", hours: "", shareImage: null }, 0, 0, 0, 0, 0]);
+  [false, "CLOSED", "", null, "현재 신청을 접수하지 않습니다.", { name: "", phone: "", desc: "", hours: "", shareImage: null }, 0, 0, 0, 0, 0]);
 eq("① 리본 분류 둘(틀만)", v0.site.ribbon.map((g) => [g.id, g.name, g.items.length, g.defaultId]), [["srg1", "근조", 0, null], ["srg2", "결혼", 0, null]]);
 eq("① 순번", v0.site.seq, 2);
 let d = S.siteDraftOf(P1);
 eq("① 필수 여섯 남음(차례)", keys(S.sitePublishMissing(P1, d)), ["name", "phone", "companies", "departments", "products", "homeFaq"]);
-eq("① 짧은 이름", S.sitePublishMissing(P1, d).map((m) => m.short), ["사이트 이름", "고객센터 번호", "회사 계정", "부서 목록", "보이는 상품", "홈 질문"]);
+eq("① 짧은 이름", S.sitePublishMissing(P1, d).map((m) => m.short), ["사이트 이름", "고객센터 번호", "회사 계정", "부서 목록", "노출 상품", "홈 질문"]);
 eq("① 목차 점(구역)", Object.entries(S.siteCheck(P1, d).bySection).filter(([, v]) => v.missing).map(([k, v]) => `${k}${v.missing}`), ["basic2", "people2", "display1", "faq1"]);
 eq("① 처음 구역 = 공개 상태", S.siteFirstSection(P1, d), "status");
 eq("① 시드는 오류 없음 · 닫음이라 저장 가능", [S.siteCheck(P1, d).errors.length, S.siteCheck(P1, d).canSave], [0, true]);
@@ -163,7 +163,7 @@ eq("③ 칸의 그림 읽기", [S.siteImageOf(d, "share").dataUrl, S.siteImageOf
 eq("③ 그림 교체 → 새 id(옛 본체는 남아 있다가 저장 때 걷힘)", (() => { const old = d.basic.shareImage; S.siteImagePut(d, "share", { dataUrl: "data:image/jpeg;base64,DDD" }); return [d.basic.shareImage !== old, !!d.images[old]]; })(), [true, true]);
 eq("③ 그림 막기 — 형식 · 확장자 · 용량", [S.siteImageCheck({ type: "image/gif", name: "a.gif", size: 10 }), S.siteImageCheck({ type: "image/png", name: "a.png", size: 5 * 1024 * 1024 }),
   S.siteImageCheck({ type: "image/png", name: "a.png", size: 5 * 1024 * 1024 + 1 })?.kind, S.siteImageCheck({ type: "image/jpeg", name: "a.gif", size: 1 })?.kind, S.siteImageCheck({ type: "", name: "b.JPG", size: 1 })],
-  [{ kind: "type", text: "이 파일 형식은 올릴 수 없습니다." }, null, "size", "type", null]);
+  [{ kind: "type", text: "이 파일 형식은 업로드할 수 없습니다." }, null, "size", "type", null]);
 
 /* ── ④ 검사 errors ──────────────────────────────────────── */
 const x = S.siteDraftOf(P1);
@@ -190,7 +190,7 @@ eq("④ 오류가 있으면 닫음이어도 저장 못 함", (() => { const y = 
 eq("④ 작은 창 검사 — 질문", S.siteRowCheck("faq", { q: " ", a: "가".repeat(501) }), { ok: false, errors: [
   { key: "q", field: "question", kind: "required", text: "질문을 입력해 주세요." }, { key: "a", field: "answer", kind: "tooLong", max: 500, text: "답은 500자까지 입력할 수 있습니다." }], lens: { q: 0, a: 501 } });
 eq("④ 작은 창 검사 — 섹션(표지 글 선택)", [S.siteRowCheck("section", { title: "가", tag: "" }).ok, S.siteRowCheck("item", { label: "" }).errors[0].text, S.siteRowCheck("company", { name: "가".repeat(31) }).errors[0].text],
-  [true, "사이트에 보일 이름을 입력해 주세요.", "회사 이름은 30자까지 입력할 수 있습니다."]);
+  [true, "사이트 표시 이름을 입력해 주세요.", "회사 이름은 30자까지 입력할 수 있습니다."]);
 
 /* ── ⑤ 공개 필수 ─────────────────────────────────────────── */
 eq("⑤ 지금 남은 것(이름만 · 번호 빔)", keys(S.sitePublishMissing(P1, d)), ["phone"]);
@@ -219,11 +219,11 @@ setClient("C004", { status: "승인대기" });
 eq("⑥ 후보에서 빠짐(승인대기)", S.siteAccountChoices(P1).map((a) => a.id), ["C001", "C003"]);
 eq("⑥ 새로 고른 계정이 활성 아님 → 오류", (() => { const y = JSON.parse(JSON.stringify(d)); y.companies[1].clientId = "C004"; const c = S.siteCheck(P1, y);
   return [st(y)[co2], c.errors.map((e) => [e.kind, e.code, e.id]), c.errors[0].text]; })(),
-  ["inactive/error/new", [["company", E.COMPANY_INVALID, co2]], "‘예시푸드(주)’ 선택지에 고른 계정은 활성이 아니라 고를 수 없습니다. 활성 계정을 골라 주세요."]);
+  ["inactive/error/new", [["company", E.COMPANY_INVALID, co2]], "‘예시푸드(주)’ 선택지에 선택한 계정은 활성 상태가 아니어서 선택할 수 없습니다. 활성 계정을 선택해 주세요."]);
 eq("⑥ 딸리지 않은 계정을 새로 고름 → 오류 + 공개 필수", (() => { const y = JSON.parse(JSON.stringify(d)); y.companies[1].clientId = "C007"; return [st(y)[co2], kinds(S.siteCheck(P1, y)), keys(S.sitePublishMissing(P1, y))]; })(),
   ["gone/error/new", ["company:clientId"], ["companies"]]);
 eq("⑥ 계정 없음 글(시안)", S.siteCompanyStates(P1, (() => { const y = JSON.parse(JSON.stringify(d)); y.companies[1].clientId = null; return y; })())[co2].text,
-  "‘예시푸드(주)’ 선택지에 주문을 받을 거래처 계정이 없습니다. 계정을 고르거나 선택지를 삭제해 주세요.");
+  "‘예시푸드(주)’ 선택지에 주문 접수 거래처 계정이 없습니다. 계정을 선택하거나 선택지를 삭제해 주세요.");
 eq("⑥ 활성 계정에 이어진 회사가 하나도 없으면 공개 필수", (() => { setClient("C001", { status: "반려" }); setClient("C003", { status: "반려" });
   const m = keys(S.sitePublishMissing(P1, d)); setClient("C001", { status: "활성" }); setClient("C003", { status: "활성" }); return m; })(), ["companies"]);
 setClient("C004", { status: "활성" });
@@ -300,16 +300,16 @@ const d10 = S.siteDraftOf(P1);
 let pi = S.sitePriceInfo(P1, d10);
 eq("⑩ 한 벌(두 회사 · 다른 계정 · 같은 단가)", [pi.companies.map((c) => c.clientId), pi.accounts, pi.oneSet, pi.diffCount, pi.noAccount, pi.shownClientId], [["C001", "C003"], ["C001", "C003"], true, 0, false, "C001"]);
 eq("⑩ 가격 = appliedPrice(정가)", pi.products[K("3단화환(기본형)")].price, priceNum(ALL_PRODUCTS.find((p) => p.product === "3단화환(기본형)").price));
-eq("⑩ 안내 글(한 벌)", S.sitePriceNote(pi), { tone: "plain", strong: "", text: `가격은 이어진 거래처 계정의 적용 단가입니다. 수정은 거래처 상품단가에서 합니다. 지금 보이는 가격: ${pi.shownLabel} 계정` });
+eq("⑩ 안내 글(한 벌)", S.sitePriceNote(pi), { tone: "plain", strong: "", text: `가격은 연결된 거래처 계정의 적용 단가입니다. 거래처 상품단가 메뉴에서 수정할 수 있습니다. 현재 표시되는 가격: ${pi.shownLabel} 계정` });
 store.setClientPrices("C003", { [K("3단화환(기본형)")]: 45000 });
 pi = S.sitePriceInfo(P1, d10);
 eq("⑩ 계정마다 다름 — 서로 다른 상품 수(다시 실은 줄은 한 번)", [pi.oneSet, pi.diffCount, pi.products[K("3단화환(기본형)")].prices.map((x) => [x.name, x.price, x.differs])],
   [false, 1, [["예시식품(주)", 50000, false], ["예시푸드(주)", 45000, true]]]);
 eq("⑩ 다른 상품은 한 값", pi.products[K("3단화환(고급형)")].differs, false);
 eq("⑩ 알림(warnings) · 호박 안내", [S.siteCheck(P1, d10).warnings.map((w) => [w.kind, w.count]), S.sitePriceNote(pi).tone, S.sitePriceNote(pi).strong],
-  [[["price", 1]], "amber", "회사마다 이어진 계정의 단가가 다른 상품이 1개 있습니다."]);
+  [[["price", 1]], "amber", "회사마다 연결된 계정의 단가가 상이한 상품이 1개 있습니다."]);
 eq("⑩ 호박 안내 둘째 줄(시안 display-multi 문장이 먼저)", S.sitePriceNote(pi).text,
-  "신청인이 고른 회사의 계정 단가가 적용됩니다. 가격은 이어진 거래처 계정의 적용 단가입니다. 수정은 거래처 상품단가에서 합니다.");
+  "신청인이 선택한 회사의 계정 단가가 적용됩니다. 가격은 연결된 거래처 계정의 적용 단가입니다. 거래처 상품단가 메뉴에서 수정할 수 있습니다.");
 eq("⑩ 계정 낱말 — '…계정' 으로 끝나면 꼬리를 붙이지 않음", [S.accountWord("한빛과학(주) 연구소 계정"), S.accountWord("예시식품(주)"), S.accountWord(" 예시 ")],
   ["한빛과학(주) 연구소 계정", "예시식품(주) 계정", "예시 계정"]);
 eq("④ 공개 중 + 필수 빔 → canSave false · 닫음이면 true", (() => {
@@ -322,7 +322,7 @@ eq("⑩ 계정마다 다른 단가는 저장을 막지 않음", S.siteCheck(P1, 
 store.setClientPrices("C003", {});
 eq("⑩ 계약 단가를 지우면 따라감", S.sitePriceInfo(P1, d10).oneSet, true);
 eq("⑩ 이어진 활성 계정이 없으면", (() => { const y = JSON.parse(JSON.stringify(d10)); y.companies.forEach((c) => { c.clientId = null; }); const p = S.sitePriceInfo(P1, y);
-  return [p.noAccount, p.products[K("3단화환(기본형)")].price, S.sitePriceNote(p).text.endsWith("이어진 계정이 없어 가격을 보일 수 없습니다.")]; })(), [true, null, true]);
+  return [p.noAccount, p.products[K("3단화환(기본형)")].price, S.sitePriceNote(p).text.endsWith("연결된 계정이 없어 가격을 표시할 수 없습니다.")]; })(), [true, null, true]);
 const pick = S.sitePickList(P1, d10, d10.categories[0].sections[0].id);
 eq("⑩ 상품 싣기 목록 — 21종 · 이미 실은 것 · 가격 · 계정", [pick.length, pick.filter((p) => p.taken).map((p) => p.name), pick[0].price, pick[0].accountLabel === pi.shownLabel],
   [ALL_PRODUCTS.length, ["3단화환(기본형)", "3단화환(고급형)", "3단화환(특대형)"], 50000, true]);
@@ -347,7 +347,7 @@ eq("⑫ 저장", S.partnerSiteSave(P1, d12, { now: T1 }).ok, true);
 setClient("C005", { status: "탈퇴", withdrawnAt: "2026-12-03 12:00" });
 let st12 = S.siteCompanyStates(P1, S.siteDraftOf(P1))[d12.companies[1].id];
 eq("⑫ 저장 때부터 이어 둔 계정이 탈퇴 → 알림만", [st12.state, st12.level, st12.account.word, st12.text],
-  ["inactive", "warning", "탈퇴", "이 회사에 이어진 거래처 계정이 탈퇴 상태라 신청을 받을 수 없습니다. 다른 계정을 골라 주세요."]);
+  ["inactive", "warning", "탈퇴", "이 회사에 연결된 거래처 계정이 탈퇴 상태여서 신청을 접수할 수 없습니다. 다른 계정을 선택해 주세요."]);
 eq("⑫ 다른 값 저장은 막지 않음 · 알림", (() => { const y = S.siteDraftOf(P1); S.siteSetField(y, "hours", "09:00~18:30 접수분은 당일 배송합니다."); const c = S.siteCheck(P1, y);
   return [c.errors.length, c.warnings.map((w) => w.kind), S.partnerSiteSave(P1, y, { now: T1 }).ok]; })(), [0, ["inactive"], true]);
 eq("⑫ 탈퇴 계정은 가격 · 후보에서 빠짐", [S.sitePriceInfo(P1, S.siteDraftOf(P1)).accounts, S.siteAccountChoices(P1).map((a) => a.id)], [["C001"], ["C001"]]);
@@ -401,7 +401,7 @@ eq("⑬ 버린 줄 수 경고", warned.filter((w) => w.includes("전용 주문 �
 eq("⑬ 모르는 기업 · 사이트 없는 기업은 읽지 않음", [store.partnerSite(P2), store.get().partnerSites.p2, store.get().partnerSites.p9], [null, undefined, undefined]);
 eq("⑬ 다시 읽은 뒤 새 id 는 순번 뒤로", (() => { const y = S.siteDraftOf(P1); return S.siteAdd(y, "department", { name: "새 부서" }).row.id; })(), "sdp41");
 const closedEmpty = reread(JSON.stringify({ sites: { p1: { status: "CLOSED", closedMessage: "   ", ribbon: [] } } }));
-eq("⑬ 닫음인데 안내 글 빔 → 시드 글 · 리본 분류가 없으면 틀", [closedEmpty.closedMessage, closedEmpty.ribbon.map((g) => g.name), closedEmpty.updatedAt, closedEmpty.updatedBy], ["지금은 신청을 받지 않습니다.", ["근조", "결혼"], null, null]);
+eq("⑬ 닫음인데 안내 글 빔 → 시드 글 · 리본 분류가 없으면 틀", [closedEmpty.closedMessage, closedEmpty.ribbon.map((g) => g.name), closedEmpty.updatedAt, closedEmpty.updatedBy], ["현재 신청을 접수하지 않습니다.", ["근조", "결혼"], null, null]);
 eq("⑬ 마지막 수정 시각이 꼴이 아니면 사람도 버림", reread(JSON.stringify({ sites: { p1: { updatedAt: "어제", updatedBy: { name: "x" } } } })).updatedBy, null);
 eq("⑬ 본 키가 있어도(사이트 칸 없는 옛 저장본) 사이트 키를 읽음", (() => {
   localStorage.setItem(MAIN_KEY, JSON.stringify({ clients: store.get().clients, partners: store.get().partners }));
@@ -410,36 +410,36 @@ eq("⑬ 본 키가 있어도(사이트 칸 없는 옛 저장본) 사이트 키�
 eq("⑬ 본 키가 없어도 읽음", (() => { localStorage.removeItem(MAIN_KEY); return reread(JSON.stringify({ sites: { p1: { basic: { name: "예시 둘" } } } })).basic.name; })(), "예시 둘");
 
 /* ── ⑭ 화면 글 ─────────────────────────────────────────── */
-eq("⑭ 상태 넷", S.SITE_BAR_TEXT, { savedOpen: "모두 저장되었습니다. 사이트에 반영되어 있습니다.", savedClosed: "저장되었습니다. 사이트가 닫혀 있어 공개하면 반영됩니다.",
-  dirty: "저장하지 않은 변경 사항이 있습니다.", failed: "저장하지 못했습니다. 변경 사항은 그대로 있습니다." });
+eq("⑭ 상태 넷", S.SITE_BAR_TEXT, { savedOpen: "모두 저장되었습니다. 사이트에 반영되어 있습니다.", savedClosed: "저장되었습니다. 사이트가 비공개 상태여서 공개하면 반영됩니다.",
+  dirty: "저장하지 않은 변경 사항이 있습니다.", failed: "저장하지 못했습니다. 변경 사항은 유지됩니다." });
 const m2 = S.SITE_REQUIRED.filter((x) => x.key === "name" || x.key === "phone");
-eq("⑭ 저장 막힘 띠(시안 errors)", S.siteSaveBlockText(m2), "필수 항목 2개(사이트 이름 · 고객센터 번호)를 채워야 저장할 수 있습니다. 공개 중인 사이트는 필수 값을 비운 채 저장할 수 없습니다.");
-eq("⑭ 필수 칩 · 공개 칩", [S.siteRequiredChip(6), S.siteRequiredChip(0), S.siteStatusWord("OPEN"), S.siteStatusWord("CLOSED")], ["필수 항목 6개 남음", "", "공개 중", "닫음"]);
+eq("⑭ 저장 막힘 띠(시안 errors)", S.siteSaveBlockText(m2), "필수 항목 2개(사이트 이름 · 고객센터 번호)를 입력해야 저장할 수 있습니다. 공개 중인 사이트는 필수 항목을 입력하지 않은 채 저장할 수 없습니다.");
+eq("⑭ 필수 칩 · 공개 칩", [S.siteRequiredChip(6), S.siteRequiredChip(0), S.siteStatusWord("OPEN"), S.siteStatusWord("CLOSED")], ["필수 항목 6개 미입력", "", "공개 중", "비공개"]);
 eq("⑭ 공개 상태 상자 — 처음 · 다시 공개 막힘 · 닫힘 · 공개 중", [
   S.siteStatusBox("CLOSED", S.SITE_REQUIRED.slice(), { saved: false }),
   S.siteStatusBox("CLOSED", [S.SITE_REQUIRED[1], S.SITE_REQUIRED[3]], { saved: true, blocked: true }),
   S.siteStatusBox("CLOSED", [], { saved: true }).strong,
   S.siteStatusBox("OPEN", [], {}),
 ], [
-  { tone: "danger", strong: "필수 항목 6개를 채워야 사이트를 공개할 수 있습니다.", text: "지금 사이트 코드의 값을 옮겨 오기 전입니다." },
-  { tone: "danger", strong: "필수 항목 2개(고객센터 번호 · 부서 목록)를 채워야 사이트를 공개할 수 있습니다.", text: "" },
-  "사이트가 닫혀 있습니다.",
+  { tone: "danger", strong: "필수 항목 6개를 입력해야 사이트를 공개할 수 있습니다.", text: "현재 사이트 코드의 내용을 이관하기 전입니다." },
+  { tone: "danger", strong: "필수 항목 2개(고객센터 번호 · 부서 목록)를 입력해야 사이트를 공개할 수 있습니다.", text: "" },
+  "사이트가 비공개 상태입니다.",
   null,
 ]);
 eq("⑭ 오류 글 조사(정해진 낱말)", [S.siteErrorText({ kind: "required", field: "name" }), S.siteErrorText({ kind: "required", field: "phrase" }), S.siteErrorText({ kind: "tooLong", field: "tag", max: 20 }),
   S.siteErrorText({ kind: "tooLong", field: "label", max: 30 }), S.siteErrorText({ kind: "closedRequired", field: "closedMessage" })],
-  ["사이트 이름을 입력해 주세요.", "문구를 입력해 주세요.", "표지 글은 20자까지 입력할 수 있습니다.", "사이트에 보일 이름은 30자까지 입력할 수 있습니다.", "사이트를 닫을 때 방문자에게 보일 안내 글을 입력해 주세요."]);
+  ["사이트 이름을 입력해 주세요.", "문구를 입력해 주세요.", "표지 문구는 20자까지 입력할 수 있습니다.", "사이트 표시 이름은 30자까지 입력할 수 있습니다.", "사이트를 비공개로 전환할 때 방문자에게 표시할 안내 문구를 입력해 주세요."]);
 eq("⑭ 삭제 창 글", [S.siteDeleteText({ kind: "faq", name: "결제는 어떻게 하나요?" }), S.siteDeleteText({ kind: "company", name: "예시푸드(주)" }), S.siteDeleteText({ kind: "item", name: "기본형 근조화환" }),
   S.siteDeleteText({ kind: "category", name: "근조화환", sections: 2, items: 4 }), S.siteDeleteText({ kind: "section", name: "기본", items: 0 })], [
   "‘결제는 어떻게 하나요?’ 질문을 삭제합니다. 저장하면 사이트에서도 사라집니다.",
   "‘예시푸드(주)’ 회사를 삭제합니다. 저장하면 사이트에서도 사라집니다.",
-  "‘기본형 근조화환’ 상품을 진열에서 뺍니다. 저장하면 사이트에서도 사라집니다.",
-  "‘근조화환’ 분류를 삭제합니다. 저장하면 사이트에서도 사라집니다. 이 분류의 섹션 2개와 진열 칸 4개도 함께 빠집니다.",
+  "‘기본형 근조화환’ 상품을 진열에서 제외합니다. 저장하면 사이트에서도 사라집니다.",
+  "‘근조화환’ 분류를 삭제합니다. 저장하면 사이트에서도 사라집니다. 이 분류의 섹션 2개와 진열 상품 4개도 함께 삭제됩니다.",
   "‘기본’ 섹션을 삭제합니다. 저장하면 사이트에서도 사라집니다.",
 ]);
 eq("⑭ 기본 문구 막힘 · 그림 오류 · 받는 형식", [S.siteRibbonBlockText("근조"), S.siteImageErrorText("size"), S.siteImageErrorText("fail"), S.SITE_IMAGE_HELP],
-  ["이 문구는 근조 기본 문구로 사용하고 있어 삭제할 수 없습니다. 다른 문구를 기본 문구로 고른 뒤 삭제해 주세요.", "파일이 너무 큽니다. 5MB 이하로 줄여 주세요.", "올리지 못했습니다. 다시 올려 주세요.",
-    "사진은 JPG · PNG 파일만, 1장에 5MB까지 올릴 수 있습니다."]);
+  ["이 문구는 근조 기본 문구로 사용하고 있어 삭제할 수 없습니다. 다른 문구를 기본 문구로 선택한 후 삭제해 주세요.", "파일이 너무 큽니다. 5MB 이하로 줄여 주세요.", "업로드하지 못했습니다. 다시 업로드해 주세요.",
+    "사진은 JPG · PNG 파일만, 1장에 5MB까지 업로드할 수 있습니다."]);
 eq("⑭ 호박 상자 갈래 — 활성 계정에 이어진 회사가 남았는가", [S.siteInactiveNote({ a: { state: "ok" }, b: { state: "inactive" } }) === S.SITE_INACTIVE_NOTE,
   S.siteInactiveNote({ b: { state: "inactive" } }) === S.SITE_INACTIVE_NOTE_NONE, S.SITE_INACTIVE_NOTE_NONE.strong.includes("저장할 수 없습니다")], [true, true, true]);
 const allText = JSON.stringify([S.SITE_BAR_TEXT, S.SITE_REQUIRED, S.SITE_INACTIVE_NOTE, S.SITE_INACTIVE_NOTE_NONE,S.SITE_IMAGE_HELP, S.siteSaveBlockText(m2), S.siteStatusBox("CLOSED", [], {}), S.siteRibbonBlockText("근조"),
@@ -452,11 +452,11 @@ eq("⑮ 이 시험 파일에 첫 줄 이름 글자 없음", src("./test-partner-
 eq("⑮ partner-sites.js 에 없음", src("../js/data/partner-sites.js").includes(FIRST_NAME), false);
 eq("⑮ partners.js 에 없음", src("../js/data/partners.js").includes(FIRST_NAME), false);
 eq("⑭ 분류 삭제 글 — 상품 0개면 섹션만", S.siteDeleteText({ kind: "category", name: "동서양란", sections: 1, items: 0 }),
-  "‘동서양란’ 분류를 삭제합니다. 저장하면 사이트에서도 사라집니다. 이 분류의 섹션 1개도 함께 빠집니다.");
-eq("⑤ 감춘 계정 줄 글 — '… 상태라' 꼴이 아님", S.siteCompanyText("inactive", "warning", "예시회사", { word: "목록에서 감춤" }),
-  "이 회사에 이어진 거래처 계정은 목록에서 감춘 계정이라 신청을 받을 수 없습니다. 다른 계정을 골라 주세요.");
+  "‘동서양란’ 분류를 삭제합니다. 저장하면 사이트에서도 사라집니다. 이 분류의 섹션 1개도 함께 삭제됩니다.");
+eq("⑤ 감춘 계정 줄 글 — '… 상태라' 꼴이 아님", S.siteCompanyText("inactive", "warning", "예시회사", { word: "목록 미노출" }),
+  "이 회사에 연결된 거래처 계정은 목록 미노출 계정이어서 신청을 접수할 수 없습니다. 다른 계정을 선택해 주세요.");
 eq("⑤ 탈퇴 계정 줄 글은 그대로", S.siteCompanyText("inactive", "warning", "예시회사", { word: "탈퇴" }),
-  "이 회사에 이어진 거래처 계정이 탈퇴 상태라 신청을 받을 수 없습니다. 다른 계정을 골라 주세요.");
+  "이 회사에 연결된 거래처 계정이 탈퇴 상태여서 신청을 접수할 수 없습니다. 다른 계정을 선택해 주세요.");
 /* X-6 새 파일 전부 — 한 목록으로 본다(새 파일이 생기면 여기에 더한다) */
 for (const f of [
   "../js/util/partner-site-display.js",
@@ -469,7 +469,7 @@ for (const f of [
   "../css/pages/admin-partner-site.css",
 ]) eq(`⑮ ${f.split("/").pop()} 에 없음`, src(f).includes(FIRST_NAME), false);
 eq("⑮ 이름 글자는 partner-seed.js 에 한 번", src("../js/data/partner-seed.js").split(FIRST_NAME).length - 1, 1);
-eq("⑮ 시드 사이트에 지어낸 값 없음", JSON.stringify(SEED.seedPartnerSite()).replace(/"지금은 신청을 받지 않습니다\."|"근조"|"결혼"/g, "").match(/[가-힣]/), null);
+eq("⑮ 시드 사이트에 지어낸 값 없음", JSON.stringify(SEED.seedPartnerSite()).replace(/"현재 신청을 접수하지 않습니다\."|"근조"|"결혼"/g, "").match(/[가-힣]/), null);
 eq("⑮ 실패 글에 이름이 섞이지 않음", bad.some((l) => l.includes(FIRST_NAME)), false);
 
 console.warn = origWarn;

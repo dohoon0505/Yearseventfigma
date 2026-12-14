@@ -37,7 +37,7 @@ export function mount(root, { nav }) {
               기업에서 발생하는<br />모든 경조사,<br />한 곳에서 관리
             </h2>
             <p class="auth__subcopy">
-              화환·화분·꽃 맞춤형 전담서비스를<br />직접 경험해보세요.
+              화환·화분·꽃 맞춤형 전담 서비스를<br />이용할 수 있습니다.
             </p>
             <div class="auth__stats">
               ${STATS.map(
@@ -51,7 +51,7 @@ export function mount(root, { nav }) {
             </div>
           </div>
           <div class="auth__brand-foot">
-            <p class="auth__brand-foot-q">아직 계정이 없으신가요?</p>
+            <p class="auth__brand-foot-q">계정이 없는 경우</p>
             <button type="button" class="auth__brand-foot-link" data-action="register">
               제휴기업 회원가입 ${icon("arrow-right", { size: 11 })}
             </button>
@@ -73,7 +73,7 @@ export function mount(root, { nav }) {
               <div class="auth__form-col">
                 <div class="auth__title">
                   <h1>로그인</h1>
-                  <p>아이디와 비밀번호를 입력해주세요</p>
+                  <p>아이디와 비밀번호를 입력해 주세요</p>
                 </div>
 
                 <form class="login-card" data-form="login" novalidate>
@@ -91,7 +91,7 @@ export function mount(root, { nav }) {
                         id="login-id"
                         name="id"
                         type="text"
-                        placeholder="아이디를 입력해주세요"
+                        placeholder="아이디를 입력해 주세요"
                         autocomplete="username"
                       />
                     </div>
@@ -104,7 +104,7 @@ export function mount(root, { nav }) {
                           id="login-pw"
                           name="password"
                           type="password"
-                          placeholder="비밀번호를 입력해주세요"
+                          placeholder="비밀번호를 입력해 주세요"
                           autocomplete="current-password"
                         />
                         <button
@@ -135,7 +135,7 @@ export function mount(root, { nav }) {
                 </div>
 
                 <p class="auth__help">
-                  로그인에 문제가 있으신가요?
+                  로그인 문의
                   <a class="auth__help-link" href="${CS_TEL}">고객센터 ${CS_PHONE}</a>
                 </p>
               </div>
@@ -196,7 +196,7 @@ export function mount(root, { nav }) {
     const id = form.elements.id.value.trim();
     const pw = form.elements.password.value.trim();
     if (!id || !pw) {
-      showError("아이디와 비밀번호를 모두 입력해주세요.");
+      showError("아이디와 비밀번호를 모두 입력해 주세요.");
       return;
     }
     clearError();

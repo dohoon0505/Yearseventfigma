@@ -38,7 +38,7 @@ const hasPhone = (s) => !!String(s.phone || "").trim();
  *  (2026-12-01 운영자 답 N19 ③ · 머리 주석). 직원이 받는 알림톡은 이것 하나다. */
 const opsReceiver = (s) => !!s.notify && hasPhone(s);
 /** 알림 수신을 켰는데 받는 알림톡이 없는 까닭 한 마디 — 이제 까닭은 연락처 하나뿐이다. */
-const NO_OPS_WHY = "연락처가 없어 받는 알림톡이 없습니다";
+const NO_OPS_WHY = "연락처가 없어 수신할 알림톡이 없습니다";
 
 export function mount(root, { nav }) {
   const state = { tab: "all", search: "" };
@@ -113,7 +113,7 @@ export function mount(root, { nav }) {
     },
     {
       label: "알림 수신", width: "120px", align: "center",
-      render: (r) => html`<button class="toggle" role="switch" aria-checked="${r.notify ? "true" : "false"}" data-action="toggle-notify" data-id="${r.id}" aria-label="${r.name} 알림 수신 ${r.notify ? "켜짐" : "꺼짐"}"><span class="toggle__knob"></span></button>`,
+      render: (r) => html`<button class="toggle" role="switch" aria-checked="${r.notify ? "true" : "false"}" data-action="toggle-notify" data-id="${r.id}" aria-label="${r.name} 알림 수신 ${r.notify ? "설정" : "해제"}"><span class="toggle__knob"></span></button>`,
     },
     {
       label: "관리", width: "120px", align: "center",
@@ -125,7 +125,7 @@ export function mount(root, { nav }) {
   ];
   function tableBody() {
     const rows = filtered();
-    if (!rows.length) return html`<div class="admin-empty">조건에 맞는 담당자가 없습니다.</div>`;
+    if (!rows.length) return html`<div class="admin-empty">조건에 해당하는 담당자가 없습니다.</div>`;
     return tableGrid({ columns, rows, rowKey: (r) => r.id, compact: true });
   }
 
@@ -189,14 +189,14 @@ export function mount(root, { nav }) {
     /* '알림 수신' 이 실제로 무엇을 받는지 — 직원 알림톡은 T15 운영 실패 알림 하나이고, 켜고 연락처가 있으면 누구나 받는다
        (머리 주석). 알림 수신 · 연락처를 바꾸면 이 글자만 갈아 끼운다(창을 다시 그리지 않는다 — 입력 중 커서를 지킨다). */
     const ntSub = () =>
-      !form.notify ? "알림톡을 받지 않습니다"
-      : opsReceiver(form) ? "운영 실패 알림을 카카오 알림톡으로 받습니다"
+      !form.notify ? "알림톡을 수신하지 않습니다"
+      : opsReceiver(form) ? "운영 실패 알림을 카카오 알림톡으로 수신합니다"
       : NO_OPS_WHY;
     const onoff = (b) => (b ? "true" : "false");
 
     const body = html`
       <div data-sec="basic">
-        ${dlgRule({ t: "기본 정보", cap: "주문 담당자 지정과 운영 실패 알림에 쓰입니다" })}
+        ${dlgRule({ t: "기본 정보", cap: "주문 담당자 지정과 운영 실패 알림에 사용됩니다" })}
         <div class="dlg-rows">
           ${dlgRow({ k: "이름", req: true, v: html`<input class="ord-in" data-f="name" value="${form.name}" placeholder="예) 김총무" aria-label="이름" />` })}
           ${dlgRow({ k: "연락처", req: true, v: html`<input class="ord-in ord-in--num" data-f="phone" value="${form.phone}" inputmode="numeric" placeholder="010-0000-0000" aria-label="연락처" />` })}
@@ -206,14 +206,14 @@ export function mount(root, { nav }) {
       <div data-sec="acct">
         ${dlgRule({ t: "계정 · 권한", cap: acctCap() })}
         <div class="dlg-rows">
-          ${dlgRow({ k: "접속 아이디", v: html`<input class="ord-in ord-in--plain" data-f="accountId" value="${form.accountId}" placeholder="비우면 콘솔에 로그인하지 않습니다" aria-label="접속 아이디" />` })}
+          ${dlgRow({ k: "접속 아이디", v: html`<input class="ord-in ord-in--plain" data-f="accountId" value="${form.accountId}" placeholder="입력하지 않으면 콘솔에 로그인할 수 없습니다" aria-label="접속 아이디" />` })}
           ${dlgRow({ k: "권한", v: html`<div class="dd" data-dd-role>
             <button type="button" class="dd-trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="권한"></button>
             <div class="dd-panel" role="listbox"></div>
           </div>` })}
           ${dlgRow({ k: "비밀번호", v: html`<button type="button" class="dlg-minibtn" data-action="reset-pw">임시비밀번호 발급</button>` })}
         </div>
-        <p class="dlg-hintline" data-pwout>관리자도 기존 비밀번호는 볼 수 없습니다. 발급 후 저장하면 적용됩니다.</p>
+        <p class="dlg-hintline" data-pwout>관리자도 기존 비밀번호는 확인할 수 없습니다. 발급 후 저장하면 적용됩니다.</p>
       </div>
       <button type="button" class="dlg-tgl" role="switch" aria-checked="${onoff(form.notify)}" data-action="modal-notify">
         <span>
@@ -230,7 +230,7 @@ export function mount(root, { nav }) {
       width: 560,
       bodyClass: "dlg-body--sections",
       eyebrow: "담당자 계정 · 권한",
-      title: isEdit ? `${form.name || "담당자"} 담당자 수정` : "새 담당자를 추가합니다",
+      title: isEdit ? `${form.name || "담당자"} 담당자 수정` : "신규 담당자를 추가합니다",
       body,
       hint: hintText(),
       hintBlock: !isValid(),
@@ -255,7 +255,7 @@ export function mount(root, { nav }) {
       for (let i = 0; i < 10; i++) pw += CH[Math.floor(Math.random() * CH.length)];
       form.password = pw;
       const out = qs(panel, "[data-pwout]");
-      if (out) out.textContent = `임시비밀번호(${pw})를 발급했습니다. 저장해야 적용됩니다. 이 창을 닫으면 다시 볼 수 없습니다.`;
+      if (out) out.textContent = `임시비밀번호(${pw})를 발급했습니다. 저장해야 적용됩니다. 이 창을 닫으면 다시 확인할 수 없습니다.`;
       toast("임시비밀번호를 발급했습니다");
     });
     const syncFoot = () => {
@@ -309,8 +309,8 @@ export function mount(root, { nav }) {
     const dlg = openDialog({
       width: 440,
       eyebrow: [staff.dept, staff.phone].filter(Boolean).join(" · "),
-      title: `${staff.name} 담당자를 삭제할까요?`,
-      body: html`<p class="dlg-desc"><b>삭제 후에는 되돌릴 수 없습니다.</b> 기존 주문에 이미 지정된 담당자 이름은 그대로 남고, 앞으로의 배정 목록과 알림 대상에서만 빠집니다.</p>`,
+      title: `${staff.name} 담당자를 삭제하시겠습니까?`,
+      body: html`<p class="dlg-desc"><b>삭제 후에는 복구할 수 없습니다.</b> 기존 주문에 이미 지정된 담당자 이름은 유지되며, 앞으로의 배정 목록과 알림 대상에서만 제외됩니다.</p>`,
       hint: "배정 이력은 유지됩니다",
       actions: dlgActions({ ok: "담당자 삭제", okClass: "hm-btn--danger" }),
       onClose: () => { activeModal = null; },
@@ -348,13 +348,13 @@ export function mount(root, { nav }) {
            초점이 body 로 빠졌다(2026-10-19 실측 · 다음 Tab 은 첫 줄 토글). 줄에서 알림 수신에 매인 것은 이 토글뿐이고
            '조회 N명' 도 그대로다 — 탭 건수만 맞춘다. */
         t.setAttribute("aria-checked", s.notify ? "true" : "false");
-        t.setAttribute("aria-label", `${s.name} 알림 수신 ${s.notify ? "켜짐" : "꺼짐"}`);
+        t.setAttribute("aria-label", `${s.name} 알림 수신 ${s.notify ? "설정" : "해제"}`);
         syncTabs();
       }
       /* 켜도 받는 알림톡이 없는 계정(연락처가 빈 계정 — 시드의 운영 계정)이면 그 사실을 함께 말한다(창의 토글 아래 글과 같은 판정) */
       toast(s.notify && !opsReceiver(s)
-        ? `${s.name} 알림 수신을 켰습니다. ${NO_OPS_WHY}`
-        : `${s.name} 알림 수신을 ${s.notify ? "켰습니다" : "껐습니다"}`);
+        ? `${s.name} 알림 수신을 설정했습니다. ${NO_OPS_WHY}`
+        : `${s.name} 알림 수신을 ${s.notify ? "설정했습니다" : "해제했습니다"}`);
       return;
     }
     const s = findStaff(t.dataset.id);

@@ -68,8 +68,8 @@ export function mount(root) {
     {
       label: "배송완료 알림", width: "var(--pf-rest, minmax(0,1fr))",
       render: (r) => (r.message === MSG_RECEIVE
-        ? html`<span class="pf-ink">수신함</span>`
-        : html`<span class="pf-dim">수신 안 함</span>`),
+        ? html`<span class="pf-ink">수신</span>`
+        : html`<span class="pf-dim">미수신</span>`),
     },
     {
       label: "정산 · 회계 담당", width: "var(--pf-bill, 160px)", align: "center",
@@ -157,7 +157,7 @@ export function mount(root) {
             ${pageHead({
               imgSrc: "./assets/nav-profile.png",
               title: "프로필 저장공간",
-              desc: "화환 리본에 들어갈 발송인과, 알림을 받을 담당자를 관리합니다.",
+              desc: "화환 리본에 들어갈 발송인과, 알림을 수신할 담당자를 관리합니다.",
               rule: true,
             })}
             <div class="pf-secs">
@@ -176,7 +176,7 @@ export function mount(root) {
                 slot: "ctable",
                 title: "담당자",
                 count: html`<span data-slot="ccount">${contacts().length}</span>`,
-                desc: "배송 완료 알림을 받을 사내 담당자입니다. 정산 · 회계 담당자는 이 목록에서 한 명을 지정합니다.",
+                desc: "배송완료 알림을 수신할 사내 담당자입니다. 정산 · 회계 담당자는 이 목록에서 1명을 지정합니다.",
                 addAction: "new-contact",
                 addLabel: "담당자 등록",
                 table: contactTable(),
@@ -223,15 +223,15 @@ export function mount(root) {
     /* ⚠️ 버튼만 흐려 두지 않는다 — **무엇이** 남았는지 그 자리에서 말한다(규약).
        시안의 고정 문구("성함과 연락처는 필수입니다")를 그대로 쓰면 고정문구가 빠졌을 때
        막힌 이유를 거짓으로 말하게 된다. */
-    const hintNo = () => `필수 항목이 남았습니다: ${missing().join(" · ")}`;
+    const hintNo = () => `필수 항목이 입력되지 않았습니다: ${missing().join(" · ")}`;
 
     const previewBody = () => html`
       <p class="pf-pv__k">리본 미리보기</p>
-      <p class="pf-pv__v">${trim(form.greeting) || "고정문구를 입력하면 여기에 보입니다"}</p>
+      <p class="pf-pv__v">${trim(form.greeting) || "고정문구를 입력하면 여기에 표시됩니다"}</p>
     `;
 
     const body = html`
-      ${dlgRule({ t: "발송인 정보", cap: "리본과 배송완료 알림에 쓰입니다" })}
+      ${dlgRule({ t: "발송인 정보", cap: "리본과 배송완료 알림에 사용됩니다" })}
       ${dlgRow({
         k: "성함", req: true, htmlFor: "pf-name",
         v: html`<input class="ord-in" id="pf-name" data-f="name" value="${form.name ?? ""}" placeholder="예) 홍길동" />`,
@@ -245,7 +245,7 @@ export function mount(root) {
         v: html`<input class="ord-in ord-in--num" id="pf-phone" data-f="phone" value="${form.phone ?? ""}" placeholder="010-0000-0000" inputmode="numeric" />`,
       })}
 
-      ${dlgRule({ t: "리본 문구", cap: "리본에 그대로 인쇄됩니다" })}
+      ${dlgRule({ t: "리본 문구", cap: "입력한 문구와 동일하게 리본에 인쇄됩니다" })}
       ${dlgRow({
         k: "고정문구", req: true, htmlFor: "pf-greeting",
         v: html`<input class="ord-in" id="pf-greeting" data-f="greeting" value="${form.greeting ?? ""}" placeholder="예) ${currentClientName()} 대표이사 홍길동" />`,
@@ -255,7 +255,7 @@ export function mount(root) {
 
     dlg = openDialog({
       eyebrow: "발송인 프로필관리",
-      title: isNew ? "새 발송인 프로필을 등록합니다" : `${row.name} 프로필 수정`,
+      title: isNew ? "신규 발송인 프로필을 등록합니다" : `${row.name} 프로필 수정`,
       width: 560,
       body,
       hint: ok() ? HINT_OK : hintNo(),
@@ -312,8 +312,8 @@ export function mount(root) {
         eyebrow: meta,
         title: `${row.name} 담당자는 삭제할 수 없습니다`,
         width: 520,
-        body: html`<p class="dlg-desc">정산 · 회계 담당자는 항상 한 명이 지정되어 있어야 합니다.
-          거래명세서 발급과 입금요청 알림톡을 받을 사람이 사라지기 때문입니다.</p>`,
+        body: html`<p class="dlg-desc">정산 · 회계 담당자는 항상 1명이 지정되어 있어야 합니다.
+          지정되지 않으면 거래명세서 발급과 입금 요청 알림톡의 수신자가 없어집니다.</p>`,
         hint: "먼저 다른 담당자를 정산담당으로 지정하세요",
         actions: html`<button class="hm-btn hm-btn--primary" data-action="close">확인</button>`,
         onClose: () => { dlg = null; },
@@ -323,10 +323,10 @@ export function mount(root) {
 
     dlg = openDeleteConfirm({
       eyebrow: meta,
-      title: isProfile ? `${row.name} 프로필을 삭제할까요?` : `${row.name} 담당자를 삭제할까요?`,
+      title: isProfile ? `${row.name} 프로필을 삭제하시겠습니까?` : `${row.name} 담당자를 삭제하시겠습니까?`,
       desc: isProfile
-        ? html`이미 발송된 주문의 리본 문구는 그대로 남고, 앞으로의 주문 선택 목록에서만 빠집니다.`
-        : html`관리자 화면의 담당자 명단에서도 함께 사라지고, 배송완료 알림톡 대상에서 빠집니다.`,
+        ? html`이미 발송된 주문의 리본 문구는 유지되며, 이후 주문의 선택 목록에서만 제외됩니다.`
+        : html`관리자 화면의 담당자 명단에서도 함께 삭제되며, 배송완료 알림톡 대상에서 제외됩니다.`,
       okLabel: isProfile ? "프로필 삭제" : "담당자 삭제",
       onConfirm: () => {
         /* 확인 창은 닫히며 이 줄의 '삭제' 로 초점을 돌려준 뒤 이 함수를 부른다 — 곧 그 버튼이 표와 함께 사라진다.
@@ -375,8 +375,8 @@ export function mount(root) {
          없음'). 지금 등록·수정 창은 그런 번호를 받지 않으므로 예전에 저장된 줄만 해당한다. 초점은 누른 '지정' 그대로다(다시 그리지 않는다). */
       if (c && !contactPhoneOk(c.phone)) {
         toast(trim(c.phone)
-          ? `${who(c.name)}님은 연락처가 맞지 않아(${contactPhoneNeed(c.phone)}) 정산 · 회계 담당으로 지정할 수 없습니다. 수정에서 맞는 연락처를 먼저 입력하세요`
-          : `${who(c.name)}님은 연락처가 없어 정산 · 회계 담당으로 지정할 수 없습니다. 수정에서 연락처를 먼저 입력하세요`, "warn");
+          ? `${who(c.name)}님은 연락처 형식이 올바르지 않아(${contactPhoneNeed(c.phone)}) 정산 · 회계 담당으로 지정할 수 없습니다. 해당 담당자의 '수정'에서 올바른 연락처를 먼저 입력하세요`
+          : `${who(c.name)}님은 연락처가 없어 정산 · 회계 담당으로 지정할 수 없습니다. 해당 담당자의 '수정'에서 연락처를 먼저 입력하세요`, "warn");
         return;
       }
       const idx = rowIndexOf("contact", t.dataset.id); // 다시 그리기 전 순번 — 그 줄의 칸은 '담당' 표지가 된다(focusCol)

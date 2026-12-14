@@ -25,15 +25,15 @@ const base = (o = {}) => [
 { const R = rosterStates(base({ recipient: { phone: "" }, sender: { phone: "" } }));
   eq("② count", R.count, 2); eq("② st", sts(R), ["NONUM", "NONUM", "SEND", "SEND"]);
   eq("② on 그대로", R.rows.slice(0, 2).map((r) => r.on), [true, true]);
-  eq("② 꼬리표", rosterNote(R.rows[0], { send: "발송" }), "번호 없음 · 발송 안 함");
+  eq("② 꼬리표", rosterNote(R.rows[0], { send: "발송" }), "번호 없음 · 미발송");
   eq("② 보낼 수 없음", R.rows.map(rosterUnsendable), [true, true, false, false]); }
 
 // ③ 받는분 번호 = 담당자 번호 → 3명 · 대표는 켜진 첫 줄(받는분) · 담당자 줄이 DUP
 { const R = rosterStates(base({ recipient: { phone: "010-0000-1101" } }));
   eq("③ count", R.count, 3); eq("③ st", sts(R), ["SEND", "SEND", "DUP", "SEND"]);
   eq("③ dupOf", R.rows[2].dupOf, "故 김예시");
-  eq("③ 꼬리표", rosterNote(R.rows[2]), "故 김예시 줄과 같은 번호 · 한 번만");
-  eq("③ dupWord", dupWord(R.rows[2]), "故 김예시 줄과 같은 번호"); }
+  eq("③ 꼬리표", rosterNote(R.rows[2]), "故 김예시 항목과 동일 번호 · 1회만");
+  eq("③ dupWord", dupWord(R.rows[2]), "故 김예시 항목과 동일 번호"); }
 
 // ④ 같은 번호의 앞 줄이 꺼짐 · 뒷줄 켜짐 → 1명 · 켜진 줄이 대표, 꺼진 줄은 OFF + dupOf
 { const R = rosterStates(base({ recipient: { phone: "010-0000-1101", on: false } }));
@@ -47,8 +47,8 @@ const base = (o = {}) => [
 // ⑥ 모두 끔(+ 번호 없음) → 0명 · 문장
 { const R = rosterStates(base({ recipient: { phone: "" }, sender: { phone: "" }, ct1: { on: false }, ct3: { on: false } }));
   eq("⑥ count", R.count, 0); eq("⑥ st", sts(R), ["NONUM", "NONUM", "OFF", "OFF"]);
-  eq("⑥ 문장", notifyCountText(0), "받지 않음");
-  eq("⑥ 0명 이유", ZERO_NOTIFY, "배송완료 알림을 받을 연락처가 없습니다. 수신자를 한 명 이상 켜 주세요"); }
+  eq("⑥ 문장", notifyCountText(0), "미수신");
+  eq("⑥ 0명 이유", ZERO_NOTIFY, "배송완료 알림을 수신할 연락처가 없습니다. 수신자를 1명 이상 수신으로 설정해 주세요"); }
 
 // ⑦ 추가 수신자 — 빈 줄 EMPTY · 이름만 NONUM · 번호만 SEND · '010-000' BAD · 꺼짐 OFF · 담당자 번호와 같음 DUP
 { const x = (id, name, phone, on = true) => ({ key: `x:${id}`, kind: "추가 수신자", name, phone, on, extra: true });
@@ -56,8 +56,8 @@ const base = (o = {}) => [
   eq("⑦ st", sts(R).slice(4), ["EMPTY", "NONUM", "SEND", "BAD", "OFF", "DUP"]);
   eq("⑦ count", R.count, 5);
   eq("⑦ 번호만 줄 대표 이름", R.rows[6].name, "");
-  eq("⑦ BAD 꼬리표", rosterNote(R.rows[7]), "번호 형식 오류 · 발송 안 함");
-  eq("⑦ OFF 꼬리표", rosterNote(R.rows[8]), "이 주문에서 끔");
+  eq("⑦ BAD 꼬리표", rosterNote(R.rows[7]), "번호 형식 오류 · 미발송");
+  eq("⑦ OFF 꼬리표", rosterNote(R.rows[8]), "이 주문에서 수신 해제");
   eq("⑦ DUP dupOf", R.rows[9].dupOf, "김현서 경리");
   eq("⑦ EMPTY 꼬리표 없음", rosterNote(R.rows[4], { send: "발송" }), "");
   eq("⑦ 보내는 줄 수 = count", rosterSending(R).length, R.count);
@@ -74,7 +74,7 @@ const base = (o = {}) => [
     { key: "ct:ct1", kind: "담당자", name: "할다운 비서", phone: "010-0000-0151", on: true },
   ]);
   eq("⑨ st", sts(R), ["SEND", "LOCK", "DUP"]); eq("⑨ dupOf", R.rows[2].dupOf, "추가 수신자"); eq("⑨ count", R.count, 1);
-  eq("⑨ LOCK 꼬리표", rosterNote(R.rows[1]), "발송 프로필을 고르면 포함됩니다"); }
+  eq("⑨ LOCK 꼬리표", rosterNote(R.rows[1]), "발송 프로필을 선택하면 포함됩니다"); }
 
 // ⑩ 입력 줄을 고치지 않는다(사본) · 관리자 꼴 입력(extra 에 객체 · 그 밖 칸 보존)
 { const xo = { id: "nx1", name: "예시과장", phone: "010-0000-0161", on: true };
@@ -116,8 +116,8 @@ const base = (o = {}) => [
     });
     return { rows, count };
   };
-  const oldNote = (r) => ({ NONUM: "번호 없음 · 발송 안 함", BAD: "번호 형식 오류 · 발송 안 함", OFF: "이 주문에서 끔",
-    DUP: r.dupOf ? `${r.dupOf} 줄과 같은 번호 · 한 번만` : "", LOCK: "발송 프로필을 고르면 포함됩니다" }[r.st] || "");
+  const oldNote = (r) => ({ NONUM: "번호 없음 · 미발송", BAD: "번호 형식 오류 · 미발송", OFF: "이 주문에서 수신 해제",
+    DUP: r.dupOf ? `${r.dupOf} 항목과 동일 번호 · 1회만` : "", LOCK: "발송 프로필을 선택하면 포함됩니다" }[r.st] || "");
   let seed = 20261203;
   const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
   const PH = ["", "", "010-0000-9001", "010-0000-9001", "01000009001", "010 0000 9002", "010-0000-1101", "010-12", "010-0000-1", " 010-0000-9003 ", "02-0000-0000"];

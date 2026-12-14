@@ -30,7 +30,7 @@ const TONES = new Set(["orange", "amber", "red", "gray", "green"]);
  */
 export function settleMark({ kind = "none", label = "", tone = "", meta = "", tip = "", sr = "" } = {}) {
   if (kind === "none") {
-    return html`<span class="settle-mark settle-mark--none"><span aria-hidden="true">-</span><span class="sr-only">${sr || "아직 아님"}</span></span>`;
+    return html`<span class="settle-mark settle-mark--none"><span aria-hidden="true">-</span><span class="sr-only">${sr || "진행 전"}</span></span>`;
   }
   const t = TONES.has(tone) ? tone : kind === "done" ? "green" : "gray";
   const title = tip || meta;

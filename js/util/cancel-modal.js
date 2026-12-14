@@ -96,10 +96,10 @@ export function openCancelModal({ orderNo, amount, settle = false, onConfirm, on
   /* 사유는 2열 버튼 그리드 — 6개뿐이라 목록보다 한눈에 보이는 편이 낫다(시안) */
   const body = html`
     <div class="dlg-note">
-      <b>취소는 되돌릴 수 없습니다.</b> 주문금액 ${won(amount)} 건입니다.
+      <b>취소는 복구할 수 없습니다.</b> 주문금액 ${won(amount)} 건입니다.
     </div>
     <div>
-      ${dlgRule({ t: "취소 사유", cap: "정산 명세에 함께 남습니다" })}
+      ${dlgRule({ t: "취소 사유", cap: "정산 명세에 함께 기록됩니다" })}
       <div class="dlg-rows dlg-grid2" role="radiogroup" aria-label="취소 사유">
         ${CANCEL_REASONS.map((r) => dlgPick({ v: r, name: r, sel: r === form.reason, sm: true }))}
       </div>
@@ -114,14 +114,14 @@ export function openCancelModal({ orderNo, amount, settle = false, onConfirm, on
         })}
       </div>
       ${settle
-        ? html`<p class="dlg-hintline">입력한 금액은 해당 거래처의 ${settle} 정산(취소한 달)에 가산됩니다.</p>`
+        ? html`<p class="dlg-hintline">입력한 금액은 해당 거래처의 ${settle} 정산(취소한 월)에 가산됩니다.</p>`
         : ""}
     </div>
   `;
 
   const d = openDialog({
     eyebrow: orderNo,
-    title: "주문을 취소할까요?",
+    title: "주문을 취소하시겠습니까?",
     width: 480,
     panelClass: "modal-panel--cancelfee", // 푸터 힌트를 낱말 단위로 꺾는다(components.css — 모양은 그대로)
     bodyClass: "dlg-body--sections",
@@ -151,7 +151,7 @@ export function openCancelModal({ orderNo, amount, settle = false, onConfirm, on
     let feeWhy = false;
     if (!form.reason) {
       goBtn.disabled = true;
-      d.setHint("취소 사유를 먼저 고르세요", true);
+      d.setHint("취소 사유를 먼저 선택하세요", true);
     } else if (isEtc() && !form.etc.trim()) {
       goBtn.disabled = true;
       d.setHint("'기타' 사유를 입력해야 취소할 수 있습니다", true);

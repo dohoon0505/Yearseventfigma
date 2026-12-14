@@ -22,7 +22,7 @@ import { icon } from "../icons.js";
 import { openDialog, dlgActions, dlgRow, linkReason } from "./dialog.js";
 import { PARTNER_PANEL } from "./partner-dialogs.js";
 import {
-  SITE_FIELD, SITE_ROW_FIELDS, SITE_KIND, siteRowCheck, siteDeleteText, siteErrorText, siteAccountsNote, charLen, SITE_MAX,
+  SITE_FIELD, SITE_ROW_FIELDS, SITE_KIND, siteRowCheck, siteDeleteText, siteErrorText, siteAccountsNote, charLen, SITE_MAX, siteEul,
 } from "../data/partner-sites.js";
 import { partnerName } from "../data/partners.js";
 
@@ -40,10 +40,10 @@ export function openRevertConfirm({ pid, onConfirm, onClose } = {}) {
     width: WIDTH,
     panelClass: SITE_PANEL,
     eyebrow: partnerName(pid),
-    title: "마지막으로 저장한 값으로 되돌리기",
+    title: "마지막으로 저장한 내용으로 복원",
     bodyClass: "ptn-dbody",
-    body: html`<p class="ptn-dtext">마지막으로 저장한 값으로 되돌립니다. 저장하지 않은 변경 사항은 사라집니다.</p>`,
-    actions: dlgActions({ ok: "되돌리기", okClass: "hm-btn--danger" }),
+    body: html`<p class="ptn-dtext">마지막으로 저장한 내용으로 복원합니다. 저장하지 않은 변경 사항은 사라집니다.</p>`,
+    actions: dlgActions({ ok: "복원", okClass: "hm-btn--danger" }),
     onClose,
   });
   on(d.panel, "click", "[data-action='ok']", () => { d.close(); if (onConfirm) onConfirm(); });
@@ -87,7 +87,7 @@ export function openLeaveConfirm({ pid, onGo, onStay } = {}) {
      onCancel    취소 · ✕ · ESC(화면이 고르기를 '공개' 로 되돌린다)
    입력 칸의 오류 줄은 칸을 수정한 뒤부터(이 코드 규약 — 연 순간에는 푸터 빨간 힌트만 · 시안은 연 순간부터 · 브리프 2.3).
    안내 면은 공용 회색 .dlg-note(시안의 파란 면은 공용에 짝이 없다 — 새 모양을 만들지 않는다). */
-const CLOSE_HINT = "안내 글을 입력하면 닫을 수 있습니다.";
+const CLOSE_HINT = "안내 문구를 입력하면 비공개로 전환할 수 있습니다.";
 export function openCloseSite({ pid, message = "", onConfirm, onCancel } = {}) {
   const n = ++seq;
   const inId = `pst-cm-${n}`;
@@ -99,19 +99,19 @@ export function openCloseSite({ pid, message = "", onConfirm, onCancel } = {}) {
     width: WIDTH,
     panelClass: SITE_PANEL,
     eyebrow: partnerName(pid),
-    title: "사이트 닫기",
+    title: "비공개 전환",
     bodyClass: "ptn-dbody",
     body: html`
-      <p class="ptn-dtext">사이트를 닫으면 방문자에게는 입력한 안내 글만 보이고 신청을 받지 않습니다.</p>
+      <p class="ptn-dtext">사이트를 비공개로 전환하면 방문자에게는 입력한 안내 문구만 표시되고 신청을 접수하지 않습니다.</p>
       ${hasMsg
-        ? html`<div class="dlg-note pst-dquote">${icon("info", { size: 16 })}<span>방문자에게 보일 글 · ‘${message}’</span></div>`
+        ? html`<div class="dlg-note pst-dquote">${icon("info", { size: 16 })}<span>방문자에게 표시할 문구 · ‘${message}’</span></div>`
         : html`<div class="dlg-frows">${dlgRow({
-            k: "닫음 안내 글", req: true, htmlFor: inId, top: true,
+            k: "비공개 안내 문구", req: true, htmlFor: inId, top: true,
             v: fieldBox({ k: "cm", max, control: html`<input class="ord-in" id="${inId}" type="text" autocomplete="off" />` }),
           })}</div>`}`,
     hint: hasMsg ? "" : CLOSE_HINT,
     hintBlock: !hasMsg,
-    actions: dlgActions({ ok: "사이트 닫기", okClass: "hm-btn--danger", disabled: !hasMsg }),
+    actions: dlgActions({ ok: "비공개 전환", okClass: "hm-btn--danger", disabled: !hasMsg }),
     onClose: () => { if (!confirmed && onCancel) onCancel(); },
   });
   const p = d.panel;
@@ -128,7 +128,7 @@ export function openCloseSite({ pid, message = "", onConfirm, onCancel } = {}) {
     const msg = empty ? siteErrorText({ kind: "closedRequired" }) : over ? siteErrorText({ kind: "tooLong", field: "closedMessage", max }) : "";
     kit.syncField({ k: "cm", el: input, msg: touched ? msg : "", len, max, footFor: true, hintEl });
     ok.disabled = empty || over;
-    d.setHint(empty ? CLOSE_HINT : over ? `${SITE_FIELD.closedMessage.word}을 ${max}자 안으로 줄이면 닫을 수 있습니다.` : "", empty || over);
+    d.setHint(empty ? CLOSE_HINT : over ? `${siteEul(SITE_FIELD.closedMessage.word)} ${max}자 이내로 줄이면 비공개로 전환할 수 있습니다.` : "", empty || over);
     linkReason(input, hintEl, empty || over);
   }
   if (input) {
@@ -160,7 +160,7 @@ export function openCloseSite({ pid, message = "", onConfirm, onCancel } = {}) {
    제목 = '{낱말} 삭제'(진열 줄은 '진열에서 빼기') · 빨간 주 버튼 같은 글 · 체크 게이트 없음(저장 전까지 되돌리기로 되살릴 수 있다 — 시안). */
 export function openSiteDeleteConfirm({ pid, info, onConfirm, onClose } = {}) {
   const word = (SITE_KIND[info && info.kind] || {}).word || "";
-  const label = info && info.kind === "item" ? "진열에서 빼기" : `${word} 삭제`;
+  const label = info && info.kind === "item" ? "진열 제외" : `${word} 삭제`;
   const d = openDialog({
     width: WIDTH,
     panelClass: SITE_PANEL,
@@ -185,9 +185,9 @@ export function openUnlinkBlocked({ pid, account, onGo, onClose } = {}) {
     width: WIDTH,
     panelClass: SITE_PANEL,
     eyebrow: partnerName(pid),
-    title: `끊을 수 없는 계정 · ${account ? account.label : ""}`,
+    title: `연결을 해제할 수 없는 계정 · ${account ? account.label : ""}`,
     bodyClass: "ptn-dbody",
-    body: html`<p class="ptn-dtext">전용 주문 사이트의 회사 선택지가 이 계정으로 주문을 보내고 있어 끊을 수 없습니다. 전용 주문 사이트 관리에서 회사 선택지를 먼저 변경해 주세요.</p>`,
+    body: html`<p class="ptn-dtext">전용 주문 사이트의 회사 선택지가 이 계정으로 주문을 전달하고 있어 연결을 해제할 수 없습니다. 전용 주문 사이트 관리에서 회사 선택지를 먼저 변경해 주세요.</p>`,
     actions: html`
       <button type="button" class="hm-btn hm-btn--secondary" data-action="close">닫기</button>
       <button type="button" class="hm-btn hm-btn--primary" data-ub="go">전용 주문 사이트 관리로 가기</button>`,
@@ -421,7 +421,7 @@ export function openSiteRowForm(o = {}) {
 export function openCompanyForm({ pid, company = null, accounts = [], current = null, onOk, onClose } = {}) {
   const none = !accounts.length && !current;
   const options = [
-    { value: "", label: "계정을 고르세요" },
+    { value: "", label: "계정을 선택하세요" },
     ...(current ? [{ value: current.id, label: `${current.label} · ${current.word}` }] : []),
     ...accounts.filter((a) => !current || a.id !== current.id).map((a) => ({ value: a.id, label: a.label })),
   ];
@@ -430,11 +430,11 @@ export function openCompanyForm({ pid, company = null, accounts = [], current = 
     title: company ? "회사 수정" : "회사 추가",
     values: { name: company ? company.name : "", clientId: company ? company.clientId || "" : "" },
     fields: [
-      { key: "name", label: "회사 이름", placeholder: "신청인이 고를 회사 이름" },
+      { key: "name", label: "회사 이름", placeholder: "신청인이 선택할 회사 이름" },
       {
-        key: "clientId", label: "주문을 받을 계정", type: "select", options, disabled: none,
+        key: "clientId", label: "주문 접수 계정", type: "select", options, disabled: none,
         why: none ? siteAccountsNote(pid) : "",
-        help: "공통 구역의 딸린 계정 가운데 활성 계정만 고를 수 있습니다.",
+        help: "공통 구역에 연결된 계정 가운데 활성 계정만 선택할 수 있습니다.",
       },
     ],
     okLabel: "확인",
