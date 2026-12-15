@@ -535,20 +535,28 @@ eq("화면 글 규칙: '배송한 달' 이 없다(→ '배송완료 기준 달')
 eq("화면 글 규칙: '바뀌다' 꼴이 없다(→ '변경되다')", offenders((t) => /바뀌|바뀐|바뀔|바뀝|바뀜/.test(t)), "");
 eq("화면 글 규칙: 표 칸 글자에 '—' 가 없다(처리방침 제4조 ② — 검사가 칸 글자를 본다)",
   (() => { const p = ppArt(4).paras.find((x) => x.n === "②"); return p && p.table ? [...p.table.head, ...p.table.rows.flat()].some((c) => EM_DASH.test(c)) : null; })(), false);
-eq("화면 글 규칙: 정의된 낱말 '배송완료 기준 달' 이 제2조 9호와 제27조 ① 에 같은 꼴로 있다",
-  [2, 27].map((no) => JSON.stringify(TERMS_DOC.articles.find((a) => a.no === no)).includes("'배송완료 기준 달'")).join(","), "true,true");
+/* 2026-12-15(같은 날 — 사용자 '네, 맞춰 고치기'): 약관이 인용하는 포털 화면 낱말을 지금 화면 글에 맞췄다. 예전 ''배송완료 기준 달'' · ''정산 달'' →
+   ''배송완료 기준''(거래명세서 화면의 연도 옆 글자 · 동의 창 '귀속 · 배송완료 기준'). 인용은 화면에 실제로 있는 글자여야 한다 — 화면 코드를 함께 본다. */
+const quoteArt = (no) => JSON.stringify(TERMS_DOC.articles.find((a) => a.no === no) || {});
+eq("약관의 화면 낱말 인용: 제2조 9호 '포털 화면에서는 '배송완료 기준'으로 표시한다' · 제27조 ① '(포털 화면의 '배송완료 기준')'",
+  [quoteArt(2).includes("포털 화면에서는 '배송완료 기준'으로 표시한다."), quoteArt(27).includes("귀속월(포털 화면의 '배송완료 기준')의 정산에 포함된다.")].join(","), "true,true");
+eq("약관의 화면 낱말 인용: 옛 인용 '배송완료 기준 달' · '정산 달' 이 전문 · 요약 어디에도 없다", termsTexts.filter((t) => /배송완료 기준 달|정산 달/.test(t)).length, 0);
+const INVOICE_PAGE = readFileSync(fileURLToPath(new URL("../js/pages/invoice.js", import.meta.url)), "utf8");
+eq("약관의 화면 낱말 인용: 인용한 글자 '배송완료 기준' 이 포털 거래명세서 화면 코드에 있다(화면 글을 바꾸면 약관 인용도 함께)",
+  [INVOICE_PAGE.includes("<span>배송완료 기준</span>"), INVOICE_PAGE.includes("귀속 · 배송완료 기준")].join(","), "true,true");
+eq("약관의 화면 낱말 인용: 2026-12-01 판에는 옛 인용이 그대로 있다(얼린 사본 — 검사 자체 확인)",
+  JSON.stringify((TERMS_PAST.find((p) => p.ver === "2026-12-01") || { doc: {} }).doc).includes("'배송완료 기준 달' 또는 '정산 달'이라고도 한다"), true);
 /* 2026-12-15 본문 용어 정비 — 정의어 '닫힌 달' → '종결된 월'(제2조 ① 제19호 · 제17조 ③ 제3호 · 제27조 ③ 제1호 · 제2호) · '거래명세서를 발급하지 않는 달' → '… 월'
-   (제2조 ① 제12호 · 제19호). 정의어는 쓰는 곳을 함께 바꿔야 한다 — 옛 꼴이 하나라도 남으면 정의 없는 낱말이 된다. 화면 낱말 인용 ''배송완료 기준 달'' · '정산 달' 은 그대로. */
+   (제2조 ① 제12호 · 제19호). 정의어는 쓰는 곳을 함께 바꿔야 한다 — 옛 꼴이 하나라도 남으면 정의 없는 낱말이 된다. 화면 낱말 인용도 같은 날 '배송완료 기준' 으로 맞췄다(위). */
 const artJson = (no) => JSON.stringify(TERMS_DOC.articles.find((a) => a.no === no) || {});
 eq("용어 정비: 정의어 '종결된 월' 이 정의(제2조)와 쓰는 곳(제17조 · 제27조)에 있다", [2, 17, 27].map((no) => artJson(no).includes("종결된 월")).join(","), "true,true,true");
 eq("용어 정비: 옛 정의어 '닫힌 달' · '발급하지 않는 달' 이 보이는 법률 글 어디에도 없다", offenders((t) => /닫힌 달|발급하지 않는 달/.test(t)), "");
-/* '달' 을 '월' 로 — 화면 낱말 인용 둘(''배송완료 기준 달'' · ''정산 달'')을 걷어 내고 낱말 '달' 이 남았는지 본다.
+/* '달' 을 '월' 로 — 낱말 '달' 이 남았는지 본다(화면 낱말 인용 ''배송완료 기준 달'' · ''정산 달'' 도 같은 날 걷어 예외가 없다).
    낱말 첫 글자가 '달' 인 것만 잡는다(앞 글자가 한글이 아님 — '전달' 은 걸리지 않는다) · '달리 · 달라 · 달성 · 달하다 · 달력' 같은 다른 낱말은 뺀다. */
 const DAL_WORD = /(^|[^가-힣])달(?![리라성하한할력러려])/;
-const dropQuotedDal = (t) => t.split("'배송완료 기준 달'").join("").split("'정산 달'").join("");
-eq("용어 정비: 낱말 '달' 이 약관 · 처리방침 · 동의서 · 요약에 없다(→ '월' · 화면 낱말 인용 둘은 빼고 본다)", offenders((t) => DAL_WORD.test(dropQuotedDal(t))), "");
+eq("용어 정비: 낱말 '달' 이 약관 · 처리방침 · 동의서 · 요약에 없다(→ '월' · 예외 없음)", offenders((t) => DAL_WORD.test(t)), "");
 eq("용어 정비: 낱말 검사가 '달' 을 잡고 낱말 속 글자는 잡지 않는다(검사 자체 확인)",
-  [DAL_WORD.test("그 달에도 적용한다"), DAL_WORD.test("다음 달 정산"), DAL_WORD.test("정보를 전달한다"), DAL_WORD.test("이와 달리 정한다"), DAL_WORD.test(dropQuotedDal("포털 화면의 '배송완료 기준 달'"))].join(","), "true,true,false,false,false");
+  [DAL_WORD.test("그 달에도 적용한다"), DAL_WORD.test("다음 달 정산"), DAL_WORD.test("포털 화면의 '배송완료 기준 달'"), DAL_WORD.test("정보를 전달한다"), DAL_WORD.test("이와 달리 정한다"), DAL_WORD.test("포털 화면의 '배송완료 기준'")].join(","), "true,true,true,false,false,false");
 
 /* ── 약관 지난 판(js/data/terms-past.js — 판이 오를 때마다 그때 글을 얼렸다 · 최근 판이 앞) ──
    2026-11-15 본문 글 손질로 2026-11-12 판을, 2026-11-28 조 제목 · 낱말 손질(카피 전면 점검 — 뜻 같음)로 2026-11-15 판을,
@@ -623,8 +631,8 @@ eq("용어 정비: 조 제목은 제37조만 다르다('다른 사람의 정보'
   past1201.doc.articles.filter((a) => a.title !== curArt(a.no).title).map((a) => `${a.no}:${a.title}→${curArt(a.no).title}`).join(","), "37:다른 사람의 정보→타인의 정보");
 eq("용어 정비: 조마다 항 · 호 짜임(항 번호 · 중요 번호 · 호 종류와 번호)이 2026-12-01 판과 같다",
   past1201.doc.articles.filter((a) => frameOf(a) !== frameOf(curArt(a.no))).map((a) => a.no).join(","), "");
-eq("용어 정비: 글자가 바뀐 항은 78개(조 제목만 바뀐 제37조는 '37조' 로 따로 센다)",
-  paraDiff(past1201.doc, TERMS_DOC).filter((x) => !x.endsWith("조")).length + "|" + paraDiff(past1201.doc, TERMS_DOC).filter((x) => x.endsWith("조")).join("·"), "78|37조");
+eq("용어 정비: 글자가 바뀐 항은 79개(수정안 78 + 같은 날 화면 낱말 인용을 맞춘 제27조 ① · 조 제목만 바뀐 제37조는 '37조' 로 따로 센다)",
+  paraDiff(past1201.doc, TERMS_DOC).filter((x) => !x.endsWith("조")).length + "|" + paraDiff(past1201.doc, TERMS_DOC).filter((x) => x.endsWith("조")).join("·") + "|" + paraDiff(past1201.doc, TERMS_DOC).includes("27①"), "79|37조|true");
 eq("용어 정비: 숫자가 달라진 항은 한글 수를 숫자로 적은 네 항뿐이다(제3조 ② 1개월 · 제16조 ③ 1명 · 제23조 ② 1회 · 제24조 ② 1회 — 그 밖의 숫자 · 기한 · 금액은 그대로)",
   past1201.doc.articles.flatMap((a) => a.paras.map((p, i) => [`${a.no}${p.n}`, (paraText(p).match(/\d+/g) || []).join(","), (paraText(curArt(a.no).paras[i] || { text: "", items: [] }).match(/\d+/g) || []).join(",")]))
     .filter(([, was, now]) => was !== now).map(([at, was, now]) => `${at}:${was}→${now}`).join(" | "),
