@@ -107,7 +107,7 @@ export function openPickProduct({ pid, sectionTitle = "", list = [], onOk, onClo
     ${dlgList({ rows, label: "관리자 사이트 상품", h: 240 })}`;
   const after = html`
     <div class="pst-note pst-note--info">${icon("info", { size: 16 })}<div>
-      <b>추가할 상품이 목록에 없는 경우</b>
+      <b>미등록 상품 추가 안내</b>
       <span>관리자 사이트 상품 목록에 없는 상품은 상품 관리에서 먼저 등록해야 진열할 수 있습니다.</span>
     </div></div>`;
   const api = openSiteRowForm({
@@ -177,7 +177,7 @@ export function openRibbonBlocked({ pid, group = "", onClose } = {}) {
     width: 520,
     panelClass: SITE_PANEL,
     eyebrow: partnerName(pid),
-    title: "삭제할 수 없는 문구",
+    title: "삭제 불가 문구",
     bodyClass: "ptn-dbody",
     body: html`<p class="ptn-dtext">${siteRibbonBlockText(group)}</p>`,
     actions: html`<button type="button" class="hm-btn hm-btn--secondary" data-action="close">닫기</button>`,

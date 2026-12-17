@@ -366,8 +366,8 @@ export const pendingInClosedOf = (o, s) => isPendingOrder(o) && isClosedMonth(s)
 /** 잠긴 달·발행이 지난 거래 없는 달의 상태 낱말 — 문장 '9월은 {낱말}이라 …' · '9월({낱말})에서 옮김' 의 자리(그 달 settlementOf 로만).
  *  주문 상세의 막힘 문장(admin-orders lockSentence)과 E1 경고가 같은 낱말을 쓴다. 고칠 수 있는 달에는 부르지 않는다. */
 export const closedMonthWord = (s) => (s.status === "NONE" ? ISSUED_EMPTY_SHORT
-  : s.zeroEdited ? "0원으로 종결되는 월"
-  : s.status === "AWAITING_AGREEMENT" ? "수정 마감이 경과한 월" : "동의가 완료된 월");
+  : s.zeroEdited ? "0원 종결 월"
+  : s.status === "AWAITING_AGREEMENT" ? "수정 마감 경과 월" : "동의 완료 월");
 /**
  * 주문 한 건의 저장(stored → next)이 정산에 주는 영향. `stored` 가 null 이면 등록, `next` 가 null 이면 삭제.
  * 주문취소는 next 에 취소 뒤 모양(status '취소' · cancelFee · canceledAt)을 넘긴다.
@@ -527,7 +527,7 @@ export function unbilledLine(mark, now = new Date()) {
  *  '9월 정산이 잠겨 이 주문 금액은 넣지 않았습니다 — 바로빌에서 수정계산서로 처리하세요'. */
 export function unbilledWhy(mark, now = new Date()) {
   const m = ymWord(mark.ym, now);
-  const head = mark.why === "none" ? `${m}은 명세서 발행일이 경과한 월이라`
+  const head = mark.why === "none" ? `${m}은 명세서 발행일 경과 월이라`
     : mark.why === "zero" ? `${m} 정산이 0원으로 종결되어`
     : `${m} 정산이 잠겨`;
   return `${head} 이 주문 금액은 포함하지 않았습니다. 바로빌에서 ${hasInvoice(mark.why) ? "수정계산서로" : "별도로"} 처리해 주세요`;

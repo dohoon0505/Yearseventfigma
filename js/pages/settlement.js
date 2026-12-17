@@ -64,7 +64,7 @@ const DAY_GROUPS = [
 ];
 /* 제한 전에 저장된 값(8~10·26~28일)은 그대로 보여 주고 조용히 바꾸지 않는다 — 그 값으로 이미 발급된 달이 있다
    (관리자 거래처 창의 발급일 드롭다운과 같은 문구). */
-const dayLabel = (v) => (INVOICE_DAYS.includes(String(v)) ? `매월 ${v}일` : `매월 ${v}일 · 현재 선택할 수 없는 일자`);
+const dayLabel = (v) => (INVOICE_DAYS.includes(String(v)) ? `매월 ${v}일` : `매월 ${v}일 · 현재 선택 불가 일자`);
 
 /* 저장 게이트 — [키, 사람이 읽을 이름]. 관리자 거래처 창의 REQUIRED 와 같은 다섯이다(2026-10-07 결정 셋 + 2026-10-30 BB1 사업장주소
    + 2026-11-11 약관 v0.3 T27 계산서 이메일 — 계산서·거래 조건 안내(V10-19)를 받을 곳이라 비울 수 없다). */
@@ -318,7 +318,7 @@ export function mount(root, { nav }) {
     const steps = [
       ["명세서 발급", `매월 ${day}일 ${hm(ISSUE_HOUR)}`],
       ["내역 확인 · 동의", two(`수정 마감 ${editLockDayOf(day)}일 ${hm(ISSUE_HOUR)}`, `동의 마감 ${dl}일 ${hm(DEADLINE_HOUR)}`)],
-      ["계산서(면세) 발급", two("동의하면 바로", `작성일자 ${early ? "이용 월의 말일" : "동의일"}`)],
+      ["계산서(면세) 발급", two("동의 즉시", `작성일자 ${early ? "이용 월의 말일" : "동의일"}`)],
       ["입금 · 정산 완료", "기한 발급월 말일"],
     ];
 
@@ -369,7 +369,7 @@ export function mount(root, { nav }) {
                   <h2 id="st-tbl-t">정산 내역 <span class="st-count">최근 6개월</span></h2>
                   <p>명세서 보기를 누르면 해당 월의 거래명세서가 열립니다. 발급 동의는 그 화면에서 합니다.</p>
                 </div>
-                <span class="st-todo ${todo ? "" : "is-zero"}">처리할 월 <b>${todo}건</b></span>
+                <span class="st-todo ${todo ? "" : "is-zero"}">처리 대상 월 <b>${todo}건</b></span>
               </div>
               <div class="st-table">${tableGrid({ columns: COLUMNS, rows, rowKey: (r) => r.id })}</div>
             </section>

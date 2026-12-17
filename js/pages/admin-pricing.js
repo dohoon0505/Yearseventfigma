@@ -141,7 +141,7 @@ export function mount(root, { nav }) {
         data-action="pick" data-cid="${c.id}" aria-pressed="${state.clientId === c.id ? "true" : "false"}">
         <span class="prc-cli__nm">${displayName(c, shared)}</span>
         ${c.status === "승인대기" ? html`<span class="prc-cli__tag">승인대기</span>` : ""}
-        ${isDirty(c.id) ? html`<span class="prc-cli__dot" title="저장하지 않은 변경"></span>` : ""}
+        ${isDirty(c.id) ? html`<span class="prc-cli__dot" title="미저장 변경"></span>` : ""}
         <span class="prc-cli__cnt ${n ? "is-on" : ""}">${n ? n : "–"}</span>
       </button>`;
     })}`;

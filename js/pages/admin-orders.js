@@ -304,7 +304,7 @@ export function mount(root, { nav }) {
     { k: "recipientPhone", label: "연락처", type: "tel", ph: "010-0000-0000" },
     { k: "ribbonPhrase", label: "리본문구", type: "text", full: true, ph: "예) 삼가 고인의 명복을 빕니다", req: true },
     { k: "ribbonSender", label: "보내는분", type: "text", full: true, ph: "예) ○○회사 임직원 일동", req: true },
-    { k: "request", label: "요청사항", type: "textarea", full: true, ph: "거래처가 입력한 요청사항" },
+    { k: "request", label: "요청사항", type: "textarea", full: true, ph: "거래처 요청사항" },
   ];
   /* 적용 단가는 파생값이라 dirty 대상이 아니다 */
   const DIRTY_KEYS = ["ordererName", "product", "amount", ...DELIVER_FIELDS.map((d) => d.k), "receiver", "memo", "image"];
@@ -980,7 +980,7 @@ export function mount(root, { nav }) {
     if (!editing) return;
     if (lock.isOld && stored) {
       const vals = unsavedVals(stored);
-      if (vals) { unsaved = `저장되지 않은 내용 ${vals} · ${lock.short}`; unsavedTip = lock.reason; }
+      if (vals) { unsaved = `미저장 내용 ${vals} · ${lock.short}`; unsavedTip = lock.reason; }
       applyLock(lock.s, stored);
     } else syncDirty();
   }
@@ -1298,7 +1298,7 @@ export function mount(root, { nav }) {
   };
   function ymCapOf() {
     const ym = cDraft && DELIVER_DATE_OK.test(String(cDraft.deliverAt || "")) ? ymOf(cDraft.deliverAt) : "";
-    if (!ym || !cDraft.clientId) return { text: "화원에 전달되는 내용", tone: "" };
+    if (!ym || !cDraft.clientId) return { text: "화원 전달 내용", tone: "" };
     const m = monthNo(ym);
     const l = cLock();
     /* 막힌 달은 공용 낱말(closedMonthWord — 넷 다 '…달')로 한 문장 '9월은 {낱말}이라 …'(2026-11-15 — 예전 '9월 정산 · 수정 마감 지남 —
@@ -1308,7 +1308,7 @@ export function mount(root, { nav }) {
       return { text: `${m}월은 ${word}이라 해당 월 배송분은 등록할 수 없습니다`, tone: "block" };
     }
     if (cIssuedOpen()) return { text: `${m}월 정산 · 명세서가 이미 발행된 월이라 배송완료하면 ${m}월 명세서 금액이 변경됩니다`, tone: "open" };
-    return { text: `화원에 전달되는 내용 · ${m}월 정산`, tone: "" };
+    return { text: `화원 전달 내용 · ${m}월 정산`, tone: "" };
   }
   /** 정산 달 캡션 + 배송일시 칸 모양(빨강·자물쇠 / 빈 칸) — 배송일시를 고를 때마다. 칸은 다시 그리지 않는다. */
   function syncYm() {
@@ -1496,7 +1496,7 @@ export function mount(root, { nav }) {
       body: html`
         <p class="dlg-desc ntl-lead">배송이 완료되면 배송 사진과 함께 완료 알림을 발송합니다. 번호가 없는 항목도 삭제하지 않고 유지하되 발송하지 않으며, 동일 번호에는 1회만 발송합니다.</p>
         <section class="ntl-sec">
-          <div class="dlg-rule"><b class="dlg-rule__t">이 주문에 포함된 수신자</b><span class="dlg-rule__cap">수신 여부만 설정합니다. 번호는 발주정보 · 발송 프로필 · 담당자 관리에서 수정합니다</span></div>
+          <div class="dlg-rule"><b class="dlg-rule__t">기본 수신자</b><span class="dlg-rule__cap">수신 여부만 설정합니다. 번호는 발주정보 · 발송 프로필 · 담당자 관리에서 수정합니다</span></div>
           <div class="ntl-fixed">${R0.rows.filter((r) => !r.extra).map(fixedRow)}</div>
         </section>
         <section class="ntl-sec">
@@ -1709,14 +1709,14 @@ export function mount(root, { nav }) {
               <span class="ordnew-req__sub">담당자 프로필에 없는 요청자는 이 주문에만 기록됩니다</span>
             </button>
           </div>`
-          : html`<p class="ordnew-req__lead">이 거래처에는 등록된 담당자가 없습니다. 주문을 요청한 분을 직접 입력해 주세요.</p>`}
+          : html`<p class="ordnew-req__lead">이 거래처에는 등록된 담당자가 없습니다. 주문 요청자를 직접 입력해 주세요.</p>`}
         <div class="ordnew-reqin" data-slot="creqman" ${man ? "" : "hidden"}>
           <label class="ordnew-reqin__k" for="creq-name">요청자 이름</label>
           <input class="ord-in ordnew-reqin__in" id="creq-name" data-creq="requesterName" value="${cDraft.requesterName}"
-            placeholder="주문을 요청한 분" aria-required="true" aria-describedby="creq-sum" ${man ? "" : "disabled"} />
+            placeholder="주문 요청자 성함" aria-required="true" aria-describedby="creq-sum" ${man ? "" : "disabled"} />
           <label class="ordnew-reqin__k" for="creq-phone">연락처</label>
           <input class="ord-in ord-in--num ordnew-reqin__in" id="creq-phone" data-creq="requesterPhone" value="${cDraft.requesterPhone}"
-            inputmode="numeric" placeholder="주문 접수·취소 안내를 수신할 번호" aria-required="true"
+            inputmode="numeric" placeholder="주문 접수·취소 안내 수신 번호" aria-required="true"
             aria-describedby="creq-sum" ${man ? "" : "disabled"} />
         </div>
         <div class="ordnew-req__sum" id="creq-sum" data-slot="creqsum" aria-live="polite" ${facts.length ? "" : "hidden"}>${factsBody(facts)}</div>`;
@@ -1736,8 +1736,8 @@ export function mount(root, { nav }) {
           <b>${label}</b>${dept ? html`<span>${dept}</span>` : ""}
         </button>`;
       return html`
-        <div class="ordnew-mgr" role="radiogroup" aria-label="주문 담당자 · 우리 직원">
-          ${chip("", "지정하지 않음", "")}
+        <div class="ordnew-mgr" role="radiogroup" aria-label="주문 담당자 · 당사 직원">
+          ${chip("", "미지정", "")}
           ${rows.map((s2) => chip(s2.name, s2.name, s2.dept))}
         </div>`;
     };
@@ -1783,8 +1783,8 @@ export function mount(root, { nav }) {
 
     const step1Body = () => html`
       <div data-slot="cli">${cliCardBody()}</div>
-      ${card({ title: "주문 요청자", cap: "주문을 요청한 거래처 담당자", body: reqBody(), slot: "creq" })}
-      ${card({ title: "주문 담당자", cap: "이 주문을 처리할 우리 직원", body: mgrBody(), slot: "cmgr" })}`;
+      ${card({ title: "주문 요청자", cap: "거래처 측 주문 요청 담당자", body: reqBody(), slot: "creq" })}
+      ${card({ title: "주문 담당자", cap: "당사 주문 처리 담당 직원", body: mgrBody(), slot: "cmgr" })}`;
 
     /* ── step2: 상품 · 단가 + 발주정보(시안 O-01) ──
        '상품 · 단가' = [주문상품 | 주문금액(칸 150px + '원' + 오른쪽 글)] · (주문금액 아래 한 줄 — 말할 것이 있을 때만) · [발송인 | 연락처(거래처 대표 · 읽기 전용)].
@@ -1860,7 +1860,7 @@ export function mount(root, { nav }) {
               <div class="dd-panel" role="listbox" aria-label="발송 프로필"></div>
             </div>
             <label class="ord-k" for="cnew-req">요청사항</label>
-            <textarea class="ord-in ordnew-reqtxt" id="cnew-req" data-f="request" rows="1" placeholder="거래처가 입력한 요청사항">${cDraft.request}</textarea>
+            <textarea class="ord-in ordnew-reqtxt" id="cnew-req" data-f="request" rows="1" placeholder="거래처 요청사항">${cDraft.request}</textarea>
           </div>
         </section>`;
     };
@@ -1958,7 +1958,7 @@ export function mount(root, { nav }) {
       steps: [
         { key: "s1", title: "거래처", cap: "주문의 성격을 정합니다",
           render: step1Body, bind: () => [], required: missing1, status: status1 },
-        { key: "s2", title: "주문서 작성", cap: "화원에 전달되는 내용",
+        { key: "s2", title: "주문서 작성", cap: "화원 전달 내용",
           render: step2Body, bind: bindCreateControls, required: missing2, block: createBlock, status: status2 },
       ],
       rail: railBody,

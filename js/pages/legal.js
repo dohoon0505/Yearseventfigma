@@ -248,7 +248,7 @@ export function mount(root, { nav }) {
     const rows = tocRows(kind, edition().doc);
     /* 범례는 점 찍힌 조가 있는 글에서만(처리방침에는 중요 표시가 없다 — A-5 · 지난 판을 볼 때도 같은 판정) */
     setHTML(legSlot, rows.some((r) => r.imp)
-      ? html`<span class="lg-toc__leg"><span class="lg-toc__dot" aria-hidden="true"></span>중요 내용이 있는 조</span>`
+      ? html`<span class="lg-toc__leg"><span class="lg-toc__dot" aria-hidden="true"></span>중요 내용 포함 조</span>`
       : html``);
     setHTML(tocSlot, rows.map((r) => (r.chapter
       ? html`<p class="lg-toc__ch">${r.label}</p>`

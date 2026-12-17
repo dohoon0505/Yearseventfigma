@@ -39,7 +39,7 @@ export const TYPE_WORD = Object.freeze({ blocked: "배송 불가", allowlist: "�
 export const STAGE_DESC = Object.freeze({
   1: "해당하면 바로 주문을 제한하고 아래 규칙은 확인하지 않습니다.",
   2: "3번보다 우선 적용됩니다. 2번과 3번 중 하나만 적용됩니다.",
-  3: "장소를 정한 규칙에 해당하지 않는 주소에만 적용됩니다.",
+  3: "장소 지정 규칙에 해당하지 않는 주소에만 적용됩니다.",
   4: "2번 · 3번과 함께 적용될 수 있습니다. 주문 금액에 합산합니다.",
 });
 /** 글자 수 한도(데모값 — 명세 '개발 확인'): 안내 문구 60자(시안 n/60) · 지역 표시명 20자 · 칩 한 값 20자. 칩 개수는 두지 않는다. */
@@ -117,7 +117,7 @@ export function ruleResultSentence(r) {
 export function ruleLastEdit(r) {
   const by = r && r.updatedBy ? r.updatedBy : null;
   const at = r && r.updatedAt ? r.updatedAt : null;
-  if (!at) return { by: null, at: null, text: "수정한 적 없음" };
+  if (!at) return { by: null, at: null, text: "수정 이력 없음" };
   const name = by && by.name ? by.name : "처리자 기록 없음";
   return { by, at, text: `${name} · ${at.slice(5, 16)}` };
 }
@@ -361,7 +361,7 @@ export function workingRules({ draft = null, exceptId = null, removeId = null, t
   return list;
 }
 const SHADOW_TEXT = Object.freeze({
-  [SHADOW_REASON.PLACE]: "장소를 정한 규칙이 우선하여 적용되지 않음",
+  [SHADOW_REASON.PLACE]: "장소 지정 규칙이 우선하여 적용되지 않음",
   [SHADOW_REASON.EARLIER]: "동일 단계에서 먼저 등록한 규칙이 우선하여 적용되지 않음",
   [SHADOW_REASON.BLOCKED]: "배송 불가 규칙이 우선하여 적용되지 않음",
   [SHADOW_REASON.OFF]: "미사용 상태라 현재 적용되지 않음",

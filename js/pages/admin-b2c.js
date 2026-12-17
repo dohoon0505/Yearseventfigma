@@ -283,7 +283,7 @@ export function mount(root, { nav }) {
     { k: "recipientPhone", label: "연락처", type: "tel", ph: "010-0000-0000" },
     { k: "ribbonPhrase", label: "리본문구", type: "text", full: true, ph: "예) 삼가 고인의 명복을 빕니다", req: true },
     { k: "ribbonSender", label: "보내는분", type: "text", full: true, ph: "예) 홍길동 · ○○회사 임직원 일동", req: true },
-    { k: "request", label: "요청사항", type: "textarea", full: true, ph: "고객이 남긴 요청사항" },
+    { k: "request", label: "요청사항", type: "textarea", full: true, ph: "고객 요청사항" },
   ];
   const DIRTY_KEYS = [...ORDER_FIELDS, ...DELIVER_FIELDS].map((d) => d.k).concat(["receiver", "memo", "image"]);
   /* 비울 수 없는 칸의 키 — 판정 · 이유 글은 data/order-required.js(등록 창 2단계와 같은 판정). 서술자의 `req` 는 별표와 경고 표지 자리다. */
@@ -552,8 +552,8 @@ export function mount(root, { nav }) {
           <b>${label}</b>${dept ? html`<span>${dept}</span>` : ""}
         </button>`;
       return html`
-        <div class="ordnew-mgr" role="radiogroup" aria-label="주문 담당자 · 우리 직원">
-          ${chip("", "지정하지 않음", "")}
+        <div class="ordnew-mgr" role="radiogroup" aria-label="주문 담당자 · 당사 직원">
+          ${chip("", "미지정", "")}
           ${rows.map((s2) => chip(s2.name, s2.name, s2.dept))}
         </div>`;
     };
@@ -577,7 +577,7 @@ export function mount(root, { nav }) {
       <section class="ord-card">
         <div class="ord-card__head">
           <b class="ord-card__t">주문경로</b>
-          <span class="ord-card__cap">${list.length ? `어디서 접수된 주문인지 기록합니다 · 사용 중 ${list.length}개` : "어디서 접수된 주문인지 기록합니다"}</span>
+          <span class="ord-card__cap">${list.length ? `주문 접수 경로를 기록합니다 · 사용 중 ${list.length}개` : "주문 접수 경로를 기록합니다"}</span>
         </div>
         ${list.length ? html`
         <div class="ordnew-chan" data-slot="chan" role="group" aria-label="주문경로">
@@ -663,7 +663,7 @@ export function mount(root, { nav }) {
       <section class="ord-card">
         <div class="ord-card__head">
           <b class="ord-card__t">발주정보</b>
-          <span class="ord-card__cap">화원에 전달되는 내용</span>
+          <span class="ord-card__cap">화원 전달 내용</span>
         </div>
         <div class="ord-row ordnew-dtrow">
           <span class="ord-k" id="cb2c-dt-k">배송일시${reqMark()}</span>
@@ -693,7 +693,7 @@ export function mount(root, { nav }) {
             <p class="ordnew-fld__help" id="cb2c-sender-help">배송완료 알림톡 첫 문장에 포함됩니다.</p>
           </div>
           <label class="ord-k" for="cb2c-req">요청사항</label>
-          <textarea class="ord-in ordnew-reqtxt" id="cb2c-req" data-f="request" rows="1" placeholder="고객이 남긴 요청사항">${cDraft.request}</textarea>
+          <textarea class="ord-in ordnew-reqtxt" id="cb2c-req" data-f="request" rows="1" placeholder="고객 요청사항">${cDraft.request}</textarea>
         </div>
       </section>`;
 
@@ -802,7 +802,7 @@ export function mount(root, { nav }) {
         { key: "s1", title: "주문경로 · 결제", cap: "주문의 성격을 정합니다",
           render: step1Body, bind: () => [], required: missing1, block: block1, status: status1,
           entryFocus: (el) => qs(el, "[data-cchan][aria-pressed='true']") || qs(el, "[data-cchan]") },
-        { key: "s2", title: "주문서 작성", cap: "화원에 전달되는 내용",
+        { key: "s2", title: "주문서 작성", cap: "화원 전달 내용",
           render: step2Body, bind: bindCreateControls, required: missing2, status: status2 },
       ],
       rail: railBody,

@@ -163,7 +163,7 @@ export function openIssueDialog({ client, ym, onDone, toast, onClose } = {}) {
         ${dlgRule({ t: "처리 방식", cap: "둘 중 하나를 선택합니다" })}
         <div class="dlg-grid2 sdlg-modes" role="radiogroup" aria-label="처리 방식">
           ${dlgPick({ v: "retry", name: "다시 시도", sub: "바로빌에 다시 요청합니다", sel: true })}
-          ${dlgPick({ v: "manual", name: "직접 입력", sub: "콘솔에서 발급한 계산서를 기록" })}
+          ${dlgPick({ v: "manual", name: "직접 입력", sub: "콘솔 발급 계산서 기록" })}
         </div>
       </section>
       <div class="dlg-busy" role="status" data-slot="busy" hidden>
@@ -171,7 +171,7 @@ export function openIssueDialog({ client, ym, onDone, toast, onClose } = {}) {
         <span><b>바로빌에 발급을 요청하고 있습니다</b><span>보통 몇 초 안에 완료됩니다. 완료될 때까지 창을 닫을 수 없습니다</span></span>
       </div>
       <section data-slot="manual" hidden>
-        ${dlgRule({ t: "직접 입력", cap: "바로빌 콘솔에서 발급한 계산서" })}
+        ${dlgRule({ t: "직접 입력", cap: "바로빌 콘솔 발급 계산서" })}
         <div class="dlg-rows">
           ${dlgRow({
             k: "승인번호", req: true, top: true, htmlFor: noId,
@@ -502,7 +502,7 @@ export function openPaymentDialog({ client, ym, onDone, toast, onClose } = {}) {
   const kv = [
     { k: "금액", v: `${won(s0.amount)} · 전액` },
     { k: "정산기한", v: fmtKoShort(s0.dueAt) },
-    { k: "기한", v: od ? `기한 초과 · ${days}일 경과` : `${fmtKoShortTime(from)} 전까지 기한 안`, warn: od },
+    { k: "기한", v: od ? `기한 초과 · ${days}일 경과` : `${fmtKoShortTime(from)} 전까지 기한 내`, warn: od },
     /* 방식 낱말 셋 — 자동 발급 · 다시 시도 · 직접 입력(예전엔 다시 시도로 낸 계산서도 '자동 발급' 이라고 했다) */
     { k: "계산서", v: ev ? `작성 ${fmtKoShort(s0.docDate)} · ${EINVOICE_MODE_WORD[ev.mode] || EINVOICE_MODE_WORD.auto}` : "-" },
   ];
@@ -511,7 +511,7 @@ export function openPaymentDialog({ client, ym, onDone, toast, onClose } = {}) {
       ? noteBox("red", `${fmtKoShortTime(from)}부터 기한 초과입니다`, `${lateIssued ? `${OVERDUE_LATE_WORD[late]}입니다. ` : ""}${rc.ok
         ? `입금 기한 경과 안내가 ${lateIssued ? "계산서 발급 안내와 함께 " : ""}이미 발송되었습니다. 확인하면 입금완료로 처리됩니다.`
         : "알림 수신자가 없어 입금 기한 경과 안내는 발송하지 못했습니다. 확인하면 입금완료로 처리됩니다."}`)
-      : noteBox("", `${fmtKoShortTime(from)} 전에 확인하면`, "해당 월은 기한 초과와 입금 기한 경과 안내 대상에서 제외됩니다."),
+      : noteBox("", `${fmtKoShortTime(from)} 전 확인 시`, "해당 월은 기한 초과와 입금 기한 경과 안내 대상에서 제외됩니다."),
     noteBox("", "부분 입금은 인정하지 않습니다", "전액이 입금된 경우에만 확인합니다. 금액이 일치하지 않으면 거래처에 먼저 연락해 주세요."),
   ];
   const HINT_OFF = "확인에 체크해야 입금 확인할 수 있습니다";

@@ -223,7 +223,7 @@ export function openRuleForm({ rule = null, onSaved, onClose } = {}) {
         })}
       </div>
       <div class="rgr-fpv">
-        <p class="rgr-fpv__h">${icon("eye", { size: 14 })}<span>거래처 화면에 표시되는 문구</span></p>
+        <p class="rgr-fpv__h">${icon("eye", { size: 14 })}<span>거래처 화면 표시 문구</span></p>
         <p class="rgr-fpv__b is-empty" data-slot="pv">${PV_EMPTY}</p>
       </div>
       <div class="pf-set rgr-use-set">
@@ -303,12 +303,12 @@ export function openRuleForm({ rule = null, onSaved, onClose } = {}) {
     if (!on_) return;
     const wide = new Map((chk.warnings.field.allow || []).map((w) => [w.word, w]));
     const rows = chk.matches.map((m) => {
-      if (m.none) return { tone: "bad", word: m.word, text: "일치하는 상품 없음" };
+      if (m.none) return { tone: "bad", word: m.word, text: "일치 상품 없음" };
       if (wide.has(m.word)) return { tone: "warn", word: m.word, text: ruleWarningText(wide.get(m.word)).lines[0] };
       return { tone: "ok", word: m.word, text: m.products.join(" · ") };
     });
     putHtml(box, JSON.stringify(rows), html`
-      <p class="rgr-match__h">현재 상품 목록에서 일치하는 상품</p>
+      <p class="rgr-match__h">현재 상품 목록의 일치 상품</p>
       <ul class="rgr-match__list">${rows.map((r) => html`<li class="rgr-match__r is-${r.tone}">
         ${icon(r.tone === "ok" ? "check" : r.tone === "bad" ? "x" : "alert-circle", { size: 14 })}
         <b class="rgr-match__w">${r.word}</b>${icon("arrow-right", { size: 14 })}<span class="sr-only">:</span>
@@ -330,7 +330,7 @@ export function openRuleForm({ rule = null, onSaved, onClose } = {}) {
       if (before.length) {
         const lines = before.map((P) => `${firstMore(P.placeKw)} 주소에는 ‘${P.label}’ 규칙(${P.allow.join(" · ")})이 우선 적용됩니다.`);
         lines.push(`이 규칙은 그 밖의 ${r.regionKw[0]} 주소에만 적용됩니다.`);
-        parts.push(ruleNote({ tone: "info", title: "다른 규칙과의 관계: 정상", lines }));
+        parts.push(ruleNote({ tone: "info", title: "규칙 간 관계: 정상", lines }));
         keys.push(lines.join("|"));
       }
     }
@@ -523,7 +523,7 @@ function openSaveConfirm({ id, draft, save, onDone, onInvalid }) {
         ${isFee ? html`<p class="rgr-chg__note">이 금액은 ${FEE_HELP}</p>` : ""}
       </div>
       <div class="rgr-fpv">
-        <p class="rgr-fpv__h">${icon("eye", { size: 14 })}<span>거래처 화면에 표시되는 문구</span></p>
+        <p class="rgr-fpv__h">${icon("eye", { size: 14 })}<span>거래처 화면 표시 문구</span></p>
         <p class="rgr-fpv__b">${conf.sentence}</p>
       </div>
       ${warnBoxes(conf.warnings, { long: true })}

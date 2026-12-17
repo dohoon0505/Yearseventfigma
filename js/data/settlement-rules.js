@@ -246,13 +246,13 @@ export const LOCK_SHORT = {
  *  (그 달에 있던 0원 주문의 금액을 올리는 저장은 아래 issuedZeroReason). */
 export const issuedEmptyReason = (period) => `${splitPeriod(period).m1}월은 명세서 발행일이 경과한 월입니다. 배송일을 확인해 주세요`;
 /** 위 이유의 짧은 말(칸 옆 한 줄용). 정본은 issuedEmptyReason. */
-export const ISSUED_EMPTY_SHORT = "명세서 발행일이 경과한 월";
+export const ISSUED_EMPTY_SHORT = "명세서 발행일 경과 월";
 /** 0원 주문만 있어 명세서를 내지 않은 달(NONE — 2026-10-22 운영자 결정 B)에서 그 달에 있던 0원 주문의 금액을 올리는 저장을 막는 이유.
  *  받으면 명세서·발급 안내(T3) 없이 '발급 때 0원 → 지금 X원' 이 된다(위 issuedEmptyReason 과 같은 까닭). 판정은 util/settlement
  *  `settlementImpactOf`. 상품만 바꾸거나 다른 달로 옮기거나 지우는 것은 받는다. */
 export const issuedZeroReason = (period) => `${splitPeriod(period).m1}월은 0원 주문만 있어 명세서를 발행하지 않은 월입니다. 금액을 증액할 수 없습니다`;
 /** 위 이유의 짧은 말. 정본은 issuedZeroReason. */
-export const ISSUED_ZERO_SHORT = "명세서를 발행하지 않은 월";
+export const ISSUED_ZERO_SHORT = "명세서 미발행 월";
 /** 탈퇴한 거래처로는 새 주문(등록 위저드 · 포털 접수)을 받지 않는 이유(2026-10-22 운영자 결정 A — 탈퇴는 되돌리지 않는다 ·
  *  끝나지 않은 정산이 없을 때만 받았으므로 새 주문이 들어오면 로그인할 수 없는 거래처에 명세서·자동 동의가 걸린다).
  *  판정은 util/settlement `intakeBlockOf`. 화면은 이미 막는다(등록 위저드는 활성 거래처만 고르고 · 탈퇴 계정은 로그인할 수 없다) —

@@ -111,7 +111,7 @@ function markup() {
           <h2 class="q">경조사 및 상품 선택</h2>
           ${LINK_AUTOFILL_ON ? html`<p class="q-sub">경조사를 선택하면 알맞은 주문 방법을 안내해 드립니다.</p>` : ""}
           <div class="sec-gap" style="margin-top:24px;">
-            <div class="sec-label" style="justify-content:space-between;">경조사 구분 <small>상황에 따른 상품선택</small></div>
+            <div class="sec-label" style="justify-content:space-between;">경조사 구분 <small>상황별 상품 선택</small></div>
             <div class="occ-stack">
               <button class="intake-card intake-obit" data-occ="obit">
                 <span class="lbl"><b>근조 · 부고</b><span>${occSub("obit")}</span></span>

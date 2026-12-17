@@ -396,7 +396,7 @@ export function makeImageBox({ get, toast }) {
    점 색이 곧 상태다: 지정=초록, 미지정=주황(면까지 주황이라 눈에 먼저 걸린다). */
 export const managerControl = (name) => html`
   <button class="ord-mgr ${name ? "" : "ord-mgr--empty"}" data-action="pick-manager"
-    title="${name ? `담당자 ${name} · 눌러서 변경` : "담당자를 지정하세요"}">
+    title="${name ? `담당자 ${name} · 클릭하여 변경` : "담당자를 지정하세요"}">
     <span class="ord-mgr__dot"></span>${name ? `담당 ${name}` : "담당자 미지정"}
   </button>`;
 
@@ -676,7 +676,7 @@ export function railV2({ order, imgInner, cap = "저장 시 배송완료 전환"
       <input type="file" accept="image/*" data-img-input hidden />
       <div class="hm-field">
         <label class="ord-side__lbl" for="ord-rcv">인수자 성함</label>
-        <input class="hm-input" id="ord-rcv" data-f="receiver" value="${order.receiver ?? ""}" placeholder="현장에서 수령한 분" />
+        <input class="hm-input" id="ord-rcv" data-f="receiver" value="${order.receiver ?? ""}" placeholder="현장 수령인" />
       </div>
       <div class="hm-field">
         <label class="ord-side__lbl" for="ord-memo">처리 메모</label>

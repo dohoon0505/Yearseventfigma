@@ -105,7 +105,7 @@ export function mountPartnerSite(el, { pid, nav, toast } = {}) {
     <span class="pst-bar__state" aria-live="polite" data-sf-slot="state"></span>
     <span class="pst-bar__acts">
       <span class="pst-bar__edit" data-sf-slot="edit" hidden></span>
-      <button type="button" class="btn btn-ghost pst-bar__btn" data-sf="revert" aria-disabled="true">마지막으로 저장한 내용으로 복원</button>
+      <button type="button" class="btn btn-ghost pst-bar__btn" data-sf="revert" aria-disabled="true">마지막 저장 내용으로 복원</button>
       <button type="button" class="btn btn-primary pst-bar__btn" data-sf="save" aria-disabled="true">저장</button>
     </span>`;
   const tocHtml = () => html`<ul class="pst-toc__list">${SITE_SECTIONS.map((s) => html`
@@ -119,7 +119,7 @@ export function mountPartnerSite(el, { pid, nav, toast } = {}) {
     return html`
       <p class="pst-roads__t">${ROADS_TEXT}</p>
       <div class="pst-roads__b">
-        ${accs.length === 1 ? orderBtn(accs[0], "이 사이트에서 접수된 주문 보기") : accs.map((a) => orderBtn(a, `${accountWord(a.label)} 주문 보기`))}
+        ${accs.length === 1 ? orderBtn(accs[0], "사이트 접수 주문 보기") : accs.map((a) => orderBtn(a, `${accountWord(a.label)} 주문 보기`))}
         <button type="button" class="ptn-go pst-road" data-sf="road" data-road="pricing">거래처 상품단가에서 가격 수정${icon("arrow-right", { size: 13 })}</button>
         <button type="button" class="ptn-go pst-road" data-sf="road" data-road="region">지역별 반입설정 열기${icon("arrow-right", { size: 13 })}</button>
       </div>`;

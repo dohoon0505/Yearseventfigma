@@ -129,11 +129,11 @@ export function cancelAmountOf(o) {
     amount, fee,
     amountText: won(amount),
     feeText: `수수료 ${won(fee)}`,
-    srText: `원래 주문금액 ${won(amount)}, 청구되지 않음. 취소 수수료 ${won(fee)}`,
+    srText: `원래 주문금액 ${won(amount)}, 미청구. 취소 수수료 ${won(fee)}`,
   };
 }
 /** 상세 창 '주문금액' 줄 — 취소 주문은 꼬리 '(청구되지 않음)'. */
-export const amountTextOf = (o) => `${won(o && o.amount)}${o && o.status === "취소" ? "(청구되지 않음)" : ""}`;
+export const amountTextOf = (o) => `${won(o && o.amount)}${o && o.status === "취소" ? "(미청구)" : ""}`;
 
 /* ── 배송완료 시각 (상세 창) ─────────────────────────────── */
 /* 처리 이력 자체는 거래처에게 보이지 않는다(2026-12-11 운영자 답 W3 ① '최신 값만 보인다(표시 없음)' — 시안 L-2 로 넣었던

@@ -111,7 +111,7 @@ function itemRow(ctx, it, i, n, info, rep) {
   const pc = priceCell(info, it.productKey);
   return html`<li class="pst-row pst-irow ${shown ? "" : "is-off"}" data-row="${it.id}">
     ${moveButtons(it.id, it.label, i, n)}
-    <span class="pst-irow__name"><b class="pst-irow__l">${it.label}</b><span class="pst-irow__cat">관리자 사이트 상품 · ${siteCatalogName(it.productKey) || "목록에 없는 상품"}</span></span>
+    <span class="pst-irow__name"><b class="pst-irow__l">${it.label}</b><span class="pst-irow__cat">관리자 사이트 상품 · ${siteCatalogName(it.productKey) || "미등록 상품"}</span></span>
     <span class="pst-irow__chips">
       ${it.substitute ? html`<span class="pill pill--gray pst-chip2">대체상품 · ${it.substitute}</span>` : ""}
       <span class="pill pill--blue pst-chip2" data-rep="${it.id}" ${rep.has(it.id) ? "" : "hidden"}>중복 진열</span>

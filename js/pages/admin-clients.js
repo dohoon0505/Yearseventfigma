@@ -58,10 +58,10 @@ const CARD_BILL = [
      선택지는 동의 기간이 3일 이상인 날뿐이다(2026-09-25 결정). 제한 전에 저장된 값(8~10·26~28)은 트리거에
      그대로 보여 주고 조용히 바꾸지 않는다 — 그 값으로 이미 발급된 달이 있다. */
   { k: "invoiceDay", label: "발급일", type: "select", down: true, options: () => INVOICE_DAYS,
-    ddLabel: (v) => (INVOICE_DAYS.includes(String(v)) ? `매월 ${v}일` : `매월 ${v}일 · 현재 선택할 수 없는 일자`) },
+    ddLabel: (v) => (INVOICE_DAYS.includes(String(v)) ? `매월 ${v}일` : `매월 ${v}일 · 현재 선택 불가 일자`) },
   /* 계산서 이메일도 **필수**다(약관 v0.3 T27 · 2026-11-11) — 계산서가 이 주소로 가고, 거래 조건을 정하거나 바꾸면 이 주소로 정산·회계
      담당자에게 알린다(V10-19). 형식 검사는 포털 회사정보 수정·가입 3단계와 같다(EMAIL_RE). */
-  { k: "email", label: "계산서 이메일", req: true, ph: "계산서를 수신할 이메일 주소" },
+  { k: "email", label: "계산서 이메일", req: true, ph: "계산서 수신 이메일 주소" },
   { type: "static", label: "정산 일정" },
   { k: "channel", label: "매출 채널", type: "seg", options: CLIENT_CHANNELS,
     help: "'일반' 외 채널은 대시보드에서 B2B 합계와 분리되어 별도 매출 카드로 표시됩니다." },
@@ -928,7 +928,7 @@ export function mount(root, { nav }) {
         : html`<span>연락 <b class="cli-tb__dday">정산 담당자 없음</b></span>`;
       /* 탈퇴한 거래처는 이 배너가 없다 — termsPending 이 탈퇴 계정을 빼므로 위에서 돌아간다(2026-10-22 결정 A · 예전 '정지 중이라
          로그인할 수 없고 정지를 풀어야 약관 동의를 받을 수 있다' 문장(2026-10-16 결정 E)은 정지가 없어져 지웠다). */
-      const pwCap = pwShown && isEdit ? `발급 완료 · ${pwUntil()}까지 유효` : "24시간 유효 · 연락할 때 재발급";
+      const pwCap = pwShown && isEdit ? `발급 완료 · ${pwUntil()}까지 유효` : "24시간 유효 · 연락 시 재발급";
       const pwTail = "임시비밀번호는 24시간만 유효하므로 연락할 때 재발급하세요.";
       let facts = "";
       let foot;

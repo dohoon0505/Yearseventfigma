@@ -40,7 +40,7 @@ const BENEFITS = [
 
 function pwStrength(p) {
   if (!p) return null;
-  if (p.length < 4) return { level: 0, label: "너무 짧음", color: "var(--c-error-border)" };
+  if (p.length < 4) return { level: 0, label: "길이 부족", color: "var(--c-error-border)" };
   if (p.length < 8) return { level: 1, label: "약함", color: "var(--c-strength-weak)" };
   if (/[^a-zA-Z0-9]/.test(p) && /[0-9]/.test(p) && /[a-zA-Z]/.test(p))
     return { level: 3, label: "강함", color: "var(--c-strength-strong)" };
@@ -209,7 +209,7 @@ export function mount(root, { nav }) {
         hint: "같은 회사에서 부서별로 별도 가입할 때 구분하는 이름입니다. 해당이 없으면 입력하지 않아도 됩니다." })}
       <div class="rf-grid2 rf-grid2--stack">
         ${field({ label: "대표자명", name: "ceoName", placeholder: "대표자 성명을 입력해 주세요", req: true })}
-        ${field({ label: "계산서 수신 이메일", name: "email", type: "email", placeholder: "계산서를 수신할 이메일 주소", req: true })}
+        ${field({ label: "계산서 수신 이메일", name: "email", type: "email", placeholder: "계산서 수신 이메일 주소", req: true })}
       </div>
       ${field({ label: "사업장 소재지", name: "address", placeholder: "사업자등록증 상의 주소를 입력해 주세요", req: true })}
       <div class="rf" data-field="bizLicense">
@@ -322,7 +322,7 @@ export function mount(root, { nav }) {
       <p class="rf-inv__lead"><b>${periodLabel(period)} 이용분</b>은 이렇게 정산됩니다</p>
       <ol class="rf-inv__steps">
         <li><b>${fmtKoShortTimeY(issue, now)}</b><span>거래명세서 발급 · ${who}에게 알림톡</span></li>
-        <li><b>${fmtKoShortTimeY(remind, now)}</b><span>미동의 시 한 번 더 알림</span></li>
+        <li><b>${fmtKoShortTimeY(remind, now)}</b><span>미동의 시 재안내</span></li>
         <li><b>${fmtKoShortTimeY(deadline, now)}</b><span>동의 마감: 이때까지 동의가 없으면 <em>자동으로 동의</em>한 것으로 간주합니다</span></li>
         <li><b>동의 즉시</b><span>계산서 발급 · 작성일자 ${early
           ? `${fmtKoShortY(periodEnd(period), now)}(이용 월의 말일)`

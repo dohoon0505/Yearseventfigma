@@ -137,11 +137,11 @@ export const SECTION_BASIC = Object.freeze({
         <span>사이트의 배송일시 선택은 관리자 사이트의 접수 · 배송 영업시간 규칙을 따릅니다. 안내 문구가 실제 선택할 수 있는 시간과 일치하도록 입력해 주세요.</span>
       </div></div>
       <div class="pst-share">
-        <span class="pst-share__k" id="pst-${ctx.pid}-share-k">공유할 때 표시되는 제목 · 설명 · 그림</span>
+        <span class="pst-share__k" id="pst-${ctx.pid}-share-k">공유 미리보기 제목 · 설명 · 그림</span>
         <div class="pst-share__row">
           <div class="pst-share__img" data-sb-slot="shareimg">${shareImg(ctx)}</div>
           <div class="pst-share__card" aria-labelledby="pst-${ctx.pid}-share-k" role="group">
-            <span class="pst-share__cap">메신저로 주소를 공유할 때 표시되는 미리보기</span>
+            <span class="pst-share__cap">메신저 주소 공유 시 미리보기</span>
             <b class="pst-share__name" data-sb-slot="sname">${d.basic.name || ""}</b>
             <span class="pst-share__desc" data-sb-slot="sdesc">${d.basic.desc || ""}</span>
             ${addr ? html`<span class="pst-share__addr">${addr}</span>` : ""}
@@ -252,7 +252,7 @@ const inactiveBox = (ctx) => {
 export const SECTION_PEOPLE = Object.freeze({
   key: "people",
   previewTab: "who",
-  head: () => ({ caption: "신청인이 처음 접속할 때 선택하는 회사와 부서" }),
+  head: () => ({ caption: "신청인 최초 접속 시 선택 회사 · 부서" }),
   render(ctx) {
     const d = ctx.draft();
     const nc = d.companies.length;
@@ -500,7 +500,7 @@ export const SECTION_STATUS = Object.freeze({
         control: html`<textarea class="textarea pst-ta" id="${stId(ctx, "cl")}" data-sb="closedMessage" rows="2" aria-describedby="${stId(ctx, "cl")}-help">${d.closedMessage || ""}</textarea>`,
       })}
       <div class="pst-reqbox" role="group" aria-labelledby="${stId(ctx, "req-t")}">
-        <b class="pst-reqbox__t" id="${stId(ctx, "req-t")}">공개하려면 필요한 항목</b>
+        <b class="pst-reqbox__t" id="${stId(ctx, "req-t")}">공개 필수 항목</b>
         <ul class="pst-reqlist" data-sb-slot="req" data-k="${reqKey(ctx)}">${reqListHtml(ctx)}</ul>
       </div>`;
   },

@@ -40,7 +40,7 @@ export function openRevertConfirm({ pid, onConfirm, onClose } = {}) {
     width: WIDTH,
     panelClass: SITE_PANEL,
     eyebrow: partnerName(pid),
-    title: "마지막으로 저장한 내용으로 복원",
+    title: "마지막 저장 내용으로 복원",
     bodyClass: "ptn-dbody",
     body: html`<p class="ptn-dtext">마지막으로 저장한 내용으로 복원합니다. 저장하지 않은 변경 사항은 사라집니다.</p>`,
     actions: dlgActions({ ok: "복원", okClass: "hm-btn--danger" }),
@@ -104,7 +104,7 @@ export function openCloseSite({ pid, message = "", onConfirm, onCancel } = {}) {
     body: html`
       <p class="ptn-dtext">사이트를 비공개로 전환하면 방문자에게는 입력한 안내 문구만 표시되고 신청을 접수하지 않습니다.</p>
       ${hasMsg
-        ? html`<div class="dlg-note pst-dquote">${icon("info", { size: 16 })}<span>방문자에게 표시할 문구 · ‘${message}’</span></div>`
+        ? html`<div class="dlg-note pst-dquote">${icon("info", { size: 16 })}<span>방문자 표시 문구 · ‘${message}’</span></div>`
         : html`<div class="dlg-frows">${dlgRow({
             k: "비공개 안내 문구", req: true, htmlFor: inId, top: true,
             v: fieldBox({ k: "cm", max, control: html`<input class="ord-in" id="${inId}" type="text" autocomplete="off" />` }),
@@ -185,7 +185,7 @@ export function openUnlinkBlocked({ pid, account, onGo, onClose } = {}) {
     width: WIDTH,
     panelClass: SITE_PANEL,
     eyebrow: partnerName(pid),
-    title: `연결을 해제할 수 없는 계정 · ${account ? account.label : ""}`,
+    title: `연결 해제 불가 계정 · ${account ? account.label : ""}`,
     bodyClass: "ptn-dbody",
     body: html`<p class="ptn-dtext">전용 주문 사이트의 회사 선택지가 이 계정으로 주문을 전달하고 있어 연결을 해제할 수 없습니다. 전용 주문 사이트 관리에서 회사 선택지를 먼저 변경해 주세요.</p>`,
     actions: html`
@@ -430,7 +430,7 @@ export function openCompanyForm({ pid, company = null, accounts = [], current = 
     title: company ? "회사 수정" : "회사 추가",
     values: { name: company ? company.name : "", clientId: company ? company.clientId || "" : "" },
     fields: [
-      { key: "name", label: "회사 이름", placeholder: "신청인이 선택할 회사 이름" },
+      { key: "name", label: "회사 이름", placeholder: "신청인 선택용 회사 이름" },
       {
         key: "clientId", label: "주문 접수 계정", type: "select", options, disabled: none,
         why: none ? siteAccountsNote(pid) : "",

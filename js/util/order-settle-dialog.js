@@ -38,7 +38,7 @@ export const sdlgMonthRow = (m) => {
 /** '바뀌는 정산 금액' 구역 — 확인 창·삭제 확인 창이 같이 쓴다. */
 export const sdlgMonths = ({ months, what }) => html`
   <section>
-    ${dlgRule({ t: "변경되는 정산 금액", cap: "거래처에 표시되는 금액" })}
+    ${dlgRule({ t: "정산 금액 변경", cap: "거래처 표시 금액" })}
     <div class="sdlg-ms">${months.map(sdlgMonthRow)}</div>
     ${what ? html`<p class="sdlg-what"><b>변경 내용 · </b>${what}</p>` : ""}
   </section>`;

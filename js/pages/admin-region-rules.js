@@ -155,7 +155,7 @@ export function mount(root) {
     { label: "시·도 · 시군구", width: "var(--rgr-w-where, 104px)", render: whereCell },
     { label: "장소", width: "var(--rgr-w-place, 124px)", render: placeCell },
     { label: "허용상품 · 금액", width: "var(--rgr-w-goods, 156px)", render: goodsCell },
-    { label: "거래처에 표시되는 안내 문구", width: "minmax(var(--rgr-min-notice, 160px), 1fr)", render: noticeCell },
+    { label: "거래처 표시 안내 문구", width: "minmax(var(--rgr-min-notice, 160px), 1fr)", render: noticeCell },
     { label: "마지막 수정", width: "var(--rgr-w-last, 112px)", render: (r) => html`<span class="rgr-last" data-last>${lastBody(r)}</span>` },
     { label: "관리", width: "var(--rgr-w-act, 52px)", render: editBtn },
   ];
@@ -342,7 +342,7 @@ export function mount(root) {
     const shadows = p.shadowed;
     return html`<div class="rgr-pvr">
       <div class="rgr-pvr__v ${p.blocked ? "rgr-pvr__v--no" : "rgr-pvr__v--ok"}">
-        ${icon(p.blocked ? "x" : "check", { size: 18 })}<b>${p.blocked ? "배송할 수 없는 주소" : "배송할 수 있는 주소"}</b>
+        ${icon(p.blocked ? "x" : "check", { size: 18 })}<b>${p.blocked ? "배송 불가 주소" : "배송 가능 주소"}</b>
       </div>
       <dl class="rgr-pvr__kv">
         <dt>허용상품</dt><dd>${goods}</dd>

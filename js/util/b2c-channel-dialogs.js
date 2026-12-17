@@ -123,7 +123,7 @@ export function openChannelForm({ channel = null, onSaved, onClose } = {}) {
       })}
       <div class="b2cch-fextra" data-slot="rename" hidden></div>
       <div class="b2cch-pv" data-slot="preview" hidden>
-        <span class="b2cch-pv__h">다른 화면에서 표시되는 모습</span>
+        <span class="b2cch-pv__h">다른 화면 표시 예시</span>
         <div class="b2cch-pv__r">
           <span class="b2cch-pv__k">B2C 주문 목록 첫 번째 열</span>
           <span class="b2cch-pv__list" data-slot="pv-list" aria-hidden="true"></span>
@@ -454,7 +454,7 @@ export function openChannelDeleteBlocked({ channel, orders, onTurnOff, onClose }
     width: WIDTH,
     panelClass: B2CCH_PANEL,
     eyebrow: EYEBROW,
-    title: "삭제할 수 없는 주문경로",
+    title: "삭제 불가 주문경로",
     bodyClass: "b2cch-dbody",
     body: html`
       <p class="b2cch-dtext">이 주문경로로 접수된 주문이 ${orders}건 있어 삭제할 수 없습니다. ${canOff

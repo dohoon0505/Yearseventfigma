@@ -193,7 +193,7 @@ export function regionAlertText({ alert, mode = "create", stored = null, next = 
   }
   // 둘째 줄은 주의 쪽 둘 · 상품 고르기 전 · 기록 상자에(시안 O11-b2b-busan-pre) — 허용 상품 상자에는 없다(시안 O11-b2b-miln)
   const showNotice = alert.caution || alert.record || alert.kind === "pre";
-  const notice = showNotice && alert.notice ? `거래처에 표시되는 안내 · ‘${alert.notice}’` : "";
+  const notice = showNotice && alert.notice ? `거래처 표시 안내 · ‘${alert.notice}’` : "";
   const tone = alert.tone;
   const tag = REGION_ALERT_TAG[alert.record ? "record" : alert.kind];
   const icon = REGION_ALERT_ICON[alert.record ? "record" : alert.kind];

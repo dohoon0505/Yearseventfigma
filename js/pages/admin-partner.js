@@ -162,7 +162,7 @@ export function mount(root, { nav } = {}) {
   function noteBody() {
     const n = v.notes.length;
     return html`<section class="ptn-card" aria-labelledby="ptn-note-t ptn-note-c">
-      ${cardHead({ key: "note", num: 3, title: "이 기업의 특이사항", cap: "직원이 입력한 항목", action: n ? addBtn("note-add", "특이사항 추가") : "" })}
+      ${cardHead({ key: "note", num: 3, title: "이 기업의 특이사항", cap: "직원 입력 항목", action: n ? addBtn("note-add", "특이사항 추가") : "" })}
       ${n
         ? html`<ul class="ptn-list">${v.notes.map(noteRow)}</ul>`
         : html`<div class="ptn-empty">
@@ -182,7 +182,7 @@ export function mount(root, { nav } = {}) {
         render: (a) => html`<span class="ptn-rd__acc"><b>${a.companyName}</b>${a.department ? html`<span>계정 구분 · ${a.department}</span>` : ""}</span>`,
       },
       { label: "거래 조건", width: "var(--ptn-w-note, minmax(0, 1fr))", render: (a) => (a.clientNote ? html`<span class="ptn-rd__note">${a.clientNote}</span>` : none) },
-      { label: "정가와 상이한 단가", width: "var(--ptn-w-price, 112px)", render: (a) => (a.customPrices ? html`<b class="ptn-rd__v">${a.customPrices}개 상품</b>` : none) },
+      { label: "맞춤 단가", width: "var(--ptn-w-price, 112px)", render: (a) => (a.customPrices ? html`<b class="ptn-rd__v">${a.customPrices}개 상품</b>` : none) },
       { label: "추가 배송비", width: "var(--ptn-w-fee, 100px)", render: (a) => html`<b class="ptn-rd__v">${a.surchargeWord}</b>` },
       {
         label: "수정 메뉴", width: "var(--ptn-w-go, 188px)",
@@ -195,7 +195,7 @@ export function mount(root, { nav } = {}) {
     ];
     return html`<section class="ptn-card" aria-labelledby="ptn-read-t ptn-read-c">
       ${cardHead({ key: "read", num: 3, title: "이 기업의 특이사항", cap: "다른 메뉴에 등록된 정보 · 여기서는 조회만 합니다" })}
-      <div class="ptn-read" role="group" aria-label="계정별 상이한 정보">${tableGrid({ columns, rows: v.accounts, rowKey: (a) => a.id })}</div>
+      <div class="ptn-read" role="group" aria-label="계정별 정보">${tableGrid({ columns, rows: v.accounts, rowKey: (a) => a.id })}</div>
     </section>`;
   }
 

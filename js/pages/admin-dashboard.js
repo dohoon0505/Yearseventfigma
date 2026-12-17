@@ -393,7 +393,7 @@ export function mount(root, { nav }) {
             <b id="dsh-tw-title">약관 동의 전 · 명세서 마감 임박</b>
             <span class="dsh-badge dsh-badge--warn">${items.length}건</span>
           </span>
-          <span class="dsh-tw__sort">급한 순</span>
+          <span class="dsh-tw__sort">긴급도순</span>
         </div>
         <p class="dsh-tw__desc">첫 명세서든 다음 명세서든 마감까지 약관 동의가 없으면 해당 월은 자동 동의되지 않습니다. 거래처에 직접 연락해 로그인과 약관 동의를 요청하세요.</p>
         <ul class="dsh-tw__list">

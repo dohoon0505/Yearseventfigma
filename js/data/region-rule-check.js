@@ -39,7 +39,7 @@ export function ruleStage(r) {
   return 0;
 }
 /** 단계 이름(목록 묶음 머리 · 규칙을 부르는 글). */
-export const STAGE_NAME = Object.freeze({ 1: "배송 불가", 2: "장소를 정한 상품 제한", 3: "지역 전체 상품 제한", 4: "추가 배송비" });
+export const STAGE_NAME = Object.freeze({ 1: "배송 불가", 2: "장소 지정 상품 제한", 3: "지역 전체 상품 제한", 4: "추가 배송비" });
 
 const num = (n) => Number(n).toLocaleString("ko-KR");
 /** 값이 여럿이면 '첫 값 외 N곳'. */
@@ -419,9 +419,9 @@ export function warningText(w, { portalWord = "3단화환" } = {}) {
     case "wideAllow":
       return { title: "", lines: [`${productSummary(w.products)}(${w.count}개 상품)에 일치합니다. 의도한 상품만 일치하는지 확인해 주세요.`] };
     case "hidden":
-      return { title: "적용되지 않는 규칙", lines: [`${q(ruleLabel(w.by))} 규칙이 우선 적용되므로 이 규칙은 적용되지 않습니다.`] };
+      return { title: "미적용 규칙", lines: [`${q(ruleLabel(w.by))} 규칙이 우선 적용되므로 이 규칙은 적용되지 않습니다.`] };
     case "hides":
-      return { title: "적용되지 않는 규칙", lines: w.rules.map((r) => `이 규칙이 우선 적용되므로 ${q(ruleLabel(r))} 규칙은 적용되지 않습니다.`) };
+      return { title: "미적용 규칙", lines: w.rules.map((r) => `이 규칙이 우선 적용되므로 ${q(ruleLabel(r))} 규칙은 적용되지 않습니다.`) };
     case "overlap": {
       const lines = [];
       const early = w.others.filter((o) => o.earlier);

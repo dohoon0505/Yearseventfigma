@@ -289,7 +289,7 @@ function actOf(client, s) {
  *  거래 없는 달(NONE)은 줄을 두지 않는다(null). 못 고치는 이유는 정본 LOCK_REASON 그대로(화면이 지어내지 않는다). */
 function editRowOf(client, s, now) {
   if (s.status === "NONE") return null;
-  if (zeroClosed(s)) return { name: "0원 · 계산서 미발급으로 종결된 월", why: LOCK_REASON.zero, can: false };
+  if (zeroClosed(s)) return { name: "0원 · 계산서 미발급 종결 월", why: LOCK_REASON.zero, can: false };
   if (s.status === "SCHEDULED") {
     return { name: "발급 전 · 자유롭게 수정", why: `명세서 발행(${fmtKoShortTime(s.issueAt)}) 전입니다. 해당 월 주문을 자유롭게 수정하고, 발행 시점의 금액이 청구금액이 됩니다.`, can: true };
   }
@@ -769,15 +769,15 @@ export function mount(root, { nav }) {
     /* 0원 주문만 있는 달(NONE — 2026-10-22 결정 B)은 품목은 보이되 청구가 없다 — '합계 = 청구금액' 이라고 말하지 않는다.
        주문이 한 건도 없는 NONE 달은 그 줄의 낱말 그대로 '거래 없음 · 명세서 없음'(0원 주문이 있다고 말하면 틀린다 — 검증 2026-10-22). */
     const noneCap = s.count ? "0원 주문만 있어 명세서 없음" : "거래 없음 · 명세서 없음";
-    const itemsCap = `${s.count.toLocaleString("ko-KR")}건${s.feeCount ? ` · 수수료 ${s.feeCount}건` : ""} · ${s.status === "NONE" ? noneCap : editNow ? "수정하면 바로 다시 계산" : "합계 = 청구금액"}`;
+    const itemsCap = `${s.count.toLocaleString("ko-KR")}건${s.feeCount ? ` · 수수료 ${s.feeCount}건` : ""} · ${s.status === "NONE" ? noneCap : editNow ? "수정 시 즉시 재계산" : "합계 = 청구금액"}`;
     return html`
       ${lines.length
         ? html`
           <section class="settle-card settle-chg" aria-label="정산 금액 변경 기록">
             <div class="settle-card__hd"><b>정산 금액 변경 기록</b>${s.changed ? html`<span class="settle-chg__line">${amountChangeLine(s)}</span>` : ""}</div>
-            <div class="settle-chg__tbl" role="table" aria-label="정산 금액 변경 기록 · 언제 · 누가 · 어느 주문 · 변경 전 → 후 · 사유">
+            <div class="settle-chg__tbl" role="table" aria-label="정산 금액 변경 기록 · 일시 · 처리자 · 주문번호 · 변경 전 → 후 · 사유">
               <div class="settle-chg__row settle-chg__row--hd" role="row">
-                <span role="columnheader">언제</span><span role="columnheader">누가</span><span role="columnheader">어느 주문</span>
+                <span role="columnheader">일시</span><span role="columnheader">처리자</span><span role="columnheader">주문번호</span>
                 <span role="columnheader">변경 전 → 후</span><span role="columnheader">사유</span>
               </div>
               ${lines.map((l) => html`
@@ -803,11 +803,11 @@ export function mount(root, { nav }) {
             : html`<p class="settle-noit">해당 월의 이용 내역이 없습니다.</p>`}
           <div class="settle-it__go">
             <button type="button" class="settle-pill ${editNow ? "settle-pill--strong" : ""}" data-action="orders" data-cid="${c.id}">이 거래처 · ${M}월 주문 ${editNow ? "수정" : "보기"} ›</button>
-            <span class="settle-it__gocap">배송일이 ${M}월인 주문</span>
+            <span class="settle-it__gocap">배송일 기준 ${M}월 주문</span>
           </div>
         </section>
         <section class="settle-card" aria-label="처리">
-          <div class="settle-card__hd"><b>처리</b><span>해당 월 상태에서 할 수 있는 일</span></div>
+          <div class="settle-card__hd"><b>처리</b><span>해당 월 처리 가능 항목</span></div>
           <div class="settle-ct"><span class="settle-ct__k">정산·회계 담당자</span><b class="settle-ct__v ${reach ? "" : "is-warn"}">${ctText}</b></div>
           ${s.autoAgreeHold
             ? html`<div class="settle-hold"><b class="settle-hold__t">${HOLD_LABEL[s.autoAgreeHold]}</b><p class="settle-do__w">${HOLD_WHY}</p></div>`
@@ -817,7 +817,7 @@ export function mount(root, { nav }) {
           ${doRow("입금 확인", av.pay, "pay", "입금 확인")}
         </section>
         <section class="settle-card" aria-label="진행 기록">
-          <div class="settle-card__hd"><b>진행 기록</b><span>누가 언제</span></div>
+          <div class="settle-card__hd"><b>진행 기록</b><span>처리자 · 일시</span></div>
           ${log.length
             ? log.map((l) => html`<div class="settle-log"><span class="settle-log__t">${l.t}</span><span class="settle-log__w"><b>${l.what}</b>${l.who ? html`<span>${l.who}</span>` : ""}</span></div>`)
             : html`<p class="settle-noit">거래가 없는 월이라 기록이 없습니다.</p>`}
