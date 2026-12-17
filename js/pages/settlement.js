@@ -146,7 +146,7 @@ function invStage(s, now) {
     }
     const hot = s.deadline.getTime() - now.getTime() <= DAY;
     /* 금액이 바뀐 달(②) — 동의 전에는 안내 칸이 '발급 때 → 지금' 을 말한다(동의한 뒤에는 지금 단계를 말하고 칩만 남는다).
-       마감 하루 전 안내가 닿지 않은 달도 마감에 자동 동의된다(2026-10-23 결정 D1 — 예전엔 그 달에서 '자동 동의' 말을 뺐다). */
+       동의 마감 전일 안내가 닿지 않은 달도 마감에 자동 동의된다(2026-10-23 결정 D1 — 예전엔 그 달에서 '자동 동의' 말을 뺐다). */
     const chg = amountChangeLine(s);
     if (chg) {
       return {

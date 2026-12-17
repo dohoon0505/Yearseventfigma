@@ -169,7 +169,7 @@ export const fmtKoShortTimeY = (d, now = new Date()) => `${fmtKoShortY(d, now)} 
  *   open   ⇔ issued && mode === null
  * 수동 기록은 **읽을 때 항상 이긴다**(마감은 쓰기에서만 막는다 — store.agreeInvoice).
  * 자동 동의를 막는 것은 약관 동의 전 **하나뿐**이다(2026-10-23 운영자 결정 D1 — 예전 잠정 '고지 미도달' 보류(Q19)는 걷어 냈다 ·
- * 마감 하루 전 안내(T4)가 닿지 않은 달도 마감에 평소대로 자동 동의한다 · 닿지 않은 사실은 `noticeState` 가 기록으로만 말한다).
+ * 동의 마감 전일 안내(T4)가 닿지 않은 달도 마감에 평소대로 자동 동의한다 · 닿지 않은 사실은 `noticeState` 가 기록으로만 말한다).
  * 옛 호출이 `hold` 를 실어 와도(옛 'NOTICE_UNDELIVERED' · 'CLIENT_SUSPENDED') 읽지 않는다.
  * @returns {{ period, invoiceDay, group:"early"|"late", issueDate, deadline, dueDate,
  *            issued, open, mode: null|"manual"|"auto", at: Date|null, docDate: Date|null }}
@@ -272,7 +272,7 @@ export const HOLD_CODES = Object.keys(HOLD_LABEL);
    닿지 않은 사실을 **기록으로만** 말한다 — 자동 동의는 막지 않는다(2026-10-23 운영자 결정 D1 — 예전 '마감 당일 10:00 다시 보내기' 와
    '고지 미도달 자동 동의 보류'(Q19 잠정)는 걷어 냈다 · 실패 기록만). */
 /**
- * 한 (거래처, 귀속월)의 정산 안내 도달 — 명세서 발급 안내(T3) · 마감 하루 전 안내(T4). 시각은 고정이라(발급일 10:00 ·
+ * 한 (거래처, 귀속월)의 정산 안내 도달 — 명세서 발급 안내(T3) · 동의 마감 전일 안내(T4). 시각은 고정이라(발급일 10:00 ·
  * 수정 마감 = 마감 전날 10:00 · 마감 13:00) `now` 를 받지 않는다 — 화면은 `at ≤ now` 인 것만 보인다.
  *   · T4 가 닿지 않은 달(발송 실패 기록 `undelivered` — 발송 로그의 데모 대역 · store.noticeFails)은 t4.why = "UNDELIVERED".
  *     연락처가 비면 "NO_RECIPIENT". 둘 다 그 달은 마감에 평소대로 자동 동의된다(약관 동의 전이 아니면 — agreementState).

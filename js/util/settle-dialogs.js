@@ -71,16 +71,16 @@ const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() ==
 /** 계산서 방식 낱말(자동 발급 · 다시 시도 · 직접 입력 — util/settlement 한 벌). 자동 발급은 붙이지 않는 자리에서는 "". */
 const modeSuffix = (ev) => (ev && ev.mode !== "auto" ? ` · ${EINVOICE_MODE_WORD[ev.mode] || ""}` : "");
 /** 지금 계산서를 내면(또는 냈더니) 정산기한 다음 날 10:00 이 지나 **발급 순간 기한 초과**인가(명세 3.4 · M39 · N01 · 10.4 Q36 잠정
- *  '지금 규칙 그대로') — 그때 계산서 발급 안내(T6)와 입금 기한 지남 안내(T8)가 **함께** 간다. 직접 입력으로 지난 시각을 적어도
+ *  '지금 규칙 그대로') — 그때 계산서 발급 안내(T6)와 입금 기한 경과 안내(T8)가 **함께** 간다. 직접 입력으로 지난 시각을 적어도
  *  기록하는 지금이 기한 다음 날 10:00 뒤면 같다(T8 은 발급이 기록된 직후로 미뤄졌다가 나간다 — M39). */
 const pastOverdue = (s, at) => at.getTime() >= s.overdueAt.getTime();
 /** 발급 안내 문장 — '보냈다/나간다' 는 공통 판정(알림 수신자) 그대로. late = 발급 순간 기한 초과(T6 + T8). */
 function issueNotice(rc, late, done) {
   if (!rc.ok) return late
-    ? `알림 수신자가 없어 계산서 발급 안내와 입금 기한 지남 안내는 ${done ? "발송하지 못했습니다" : "발송되지 않습니다"}`
+    ? `알림 수신자가 없어 계산서 발급 안내와 입금 기한 경과 안내는 ${done ? "발송하지 못했습니다" : "발송되지 않습니다"}`
     : `알림 수신자가 없어 계산서 발급 안내는 ${done ? "발송하지 못했습니다" : "발송되지 않습니다"}`;
-  if (done) return late ? `계산서 발급 안내와 입금 기한 지남 안내를 ${rc.who}에게 함께 발송했습니다` : `계산서 발급 안내를 ${rc.who}에게 발송했습니다`;
-  return late ? `계산서 발급 안내와 입금 기한 지남 안내가 ${rc.who}에게 함께 발송됩니다` : `계산서 발급 안내가 ${rc.who}에게 발송됩니다`;
+  if (done) return late ? `계산서 발급 안내와 입금 기한 경과 안내를 ${rc.who}에게 함께 발송했습니다` : `계산서 발급 안내를 ${rc.who}에게 발송했습니다`;
+  return late ? `계산서 발급 안내와 입금 기한 경과 안내가 ${rc.who}에게 함께 발송됩니다` : `계산서 발급 안내가 ${rc.who}에게 발송됩니다`;
 }
 /** 1~10 그룹의 지연발급 경계 — 발급월 11일 00:00(이 시각부터 발급하면 '발급월 10일을 넘긴' 발급이다 · 명세 3.4 ⚠ · N02 ⓐ).
  *  11~28 그룹은 해당 없음(null). 발급월 = 귀속월 다음 달. */
@@ -496,7 +496,7 @@ export function openPaymentDialog({ client, ym, onDone, toast, onClose } = {}) {
   const ev = s0.einvoice;
   const st = { ack: false, err: null };
   const M = Number(ym.slice(5, 7));
-  /* 기한 지남 안내(T8)도 알림 수신자가 있어야 나간다 — 없으면 '이미 나갔습니다' 라고 말하지 않는다(발급 처리 창과 같은 판정). */
+  /* 기한 경과 안내(T8)도 알림 수신자가 있어야 나간다 — 없으면 '이미 나갔습니다' 라고 말하지 않는다(발급 처리 창과 같은 판정). */
   const rc = recipientOf(client);
 
   const kv = [
@@ -509,9 +509,9 @@ export function openPaymentDialog({ client, ym, onDone, toast, onClose } = {}) {
   const notes = [
     od
       ? noteBox("red", `${fmtKoShortTime(from)}부터 기한 초과입니다`, `${lateIssued ? `${OVERDUE_LATE_WORD[late]}입니다. ` : ""}${rc.ok
-        ? `입금 기한 지남 안내가 ${lateIssued ? "계산서 발급 안내와 함께 " : ""}이미 발송되었습니다. 확인하면 입금완료로 처리됩니다.`
-        : "알림 수신자가 없어 입금 기한 지남 안내는 발송하지 못했습니다. 확인하면 입금완료로 처리됩니다."}`)
-      : noteBox("", `${fmtKoShortTime(from)} 전에 확인하면`, "해당 월은 기한 초과와 입금 기한 지남 안내 대상에서 제외됩니다."),
+        ? `입금 기한 경과 안내가 ${lateIssued ? "계산서 발급 안내와 함께 " : ""}이미 발송되었습니다. 확인하면 입금완료로 처리됩니다.`
+        : "알림 수신자가 없어 입금 기한 경과 안내는 발송하지 못했습니다. 확인하면 입금완료로 처리됩니다."}`)
+      : noteBox("", `${fmtKoShortTime(from)} 전에 확인하면`, "해당 월은 기한 초과와 입금 기한 경과 안내 대상에서 제외됩니다."),
     noteBox("", "부분 입금은 인정하지 않습니다", "전액이 입금된 경우에만 확인합니다. 금액이 일치하지 않으면 거래처에 먼저 연락해 주세요."),
   ];
   const HINT_OFF = "확인에 체크해야 입금 확인할 수 있습니다";

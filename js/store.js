@@ -192,7 +192,7 @@ let state = {
      einvoiceFail : 자동 발급이 실패한 달 { detail }(바로빌 오류 예시) — 이 달만 AGREED(발급 전)에 머문다. 다시 시도·
                     직접 입력이 성공하면 einvoice 에 기록되고 실패 기록은 이력으로 남는다.
      payments     : 입금 확인 { at }. 0원 달은 입금 없이 닫히므로 여기 있어도 읽지 않는다(util 이 무시).
-     noticeFails  : **마감 하루 전 안내(T4) 발송 실패 기록** — 알림톡·대체 문자 모두 닿지 않은 달 "UNDELIVERED"(noticeState t4.why 와
+     noticeFails  : **동의 마감 전일 안내(T4) 발송 실패 기록** — 알림톡·대체 문자 모두 닿지 않은 달 "UNDELIVERED"(noticeState t4.why 와
                     같은 낱말). 발송 로그(명세 5.10)의 데모 대역이고 **보류가 아니다** — 그 달도 마감에 평소대로 자동 동의된다
                     (2026-10-23 운영자 결정 D1 — 예전 잠정 '고지 미도달 보류'(Q19)와 마감 당일 다시 보내기는 걷어 냈다 · 실패 기록만).
                     옛 저장본의 키 `holds` 는 hydrate 가 옮긴다 — "NOTICE_UNDELIVERED" → "UNDELIVERED", "CLIENT_SUSPENDED"(정지 중 마감 ·
@@ -251,7 +251,7 @@ const seedYm = (monthsAgo) => periodOf(new Date(DATA_NOW.getFullYear(), DATA_NOW
 const seedEinvoiceFail = () => ({
   C004: { [seedYm(1)]: { detail: "[예시] 바로빌 오류 -10002 · 공급받는자 사업자번호 상태 조회 실패. 다시 시도하거나 수기 발급 승인번호를 입력하세요" } },
 });
-/* T4 발송 실패 — (주)바다향(C005)의 지난달분: 마감 하루 전 안내(T4)가 알림톡·대체 문자 모두 닿지 않았다. 보류가 아니다 — 그 달은
+/* T4 발송 실패 — (주)바다향(C005)의 지난달분: 동의 마감 전일 안내(T4)가 알림톡·대체 문자 모두 닿지 않았다. 보류가 아니다 — 그 달은
    마감(1~7일 그룹 — 발급월 10일 13:00 · 이미 지났다)에 평소대로 자동 동의됐고, 관리자 진행 기록이 닿지 않은 사실을 글자로 적는다
    (2026-10-23 운영자 결정 D1). 예전 셋째 시드 '정지 중 마감'((주)싱싱마켓 C009)은 2026-10-22 운영자 결정 A 로 지웠다. */
 const seedNoticeFails = () => ({
@@ -888,7 +888,7 @@ export const store = {
   einvoiceOf(clientId, ym) { return (state.einvoice[scopeId(clientId)] || {})[ym] || null; },
   einvoiceFailOf(clientId, ym) { return (state.einvoiceFail[scopeId(clientId)] || {})[ym] || null; },
   paymentOf(clientId, ym) { return (state.payments[scopeId(clientId)] || {})[ym] || null; },
-  /** 마감 하루 전 안내(T4) 발송 실패 **기록** — "UNDELIVERED" 또는 null. 보류가 아니다(2026-10-23 결정 D1) — 화면은 settlementOf 의
+  /** 동의 마감 전일 안내(T4) 발송 실패 **기록** — "UNDELIVERED" 또는 null. 보류가 아니다(2026-10-23 결정 D1) — 화면은 settlementOf 의
    *  notice(t4.why)를 쓸 것. */
   noticeFailOf(clientId, ym) { return (state.noticeFails[scopeId(clientId)] || {})[ym] || null; },
   /** 계산서 발급 재시도·수기 입력(명세 6.6 `POST …/einvoice`). **AGREED(동의완료 · 발급 전)에서만** 받는다 —

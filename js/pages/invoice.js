@@ -303,7 +303,7 @@ export function mount(root) {
       const left = s.deadline.getTime() - now.getTime();
       /* 마감 24시간 전부터 남은 시간을 빨갛게(시안 · S-01·S-03 과 같은 기준). */
       const due = ["동의 마감", `${fmtKoShortTimeY(s.deadline, now)} · 잔여 ${spanText(left)}`, left <= DAY];
-      /* 마감 하루 전 안내가 닿지 않은 달도 마감에 자동 동의된다(2026-10-23 운영자 결정 D1 — 예전엔 그 달에서 이 줄을 뺐다) */
+      /* 동의 마감 전일 안내가 닿지 않은 달도 마감에 자동 동의된다(2026-10-23 운영자 결정 D1 — 예전엔 그 달에서 이 줄을 뺐다) */
       const auto = ["마감까지 동의가 없으면", "그 시각에 자동 동의"];
       const written = ["작성일자", writtenOf(s, now)];
       const lock = fmtKoShortTimeY(s.editLockAt, now);

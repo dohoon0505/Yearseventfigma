@@ -13,7 +13,7 @@
    · 빨간 글씨는 **수정 마감 24시간 전부터**(고칠 수 있는 달) · **동의 마감 24시간 전부터**(수정 마감이 지난 달) · 기한 초과 ·
      동의 뒤 30분 넘게 계산서가 안 나간 달(2차 시안). 호박 글씨 = 약관 동의 전(자동 동의 안 함).
    · 자동 동의를 막는 것은 약관 동의 전 하나뿐이다(2026-10-23 운영자 결정 D1 — 예전 잠정 '고지 미도달 보류'(Q19)와 마감 당일 다시
-     보내기는 걷어 냈다 · 마감 하루 전 안내가 닿지 않은 사실은 진행 기록에 글자로만 남는다).
+     보내기는 걷어 냈다 · 동의 마감 전일 안내가 닿지 않은 사실은 진행 기록에 글자로만 남는다).
    · 조치 필요 = `needsAction`(약관 동의 전으로 마감이 지난 달 · 계산서 발급 전에 머문 달 · 기한 초과 · 알림 수신자 없음) — 대쉬보드
      '정산 진행' 카드와 같은 판정이다. 그 카드의 '연락 필요' 칩·'조치 필요 열기' 는 지난달 한 달, '기한 초과' 칩만 최근
      6개월 전체의 OVERDUE 줄을 센다(사용자 결정 B — 지난달은 정산기한이 이번 달 말일이라 기한 초과가 될 수 없다). 이 표는
@@ -120,11 +120,11 @@ function deltaBadge(delta, suffix = "원") {
 const NONE = { kind: "none" };
 /* 자동 동의되지 않은 달(약관 동의 전) 줄의 설명(⑫ — 펼침 처리 카드 · 마우스 올림이 같은 말을 한다) */
 const HOLD_WHY = "마감되었지만 거래처가 직접 동의할 수 있습니다. 장기간 동의하지 않으면 운영팀이 연락합니다. 수정 마감이 경과하여 금액은 변경할 수 없습니다.";
-/* ── 정산 안내(T3 명세서 발급 안내 · T4 마감 하루 전 안내)를 '보냈다 / 못 보냈다 / 닿지 않았다' 고 말하는 판정 ──
+/* ── 정산 안내(T3 명세서 발급 안내 · T4 동의 마감 전일 안내)를 '보냈다 / 못 보냈다 / 닿지 않았다' 고 말하는 판정 ──
    진행 기록 · '기한 · 비고' 마우스 올림 · 펼침 '고칠 수 있음' 줄이 **같은 판정**을 쓴다(settlementOf().notice · 2026-10-19).
    · 0원 주문만 있는 달은 내역서가 없어(NONE — 2026-10-22 결정 B) 진행 기록 자체가 없다. 고쳐서 0원이 된 달은 발급 때 금액이 있어 T3 이
      나갔고 T4 가 없다.
-   · 마감 하루 전 안내가 닿지 않은 달(발송 실패 기록)도 마감에 평소대로 자동 동의된다 — 닿지 않은 사실만 글자로 남긴다(2026-10-23 운영자
+   · 동의 마감 전일 안내가 닿지 않은 달(발송 실패 기록)도 마감에 평소대로 자동 동의된다 — 닿지 않은 사실만 글자로 남긴다(2026-10-23 운영자
      결정 D1 — 예전 마감 당일 다시 보내기·고지 미도달 보류는 걷어 냈다).
    이유는 글자로 적는다(사용자 결정 — '알림 수신자 없음' 줄과 같은 자리 · 같은 말투). */
 const NOT_SENT = "알림 수신자 없음 · 안내를 발송하지 못했습니다";
@@ -134,14 +134,14 @@ function t3Text(s, ct) {
 }
 function t4Text(s, ct) {
   const t4 = s.notice && s.notice.t4;
-  if (t4 && t4.why === "UNDELIVERED") return "마감 하루 전 안내가 도달하지 않았습니다";
-  return reachOf(ct) ? `마감 하루 전 안내 → ${ct.name} · 최종 ${won(s.amount)}` : NOT_SENT;
+  if (t4 && t4.why === "UNDELIVERED") return "동의 마감 전일 안내가 도달하지 않았습니다";
+  return reachOf(ct) ? `동의 마감 전일 안내 → ${ct.name} · 최종 ${won(s.amount)}` : NOT_SENT;
 }
 /** '기한 · 비고' 마우스 올림에 붙이는 안내 사정(수정 마감 뒤 · 동의 전 달). 닿았으면(또는 수신자 없음 — 칩이 말한다) "". */
 function noticeTip(s, now) {
   const t4 = s.notice && s.notice.t4;
   if (!t4 || now.getTime() < t4.at.getTime() || t4.why !== "UNDELIVERED") return "";
-  return "마감 하루 전 안내가 도달하지 않았습니다";
+  return "동의 마감 전일 안내가 도달하지 않았습니다";
 }
 function agreeStage(client, s, now) {
   if (s.status === "SCHEDULED") {
@@ -188,7 +188,7 @@ function agreeStage(client, s, now) {
     /* 13:00:00 정각은 아직 열려 있다(agreementState 와 같다) — 지난 것은 그 뒤부터 */
     if (left < 0) return { kind: "live", label: "동의대기", tone: "orange", meta: `마감 ${fmtMdHm(s.deadline)} 경과`, hot: true, tip: `마감 ${dl}` };
     const soon = left <= DAY;
-    /* 마감 하루 전 안내가 닿지 않은 달도 마감에 자동 동의된다(2026-10-23 결정 D1) — 닿지 않은 사실만 덧붙인다 */
+    /* 동의 마감 전일 안내가 닿지 않은 달도 마감에 자동 동의된다(2026-10-23 결정 D1) — 닿지 않은 사실만 덧붙인다 */
     const nt = noticeTip(s, now);
     return {
       kind: "live", label: "동의대기", tone: "orange", hot: soon,
@@ -302,7 +302,7 @@ function editRowOf(client, s, now) {
     }
     if (s.editable) {
       /* '안내를 보낸다' 는 말은 진행 기록 · 발급 처리 창과 같은 판정으로 — 알림 수신자가 없으면 '나간다' 고 말하지 않는다. */
-      const notice = s.noRecipient ? "알림 수신자가 없어 마감 하루 전 안내는 발송되지 않습니다." : "수정 마감 시각에 마감 하루 전 안내가 최종 금액으로 발송됩니다.";
+      const notice = s.noRecipient ? "알림 수신자가 없어 동의 마감 전일 안내는 발송되지 않습니다." : "수정 마감 시각에 동의 마감 전일 안내가 최종 금액으로 발송됩니다.";
       return { name: `수정 가능 · 수정 마감 ${lk}`, why: `동의 전 · 수정 마감 전입니다. 주문을 수정하면 청구금액과 거래처가 조회하는 명세서가 바로 변경됩니다. ${notice}`, can: true };
     }
     return { name: "수정 마감 경과 · 금액 고정", why: s.lockReason, can: false };
@@ -336,7 +336,7 @@ function availOf(s) {
 function logOf(client, s, ct, now, lines) {
   const L = [];
   const reach = reachOf(ct);
-  /* 안내(T3 발급 · T4 마감 하루 전 · T6 발급 · T8 기한 지남)는 모두 같은 판정이다 — 알림 수신자가 없으면 '보냄' 이라고 말하지 않는다
+  /* 안내(T3 발급 · T4 동의 마감 전일 · T6 발급 · T8 기한 경과)는 모두 같은 판정이다 — 알림 수신자가 없으면 '보냄' 이라고 말하지 않는다
      (같은 카드에서 발행 줄은 '보내지 못했습니다', 발급 줄은 '보냄' 이라고 갈리던 결함 — 2026-10-16 검토). T4 는 거기에 발송 실패
      기록을 더 본다(t4Text). 0원 주문만 있는 달은 NONE 이라 기록이 없다(2026-10-22 결정 B — 예전 '0원 달이라 발급 안내는 보내지
      않습니다' 줄은 그런 달이 표에 서지 않아 지웠다). */
@@ -352,7 +352,7 @@ function logOf(client, s, ct, now, lines) {
      고쳐서 0원이 된 달은 T4 를 보내지 않는다(명세 3.4 예외표 — T4·T5·T6 없음). */
   if (s.issued && s.editLockAt && now.getTime() >= s.editLockAt.getTime()
       && (!s.agreedAt || s.agreedAt.getTime() >= s.editLockAt.getTime())) {
-    if (s.zeroEdited) L.push([s.editLockAt, "수정 마감 · 0원 확정", "0원인 월이라 마감 하루 전 안내는 발송하지 않습니다"]);
+    if (s.zeroEdited) L.push([s.editLockAt, "수정 마감 · 0원 확정", "0원인 월이라 동의 마감 전일 안내는 발송하지 않습니다"]);
     else {
       /* 닿지 않음(발송 실패 기록)은 settlementOf().notice — '기한 · 비고' 마우스 올림(noticeTip)과 같은 판정. 닿지 않았어도 다시
          보내지 않고 마감에 평소대로 자동 동의한다(2026-10-23 결정 D1 — 예전 '마감 당일 · 안내 다시 보내기' 줄은 걷어 냈다). */
@@ -387,7 +387,7 @@ function logOf(client, s, ct, now, lines) {
   if (s.einvoice && ovf && now.getTime() >= ovf.getTime() && (s.status === "OVERDUE" || (s.paidAt && s.paidAt.getTime() >= ovf.getTime()))) {
     const late = overdueLateOf(s);
     const lateWord = late === "record" ? "정산기한 이후 기록" : "정산기한 이후 발급";
-    L.push([ovf, "기한 초과", !reach ? NOT_SENT : late ? `${lateWord} · 입금 기한 지남 안내를 발급 안내와 함께 발송` : "입금 기한 지남 안내 발송"]);
+    L.push([ovf, "기한 초과", !reach ? NOT_SENT : late ? `${lateWord} · 입금 기한 경과 안내를 발급 안내와 함께 발송` : "입금 기한 경과 안내 발송"]);
   }
   if (s.paidAt) L.push([s.paidAt, "입금 확인", actorLabel(s.paidBy)]);
   if (zeroClosed(s)) L.push([s.zeroCloseAt || s.deadline, "마감 · 0원이라 계산서 미발급 종결", "자동"]);
